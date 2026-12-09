@@ -14,7 +14,6 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'tests/**/*.test.ts'],
     testTimeout: 60000,
-    pool: 'forks',
-    poolOptions: { forks: { maxForks: 2 } },
+    pool: 'forks', maxWorkers: 2,
   },
 });
