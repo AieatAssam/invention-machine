@@ -1,0 +1,453 @@
+/**
+ * evaluate(): the synchronous core that turns (challenge, genome, options) into
+ * an EvalResult. Implemented as a generator (`evaluateGenomeSteps`) that yields
+ * every few hundred physics steps so callers can time-slice it (main-thread
+ * fallback, cancellable workers, battery throttling); `evaluateGenome` simply
+ * drives it to completion.
+ *
+ * Never throws for bad genomes: any failure becomes a well-formed invalid result
+ * with DISQUALIFIED_FITNESS.
+ */
+import {
+  BEHAVIOR_DIMS, DISQUALIFIED_FITNESS,
+  type ChallengeSpec, type EvalOptions, type EvalResult, type Genome, type IntegrityFlag,
+  type PhysicalSummary, type Replay, type ScoreBreakdown, type Simulation,
+} from '../core';
+import type { EvalDeps, ResolveOptions } from './deps';
+
+export interface EvalEnv {
+  /** Monotonic clock in ms (default performance.now). */
+  now?: () => number;
+  /** Yield to the caller every N physics steps (generator form only). Default 128. */
+  yieldEvery?: number;
+}
+
+/** Target replay frame rate when recordStride is not given. */
+export const DEFAULT_RECORD_FPS = 30;
+/** Joint state is recorded in replays only while it stays below this many floats. */
+export const MAX_REPLAY_JOINT_FLOATS = 1 << 20;
+
+const defaultNow = (): number =>
+  (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+// ───────────────────────────── well-formed empties ─────────────────────────────
+
+export function emptyPhysical(): PhysicalSummary {
+  return {
+    mass: 0, partCount: 0, jointCount: 0, motorCount: 0, complexity: 0, energyUsed: 0, workDone: 0,
+    peakPower: 0, displacement: { x: 0, y: 0 }, maxSpeed: 0, maxPenetration: 0, peakJointForce: 0,
+    efficiency: 0, brokenJoints: 0,
+  };
+}
+
+export function invalidResult(
+  genome: Pick<Genome, 'id'> | null | undefined, challengeId: string, flags: IntegrityFlag[],
+  reason: { id: string; label: string }, extra?: Partial<Pick<EvalResult, 'simSteps' | 'simTime' | 'wallMs'>>,
+): EvalResult {
+  return {
+    genomeId: (genome && typeof genome.id === 'string') ? genome.id : '',
+    challengeId,
+    valid: false,
+    integrity: flags.length ? [...flags] : ['invalid-genome'],
+    score: {
+      fitness: DISQUALIFIED_FITNESS, objectives: {}, normalized: {}, metrics: {}, penalties: {},
+      success: false, disqualified: { ...reason },
+    },
+    fitness: DISQUALIFIED_FITNESS,
+    fitnessWorst: DISQUALIFIED_FITNESS,
+    physical: emptyPhysical(),
+    behavior: new Array(BEHAVIOR_DIMS).fill(0),
+    simSteps: extra?.simSteps ?? 0,
+    simTime: extra?.simTime ?? 0,
+    wallMs: extra?.wallMs ?? 0,
+  };
+}
+
+const fin = (v: unknown, dflt = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
+
+function cleanRecord(r: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (r && typeof r === 'object') for (const [k, v] of Object.entries(r)) out[k] = fin(v);
+  return out;
+}
+
+function cleanPhysical(p: unknown): PhysicalSummary {
+  const base = emptyPhysical();
+  if (!p || typeof p !== 'object') return base;
+  const src = p as Record<string, unknown>;
+  for (const k of Object.keys(base) as (keyof PhysicalSummary)[]) {
+    if (k === 'displacement') {
+      const d = src.displacement as { x?: unknown; y?: unknown } | undefined;
+      base.displacement = { x: fin(d?.x), y: fin(d?.y) };
+    } else {
+      (base as unknown as Record<string, number>)[k] = fin(src[k]);
+    }
+  }
+  return base;
+}
+
+function cleanBehavior(b: unknown): number[] {
+  const out = new Array(BEHAVIOR_DIMS).fill(0);
+  if (Array.isArray(b)) for (let i = 0; i < BEHAVIOR_DIMS; i++) out[i] = Math.min(1, Math.max(0, fin(b[i])));
+  return out;
+}
+
+const errMsg = (e: unknown): string => (e instanceof Error ? e.message : String(e)).slice(0, 300);
+
+// ───────────────────────────── resolve cache ─────────────────────────────
+
+/**
+ * Wrap deps so resolveChallenge is memoised per (spec object, seed, variation,
+ * difficulty). Workers evaluate thousands of genomes against the same spec.
+ */
+export function withResolveCache<D extends EvalDeps>(deps: D, maxPerSpec = 64): D {
+  const cache = new WeakMap<ChallengeSpec, Map<string, ChallengeSpec>>();
+  const resolve = (spec: ChallengeSpec, o: ResolveOptions): ChallengeSpec => {
+    let m = cache.get(spec);
+    if (!m) { m = new Map(); cache.set(spec, m); }
+    const key = `${o.seed}|${o.variationIndex}|${o.difficulty ?? ''}`;
+    let r = m.get(key);
+    if (!r) {
+      r = deps.resolveChallenge(spec, o);
+      if (m.size >= maxPerSpec) m.delete(m.keys().next().value as string);
+      m.set(key, r);
+    }
+    return r;
+  };
+  return { ...deps, resolveChallenge: resolve };
+}
+
+// ───────────────────────────── recording ─────────────────────────────
+
+class ReplayRecorder {
+  private transforms: Float32Array | null = null;
+  private energy: Float32Array;
+  private joints: Float32Array | null = null;
+  private tStride = 0;
+  private jStride = 0;
+  count = 0;
+
+  constructor(private readonly capacity: number, private readonly jointCount: number) {
+    this.energy = new Float32Array(capacity * 5);
+  }
+
+  push(sim: Simulation): void {
+    if (this.count >= this.capacity) return;
+    const f = sim.frame();
+    if (!this.transforms) {
+      this.tStride = f.transforms.length;
+      this.transforms = new Float32Array(this.capacity * this.tStride);
+      this.jStride = this.jointCount * 4;
+      if (this.jStride > 0 && this.jStride * this.capacity <= MAX_REPLAY_JOINT_FLOATS) {
+        this.joints = new Float32Array(this.capacity * this.jStride);
+      }
+    }
+    const i = this.count;
+    this.transforms.set(f.transforms.length > this.tStride ? f.transforms.subarray(0, this.tStride) : f.transforms, i * this.tStride);
+    this.energy.set(f.energy.length > 5 ? f.energy.subarray(0, 5) : f.energy, i * 5);
+    if (this.joints) {
+      const js = f.jointState;
+      this.joints.set(js.length > this.jStride ? js.subarray(0, this.jStride) : js, i * this.jStride);
+    }
+    this.count++;
+  }
+
+  build(sim: Simulation, frameDt: number, seed: number, variationIndex: number): Replay {
+    const n = this.count;
+    const trim = (a: Float32Array, per: number): Float32Array =>
+      (n === this.capacity ? a : a.slice(0, n * per));
+    const replay: Replay = {
+      replayFormatVersion: 1,
+      scene: sim.scene,
+      frameDt,
+      frameCount: n,
+      transforms: this.transforms ? trim(this.transforms, this.tStride) : new Float32Array(0),
+      energy: trim(this.energy, 5),
+      seed,
+      variationIndex,
+    };
+    if (this.joints) replay.jointState = trim(this.joints, this.jStride);
+    return replay;
+  }
+}
+
+// ───────────────────────────── single variation ─────────────────────────────
+
+interface VariationCtx {
+  deps: EvalDeps;
+  spec: ChallengeSpec;
+  genome: Genome;
+  opts: EvalOptions;
+  now: () => number;
+  deadline: number;
+  yieldEvery: number;
+}
+
+function* runVariation(c: VariationCtx, variationIndex: number, record: boolean): Generator<number, EvalResult, void> {
+  const t0 = c.now();
+  const { deps, spec, genome, opts } = c;
+  let resolved: ChallengeSpec;
+  try {
+    resolved = deps.resolveChallenge(spec, { seed: opts.seed, variationIndex, difficulty: opts.difficulty });
+  } catch (e) {
+    return invalidResult(genome, spec.id, ['invalid-genome'], { id: 'runtime:resolve-failed', label: `Challenge could not be resolved: ${errMsg(e)}` });
+  }
+  let sim: Simulation;
+  try {
+    sim = deps.createSimulation(resolved, genome, { seed: opts.seed, variationIndex });
+  } catch (e) {
+    return invalidResult(genome, spec.id, ['invalid-genome'], { id: 'runtime:build-failed', label: `Invention could not be built: ${errMsg(e)}` }, { wallMs: c.now() - t0 });
+  }
+  try {
+    const flags = new Set<IntegrityFlag>(sim.integrity);
+    if (flags.size) {
+      return invalidResult(genome, spec.id, [...flags], { id: `integrity:${[...flags][0]}`, label: 'Rejected by the physics integrity monitor' }, { wallMs: c.now() - t0 });
+    }
+    const tracker = deps.createObjectiveTracker(resolved);
+    const dt = resolved.simulation.timestep;
+    const scoredSteps = Math.ceil(resolved.simulation.duration / dt);
+    const totalSteps = Math.ceil((resolved.simulation.settleTime + resolved.simulation.duration) / dt);
+    const maxSteps = Math.ceil(totalSteps * 1.05) + 16; // guard against a sim that never reports done
+    const stride = Math.max(1, Math.round(opts.recordStride ?? (1 / DEFAULT_RECORD_FPS) / dt));
+    const recorder = record
+      ? new ReplayRecorder(Math.floor(scoredSteps / stride) + 2, sim.scene.joints.length)
+      : null;
+
+    let steps = 0;
+    let scoredIndex = 0;
+    let dq: string | null = null;
+    let timedOut = false;
+    while (!sim.done) {
+      const ok = sim.step();
+      steps++;
+      if (sim.integrity.length) break;
+      if (sim.time >= 0) {
+        dq = tracker.onStep(sim.probe);
+        if (recorder && scoredIndex % stride === 0) recorder.push(sim);
+        scoredIndex++;
+        if (dq) break;
+      }
+      if (!ok || steps >= maxSteps) break;
+      if (steps % c.yieldEvery === 0) {
+        if (c.now() > c.deadline) { timedOut = true; break; }
+        yield steps;
+      }
+    }
+
+    for (const f of sim.integrity) flags.add(f);
+    if (timedOut) flags.add('timeout');
+
+    let score: ScoreBreakdown;
+    try {
+      const raw = tracker.finalize(sim.probe);
+      score = {
+        fitness: fin(raw.fitness, DISQUALIFIED_FITNESS),
+        objectives: cleanRecord(raw.objectives),
+        normalized: cleanRecord(raw.normalized),
+        metrics: cleanRecord(raw.metrics),
+        penalties: cleanRecord(raw.penalties),
+        success: !!raw.success,
+        disqualified: raw.disqualified ? { id: String(raw.disqualified.id), label: String(raw.disqualified.label) } : null,
+      };
+      if (!Number.isFinite(raw.fitness)) flags.add('nan');
+    } catch (e) {
+      score = {
+        fitness: DISQUALIFIED_FITNESS, objectives: {}, normalized: {}, metrics: {}, penalties: {}, success: false,
+        disqualified: { id: 'runtime:score-failed', label: `Scoring failed: ${errMsg(e)}` },
+      };
+    }
+    if (dq && !score.disqualified) score.disqualified = { id: dq, label: dq };
+    if (score.disqualified) { score.fitness = DISQUALIFIED_FITNESS; score.success = false; }
+
+    const valid = flags.size === 0;
+    if (!valid) {
+      score.fitness = DISQUALIFIED_FITNESS;
+      score.success = false;
+      if (!score.disqualified) {
+        const first = [...flags][0];
+        score.disqualified = { id: `integrity:${first}`, label: first === 'timeout' ? 'Evaluation exceeded its time limit' : 'Rejected by the physics integrity monitor' };
+      }
+    }
+
+    let physical = emptyPhysical();
+    let behavior = new Array(BEHAVIOR_DIMS).fill(0);
+    try { physical = cleanPhysical(sim.physicalSummary()); } catch { /* keep empty */ }
+    try { behavior = cleanBehavior(sim.behavior()); } catch { /* keep zeros */ }
+
+    const result: EvalResult = {
+      genomeId: genome.id,
+      challengeId: spec.id,
+      valid,
+      integrity: [...flags],
+      score,
+      fitness: score.fitness,
+      fitnessWorst: score.fitness,
+      physical,
+      behavior,
+      simSteps: steps,
+      simTime: Math.max(0, fin(sim.time)),
+      wallMs: c.now() - t0,
+    };
+    if (recorder) result.replay = recorder.build(sim, stride * dt, opts.seed, variationIndex);
+    return result;
+  } catch (e) {
+    return invalidResult(genome, spec.id, ['invalid-genome'], { id: 'runtime:sim-failed', label: `Simulation failed: ${errMsg(e)}` }, { wallMs: c.now() - t0 });
+  } finally {
+    try { sim.dispose(); } catch { /* ignore */ }
+  }
+}
+
+// ───────────────────────────── aggregation ─────────────────────────────
+
+function meanRecords(rs: Record<string, number>[]): Record<string, number> {
+  const sum: Record<string, number> = {};
+  const cnt: Record<string, number> = {};
+  for (const r of rs) for (const [k, v] of Object.entries(r)) { sum[k] = (sum[k] ?? 0) + v; cnt[k] = (cnt[k] ?? 0) + 1; }
+  for (const k of Object.keys(sum)) sum[k] /= cnt[k];
+  return sum;
+}
+
+/** Combine per-variation results (robust evaluation). */
+export function aggregateResults(results: EvalResult[]): EvalResult {
+  if (results.length === 1) return results[0];
+  const n = results.length;
+  const mean = (f: (r: EvalResult) => number) => results.reduce((s, r) => s + f(r), 0) / n;
+  const integrity = [...new Set(results.flatMap((r) => r.integrity))];
+  const valid = results.every((r) => r.valid);
+  const fitness = mean((r) => r.fitness);
+  const fitnessWorst = Math.min(...results.map((r) => r.fitnessWorst));
+  const physical = emptyPhysical();
+  for (const k of Object.keys(physical) as (keyof PhysicalSummary)[]) {
+    if (k === 'displacement') physical.displacement = { x: mean((r) => r.physical.displacement.x), y: mean((r) => r.physical.displacement.y) };
+    else (physical as unknown as Record<string, number>)[k] = mean((r) => r.physical[k] as number);
+  }
+  const behavior = new Array(BEHAVIOR_DIMS).fill(0).map((_, i) => mean((r) => r.behavior[i] ?? 0));
+  const score: ScoreBreakdown = {
+    fitness,
+    objectives: meanRecords(results.map((r) => r.score.objectives)),
+    normalized: meanRecords(results.map((r) => r.score.normalized)),
+    metrics: meanRecords(results.map((r) => r.score.metrics)),
+    penalties: meanRecords(results.map((r) => r.score.penalties)),
+    success: results.every((r) => r.score.success),
+    disqualified: results.find((r) => r.score.disqualified)?.score.disqualified ?? null,
+  };
+  const out: EvalResult = {
+    genomeId: results[0].genomeId,
+    challengeId: results[0].challengeId,
+    valid,
+    integrity,
+    score,
+    fitness,
+    fitnessWorst,
+    physical,
+    behavior,
+    simSteps: results.reduce((s, r) => s + r.simSteps, 0),
+    simTime: results.reduce((s, r) => s + r.simTime, 0),
+    wallMs: results.reduce((s, r) => s + r.wallMs, 0),
+  };
+  const replay = results.find((r) => r.replay)?.replay;
+  if (replay) out.replay = replay;
+  return out;
+}
+
+// ───────────────────────────── public entry points ─────────────────────────────
+
+/**
+ * Time-sliceable evaluation. Yields the running step count every `yieldEvery`
+ * steps; returns the EvalResult. Calling `.return()` on the generator disposes
+ * the active simulation (cancellation).
+ *
+ * `variation: 'all'` runs variations 0..count-1 (0 = nominal) and aggregates
+ * (mean fitness, worst fitness, mean objectives/metrics/behaviour, success only
+ * if all succeed). With `record`, the replay of the nominal variation (index 0)
+ * is attached.
+ */
+export function* evaluateGenomeSteps(
+  deps: EvalDeps, spec: ChallengeSpec, genome: Genome, opts: EvalOptions, env: EvalEnv = {},
+): Generator<number, EvalResult, void> {
+  const now = env.now ?? defaultNow;
+  const t0 = now();
+  const challengeId = spec && typeof spec.id === 'string' ? spec.id : '';
+  if (!genome || typeof genome !== 'object' || !Array.isArray(genome.parts) || !Array.isArray(genome.joints)) {
+    return invalidResult(genome, challengeId, ['invalid-genome'], { id: 'runtime:malformed', label: 'Malformed genome' });
+  }
+  const ctx: VariationCtx = {
+    deps, spec, genome, opts, now,
+    deadline: opts.maxWallMs != null && opts.maxWallMs > 0 ? t0 + opts.maxWallMs : Infinity,
+    yieldEvery: Math.max(1, env.yieldEvery ?? 128),
+  };
+
+  // Variation list (count may be changed by the difficulty patch).
+  let indices: number[];
+  if (opts.variation === 'all') {
+    let count = 1;
+    try {
+      const nominal = deps.resolveChallenge(spec, { seed: opts.seed, variationIndex: 0, difficulty: opts.difficulty });
+      count = Math.max(1, Math.floor(nominal.variations?.count ?? 1));
+      if (deps.validateGenome) {
+        const issues = safeValidate(deps, genome, nominal);
+        if (issues) return issues;
+      }
+    } catch (e) {
+      return invalidResult(genome, challengeId, ['invalid-genome'], { id: 'runtime:resolve-failed', label: `Challenge could not be resolved: ${errMsg(e)}` });
+    }
+    indices = Array.from({ length: count }, (_, i) => i);
+  } else {
+    const vi = Math.max(0, Math.floor(opts.variation ?? 0));
+    indices = [vi];
+    if (deps.validateGenome) {
+      try {
+        const nominal = deps.resolveChallenge(spec, { seed: opts.seed, variationIndex: vi, difficulty: opts.difficulty });
+        const issues = safeValidate(deps, genome, nominal);
+        if (issues) return issues;
+      } catch { /* resolve failure reported by runVariation */ }
+    }
+  }
+
+  const results: EvalResult[] = [];
+  for (let k = 0; k < indices.length; k++) {
+    const r = yield* runVariation(ctx, indices[k], !!opts.record && k === 0);
+    results.push(r);
+    if (!r.valid) {
+      // No point simulating further variations of an invalid candidate.
+      return { ...aggregateResults(results), valid: false, fitness: DISQUALIFIED_FITNESS, fitnessWorst: DISQUALIFIED_FITNESS, wallMs: now() - t0 };
+    }
+    if (k < indices.length - 1) yield results.reduce((s, x) => s + x.simSteps, 0);
+  }
+  const agg = aggregateResults(results);
+  return results.length > 1 ? { ...agg, wallMs: now() - t0 } : agg;
+}
+
+function safeValidate(deps: EvalDeps, genome: Genome, resolved: ChallengeSpec): EvalResult | null {
+  try {
+    const issues = deps.validateGenome!(genome, { build: resolved.build, mounts: resolved.mounts });
+    const err = issues.find((i) => i.severity === 'error');
+    if (err) return invalidResult(genome, resolved.id, ['invalid-genome'], { id: `genome:${err.code}`, label: err.message });
+    return null;
+  } catch (e) {
+    return invalidResult(genome, resolved.id, ['invalid-genome'], { id: 'runtime:validate-failed', label: errMsg(e) });
+  }
+}
+
+/** Drive a step generator to completion synchronously. */
+export function runToCompletion<T>(gen: Generator<unknown, T, void>): T {
+  for (;;) {
+    const r = gen.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** Synchronous evaluation of one genome. Never throws for bad genomes. */
+export function evaluateGenome(
+  deps: EvalDeps, spec: ChallengeSpec, genome: Genome, opts: EvalOptions, env?: EvalEnv,
+): EvalResult {
+  return runToCompletion(evaluateGenomeSteps(deps, spec, genome, opts, env));
+}
+
+/** Transferable buffers of a result (its replay arrays). */
+export function resultTransferables(r: EvalResult): ArrayBuffer[] {
+  const out: ArrayBuffer[] = [];
+  const add = (a?: Float32Array) => { if (a && a.buffer instanceof ArrayBuffer && !out.includes(a.buffer)) out.push(a.buffer); };
+  if (r.replay) { add(r.replay.transforms); add(r.replay.energy); add(r.replay.jointState); }
+  return out;
+}
