@@ -7,24 +7,37 @@
     <meta name="robots" content="noindex" />
     <title>Invention Machine — redirecting</title>
     <!--
-      GitHub Pages serves this file for any unknown path. The app uses HASH routing,
-      so every deep link must land on the app root. We map
-        https://<user>.github.io/<repo>/some/path?q=1#frag  ->  https://<user>.github.io/<repo>/#/some/path?q=1
-      On a *.github.io project site the first path segment is the repo; on a custom
-      domain (or a user/org site) the app lives at "/".
-      This page intentionally has no external resources and no CSP-relevant eval.
+      GitHub Pages serves this file for ANY unknown path. The app uses HASH routing,
+      so deep links are mapped back onto the app root:
+        https://<user>.github.io/<repo>/some/path?q=1  ->  https://<user>.github.io/<repo>/#/some/path?q=1
+      The app root is found by probing each parent directory for our
+      manifest.webmanifest (works for project sites, user sites, custom domains and
+      any sub-path). Falls back to "first path segment" on *.github.io, else "/".
+      No external resources, no eval.
     -->
     <script>
       (function () {
         var l = window.location;
         var segs = l.pathname.split('/').filter(Boolean);
-        var projectSite = /\.github\.io$/i.test(l.hostname) && segs.length > 0;
-        var base = projectSite ? '/' + segs[0] + '/' : '/';
-        var rest = (projectSite ? segs.slice(1) : segs).join('/');
-        // Unknown static file (has an extension, e.g. a stale hashed asset): don't loop, just go home.
-        if (/\.[a-z0-9]{1,8}$/i.test(rest)) rest = '';
-        var hash = rest ? '#/' + rest + l.search : l.hash;
-        l.replace(l.origin + base + hash);
+        var candidates = [];
+        for (var i = segs.length; i >= 0; i--) candidates.push('/' + segs.slice(0, i).join('/') + (i ? '/' : ''));
+        function go(base) {
+          var rest = l.pathname.slice(base.length).replace(/^\/+/, '');
+          // A missing static file (has an extension, e.g. a stale hashed asset): just go home.
+          if (/\.[a-z0-9]{1,8}$/i.test(rest)) rest = '';
+          l.replace(l.origin + base + (rest ? '#/' + rest + l.search : l.hash));
+        }
+        function fallback() {
+          go(/\.github\.io$/i.test(l.hostname) && segs.length ? '/' + segs[0] + '/' : '/');
+        }
+        function probe(k) {
+          if (k >= candidates.length || !window.fetch) return fallback();
+          fetch(candidates[k] + 'manifest.webmanifest', { cache: 'no-store' })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (m) { if (m && m.name === 'Invention Machine') go(candidates[k]); else probe(k + 1); })
+            .catch(function () { probe(k + 1); });
+        }
+        probe(0);
       })();
     </script>
     <style>

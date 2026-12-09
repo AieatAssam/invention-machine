@@ -84,7 +84,7 @@ export function findDynamicCode(src) {
   const res = [
     /(?<![\w$.])eval\s*\(/g,
     /\bnew\s+Function\s*\(/g,
-    /(?<![\w$.])Function\s*\(\s*["'`]/g,
+    /(?<!new\s+)(?<![\w$.])Function\s*\(\s*["'`]/g,
     /\bset(?:Timeout|Interval)\s*\(\s*["'`]/g,
   ];
   for (const re of res) {

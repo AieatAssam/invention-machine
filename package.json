@@ -12,7 +12,12 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "validate:challenges": "tsx scripts/validate-challenges.ts",
-    "bench": "tsx scripts/bench.ts"
+    "bench": "tsx scripts/bench.ts",
+    "check:dist": "node scripts/check-dist.mjs",
+    "serve:dist": "node scripts/serve-subpath.mjs --dir dist --base /invention-machine/",
+    "icons": "node scripts/generate-icons.mjs",
+    "e2e:desktop": "playwright test --project=desktop-chromium",
+    "e2e:mobile": "playwright test --project=mobile-chromium"
   },
   "dependencies": {
     "@dimforge/rapier2d-compat": "^0.21.0",

@@ -9,7 +9,7 @@
 - [ ] W1-F app shell, design system, persistence (`src/app`, `src/persist`)
 - [ ] W1-G runtime: evaluate, worker pool, experiment controller (`src/runtime`)
 - [ ] W1-H export/import formats (`src/export`)
-- [ ] W1-I CI, Pages deploy, PWA/offline, e2e scaffold
+- [x] W1-I CI, Pages deploy, PWA/offline, e2e scaffold
 
 ## Wave 2 — integration + content (needs wave 1)
 - [ ] Vertical slice integration (architect)

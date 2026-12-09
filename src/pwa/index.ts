@@ -63,8 +63,10 @@ export async function registerServiceWorker(
       waiting.postMessage({ type: 'SKIP_WAITING' });
     };
 
+    const tracked = new WeakSet<ServiceWorker>();
     const track = (worker: ServiceWorker | null) => {
-      if (!worker) return;
+      if (!worker || tracked.has(worker)) return;
+      tracked.add(worker);
       const hadController = Boolean(navigator.serviceWorker.controller);
       worker.addEventListener('statechange', () => {
         if (worker.state === 'installed' && hadController && registration.waiting === worker) onUpdate?.(apply);

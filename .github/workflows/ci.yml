@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+    tags-ignore: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run per branch / PR; a newer push cancels the older run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 'true'
+  FORCE_COLOR: '1'
+
+jobs:
+  verify:
+    name: Typecheck · unit · build · e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit, integration & property tests (vitest)
+        run: npm test
+
+      # Typecheck already ran above, so call Vite directly instead of `npm run build`.
+      - name: Build (base './', relative asset URLs)
+        run: npx vite build
+
+      - name: Audit dist (relative URLs, no 3rd-party hosts, no eval, SW precache, size budget)
+        run: npm run check:dist
+
+      - name: Upload dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          include-hidden-files: true
+          retention-days: 7
+
+      # CI only — locally the preinstalled Chromium is used (never `playwright install` locally).
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      # playwright.config.ts serves dist/ under /invention-machine/ via scripts/serve-subpath.mjs
+      # (a GitHub-Pages emulation: no SPA fallback, 404.html elsewhere), so any absolute asset
+      # path or CDN request fails the run.
+      - name: E2E (desktop + mobile Chromium, served under a sub-path)
+        run: npx playwright test
+        env:
+          E2E_SKIP_BUILD: '1'
+
+      - name: Upload Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
