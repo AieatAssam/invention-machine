@@ -1,0 +1,65 @@
+{
+  "formatVersion": 1,
+  "id": "trace-circle",
+  "title": "Trace a Circle",
+  "summary": "Guide a pen around a 0.6 m circle on a drawing table, as accurately and completely as possible.",
+  "description": "Seen from above (no gravity), a light pen puck lies on a drawing table. Your mechanism is anchored to the base mount and may grab the pen through its mount. Move the pen around the target circle. Scored on mean distance from the circle (trackingError, shape mode) AND on how much of the circle was visited (pathCoverage), so parking the pen on one point of the circle scores poorly. Solved when the mean error is below 5 cm and 90 % of the circle has been visited.",
+  "category": "precision",
+  "tags": ["drawing", "linkage", "trace"],
+  "difficulty": 3,
+  "author": "Invention Machine",
+  "license": "CC0-1.0",
+  "visual": { "description": "A white drawing table with a faint target circle.", "camera": { "center": { "x": 0, "y": 1 }, "width": 5 }, "accent": "#d04a7a" },
+  "world": { "bounds": { "min": { "x": -4, "y": -3 }, "max": { "x": 4, "y": 5 } }, "gravity": { "x": 0, "y": 0 }, "airDrag": 0.5 },
+  "materials": {
+    "felt": { "friction": 0.3, "restitution": 0.0, "density": 50, "color": "#222222" }
+  },
+  "terrain": [],
+  "objects": [
+    { "id": "pen", "label": "Pen", "body": "dynamic", "material": "felt", "mass": 0.2, "shapes": [{ "type": "circle", "radius": 0.04 }], "pose": { "x": 0.6, "y": 1.2, "angle": 0 }, "collidesWithMachine": false }
+  ],
+  "joints": [],
+  "regions": [
+    { "id": "table", "label": "Table", "role": "info", "shape": { "type": "box", "width": 6, "height": 6 }, "pose": { "x": 0, "y": 1, "angle": 0 } }
+  ],
+  "mounts": [
+    { "id": "base", "label": "Base pivot", "on": "ground", "position": { "x": 0, "y": -0.5 }, "allowedJoints": ["revolute", "weld"], "capacity": 2 },
+    { "id": "pen-mount", "label": "Pen holder", "on": "pen", "position": { "x": 0, "y": 0 }, "allowedJoints": ["revolute"], "capacity": 1 }
+  ],
+  "build": {
+    "spawn": { "x": 0, "y": 0, "angle": 0 },
+    "envelope": { "min": { "x": -1.5, "y": -1 }, "max": { "x": 1.5, "y": 1.5 } },
+    "allowedParts": ["beam", "plate", "gear", "wheel"],
+    "allowedJoints": ["revolute", "weld"],
+    "allowedControllers": ["constant", "oscillator"],
+    "allowMotors": true,
+    "allowSensors": false,
+    "allowGears": true,
+    "limits": { "maxParts": 10, "maxJoints": 14, "maxMass": 20, "maxMotors": 2, "maxMotorTorque": 40, "maxMotorSpeed": 10 }
+  },
+  "simulation": { "duration": 12, "timestep": 0.008333333333333333, "settleTime": 0.5 },
+  "events": [],
+  "variations": { "count": 0, "params": [] },
+  "metrics": {
+    "error": { "label": "Mean distance from circle", "unit": "m", "expr": { "op": "trackingError", "ref": "object:pen", "path": { "type": "circle", "center": { "x": 0, "y": 1.2 }, "radius": 0.6 } } },
+    "worst": { "label": "Worst distance from circle", "unit": "m", "expr": { "op": "trackingError", "ref": "object:pen", "metric": "max", "path": { "type": "circle", "center": { "x": 0, "y": 1.2 }, "radius": 0.6 } } },
+    "coverage": { "label": "Circle covered", "expr": { "op": "pathCoverage", "ref": "object:pen", "tolerance": 0.08, "bins": 32, "path": { "type": "circle", "center": { "x": 0, "y": 1.2 }, "radius": 0.6 } } },
+    "ink": { "label": "Pen travel", "unit": "m", "expr": { "op": "pathLength", "ref": "object:pen" } }
+  },
+  "objectives": [
+    { "id": "accuracy", "label": "Accuracy (mean error)", "unit": "m", "goal": "minimize", "weight": 2,
+      "expr": { "op": "trackingError", "ref": "object:pen", "path": { "type": "circle", "center": { "x": 0, "y": 1.2 }, "radius": 0.6 } },
+      "normalize": { "worst": 0.5, "best": 0 } },
+    { "id": "coverage", "label": "Coverage", "goal": "maximize", "weight": 2,
+      "expr": { "op": "pathCoverage", "ref": "object:pen", "tolerance": 0.08, "bins": 32, "path": { "type": "circle", "center": { "x": 0, "y": 1.2 }, "radius": 0.6 } },
+      "normalize": { "worst": 0, "best": 1 } }
+  ],
+  "success": { "op": "and", "args": [
+    { "op": "lt", "args": [{ "op": "trackingError", "ref": "object:pen", "path": { "type": "circle", "center": { "x": 0, "y": 1.2 }, "radius": 0.6 } }, 0.05] },
+    { "op": "ge", "args": [{ "op": "pathCoverage", "ref": "object:pen", "tolerance": 0.08, "bins": 32, "path": { "type": "circle", "center": { "x": 0, "y": 1.2 }, "radius": 0.6 } }, 0.9] }
+  ] },
+  "penalties": [],
+  "disqualify": [
+    { "id": "pen-lost", "label": "Pen left the table", "when": { "op": "not", "args": [{ "op": "inRegion", "ref": "object:pen", "region": "table" }] } }
+  ]
+}

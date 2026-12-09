@@ -7,7 +7,7 @@ import { Draft, MODULE_BUILDERS, availableModules } from './modules';
 import { add, clamp, rot, toWorld } from './math';
 import { regularPolygon, repair } from './repair';
 import {
-  type GenomeContextExt, contextScale, createEmptyGenome, effectiveLimits, envelopeCentreBuild, motorCount, mountAllows,
+  type GenomeContextExt, cloneGenome, contextScale, createEmptyGenome, effectiveLimits, envelopeCentreBuild, motorCount, mountAllows,
   mountBuildPos, mountCapacity, springCount, stampLineage,
 } from './util';
 
@@ -155,8 +155,15 @@ export function randomGenome(ctxIn: GenomeContext, rng: Rng): Genome {
         d.addPart(kind, { x: c.x + rng.gauss(0, s * 0.2), y: c.y + rng.gauss(0, s * 0.2) }, rng.bool(0.5) ? -ctx.build.spawn.angle : rng.range(-Math.PI, Math.PI), randomDims(kind, s * rng.range(0.8, 1.6), rng));
       }
     }
+    const cap = Math.min(8, lim.maxParts);
     for (let k = 0; k < 24 && g.parts.length < target; k++) {
-      if (rng.bool(0.5)) { if (addRandomModule(g, ctx, rng)) continue; }
+      if (rng.bool(0.5)) {
+        const snap = cloneGenome(g);
+        if (addRandomModule(g, ctx, rng)) {
+          if (g.parts.length <= cap) continue;
+          Object.assign(g, snap);
+        }
+      }
       const host = rng.pick(g.parts);
       const ap = rng.pick(attachmentPoints(host));
       attachPrimitive(d, { part: host.id }, toWorld(host, ap));

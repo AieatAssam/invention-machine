@@ -221,7 +221,7 @@ function* runVariation(c: VariationCtx, variationIndex: number, record: boolean)
       const ok = sim.step();
       steps++;
       if (sim.integrity.length) break;
-      if (sim.time >= 0) {
+      if (sim.time > dt * 1e-6) { // the step ending exactly at t=0 is the last settle step
         dq = tracker.onStep(sim.probe);
         if (recorder && scoredIndex % stride === 0) recorder.push(sim);
         scoredIndex++;

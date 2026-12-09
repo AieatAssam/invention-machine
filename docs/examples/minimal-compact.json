@@ -1,0 +1,18 @@
+{
+  "id": "hop",
+  "title": "Hop",
+  "summary": "Jump as high as you can, then land upright.",
+  "description": "Compact example: every omitted section is filled in by normalizeChallenge (or validateChallenge with { normalize: true }). Score: the highest point the machine's lowest point reaches; the jump only counts if the machine ends upright.",
+  "category": "experimental",
+  "terrain": [{ "id": "floor", "shape": { "type": "box", "width": 40, "height": 1 }, "pose": { "x": 0, "y": -0.5, "angle": 0 }, "material": "ground" }],
+  "objectives": [{
+    "id": "height", "label": "Jump height", "unit": "m", "goal": "maximize", "weight": 1,
+    "expr": { "op": "if", "args": [
+      { "op": "gt", "args": [{ "op": "measure", "name": "uprightness" }, 0.7] },
+      { "op": "maxOver", "args": [{ "op": "measure", "name": "minY" }] },
+      0
+    ] },
+    "normalize": { "worst": 0, "best": 3 }
+  }],
+  "success": { "op": "gt", "args": [{ "op": "maxOver", "args": [{ "op": "measure", "name": "minY" }] }, 1] }
+}

@@ -11,8 +11,11 @@ import { createFrame, sampleReplay } from '../frameMath';
 import { contentBounds, drawSchematic, fitView, Trail, type SchematicOptions, type View2D } from './schematic';
 
 export interface MiniViewportOptions {
-  /** 'scene' fits regions + objects + machine path; 'machine' fits the machine only. */
-  fit?: 'scene' | 'machine';
+  /**
+   * 'follow' (default): fixed zoom sized to the machine, camera tracks it (the grid scrolls, so motion reads);
+   * 'machine': fits the whole machine path; 'scene': regions + objects + machine path.
+   */
+  fit?: 'follow' | 'scene' | 'machine';
   /** Overlay subset for the preview. */
   overlays?: SchematicOptions;
   /** Playback speed multiplier for replays. */
@@ -77,7 +80,7 @@ export class MiniViewport {
     if (!ctx) throw new Error('2D context unavailable');
     this.ctx = ctx;
     this.opts = {
-      fit: opts.fit ?? 'machine', speed: opts.speed ?? 1, loop: opts.loop ?? true,
+      fit: opts.fit ?? 'follow', speed: opts.speed ?? 1, loop: opts.loop ?? true,
       overlays: { detail: 'mini', labels: false, contacts: false, velocities: false, forces: false, ...opts.overlays },
     };
     minis.add(this);
@@ -97,7 +100,7 @@ export class MiniViewport {
 
   setFrame(frame: Frame): void {
     this.frame = frame;
-    if (!this.bounds && this.scene) this.bounds = contentBounds(this.scene, frame, this.opts.fit);
+    if (!this.bounds && this.scene) this.bounds = contentBounds(this.scene, frame, this.opts.fit === 'scene' ? 'scene' : 'machine');
     this.markDirty();
   }
 
@@ -108,7 +111,7 @@ export class MiniViewport {
     this.scratch = createFrame(replay.scene);
     this.frame = this.scratch;
     this.trail.clear();
-    this.bounds = replayBounds(replay, this.opts.fit);
+    this.bounds = this.opts.fit === 'follow' ? machineExtentBox(replay) : replayBounds(replay, this.opts.fit);
     sampleReplay(replay, 0, this.scratch);
     this.offset = 0;
     if (autoplay) this.play(); else this.markDirty();
@@ -157,8 +160,16 @@ export class MiniViewport {
   draw(): void {
     this.dirty = false;
     if (!this.scene || !this.frame) return;
-    const b = this.bounds ?? contentBounds(this.scene, this.frame, this.opts.fit);
-    fitView(b, this.view.width, this.view.height, this.view.dpr, 0.08, this.view);
+    if (this.opts.fit === 'follow') {
+      const ext = this.bounds ?? contentBounds(this.scene, this.frame, 'machine');
+      const cur = contentBounds(this.scene, this.frame, 'machine');
+      const cx = (cur[0] + cur[2]) / 2, cy = (cur[1] + cur[3]) / 2;
+      const hw = Math.max(ext[2] - ext[0], cur[2] - cur[0]) / 2, hh = Math.max(ext[3] - ext[1], cur[3] - cur[1]) / 2;
+      fitView([cx - hw, cy - hh, cx + hw, cy + hh], this.view.width, this.view.height, this.view.dpr, 0.1, this.view);
+    } else {
+      const b = this.bounds ?? contentBounds(this.scene, this.frame, this.opts.fit);
+      fitView(b, this.view.width, this.view.height, this.view.dpr, 0.08, this.view);
+    }
     drawSchematic(this.ctx, this.scene, this.frame, this.view, this.opts.overlays, null);
   }
 
@@ -171,12 +182,26 @@ export class MiniViewport {
   private currentTime(): number { return this.offset; }
 }
 
+/** Largest machine extent (w, h) over a replay, as a box centred on 0. */
+export function machineExtentBox(replay: Replay): [number, number, number, number] {
+  const f = createFrame(replay.scene);
+  let w = 0, h = 0;
+  const step = Math.max(1, Math.floor(replay.frameCount / 30));
+  for (let i = 0; i < replay.frameCount; i += step) {
+    sampleReplay(replay, i, f);
+    const c = contentBounds(replay.scene, f, 'machine');
+    w = Math.max(w, c[2] - c[0]); h = Math.max(h, c[3] - c[1]);
+  }
+  w *= 1.15; h *= 1.15;
+  return [-w / 2, -h / 2, w / 2, h / 2];
+}
+
 /** Union of content bounds across every frame of a replay (machine path included). */
-export function replayBounds(replay: Replay, fit: 'scene' | 'machine'): [number, number, number, number] {
+export function replayBounds(replay: Replay, fit: 'scene' | 'machine' | 'follow'): [number, number, number, number] {
   const scene = replay.scene;
   const f = createFrame(scene);
   sampleReplay(replay, 0, f);
-  const b = contentBounds(scene, f, fit);
+  const b = contentBounds(scene, f, fit === 'scene' ? 'scene' : 'machine');
   const step = Math.max(1, Math.floor(replay.frameCount / 40));
   for (let i = step; i < replay.frameCount; i += step) {
     sampleReplay(replay, i, f);

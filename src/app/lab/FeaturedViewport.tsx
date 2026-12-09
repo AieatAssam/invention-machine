@@ -211,6 +211,7 @@ export function FeaturedViewport() {
             style={{ ['--pct' as string]: `${(time / (duration || 1)) * 100}%` }} onChange={(e) => { setPlaying(false); scrub(Number(e.target.value)); }} />
           <span className="transport__time">{time.toFixed(2)} / {duration.toFixed(1)} s</span>
         </div>
+        <div className="transport__extras">
         <label className="transport__speed">
           <span className="faint" style={{ fontSize: 'var(--fs-xs)' }}>Speed</span>
           <input className="range" type="range" min={0.1} max={1} step={0.1} value={speed} onChange={(e) => setSpeed(Number(e.target.value))}
@@ -227,6 +228,7 @@ export function FeaturedViewport() {
               <span className="dot" style={{ background: o.color }} aria-hidden="true" />{o.label}
             </button>
           ))}
+        </div>
         </div>
       </div>
     </>

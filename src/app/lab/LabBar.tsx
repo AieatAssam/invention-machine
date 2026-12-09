@@ -37,20 +37,20 @@ export function LabBar() {
       <div className="labbar__run">
         {!active || status === 'starting' ? (
           <button type="button" className="btn btn--primary" disabled={!services || !challengeId || status === 'starting'} onClick={() => services && guard(startExperiment(services))}>
-            <Icon name="play" />Start
+            <Icon name="play" /><span>Start</span>
           </button>
         ) : status === 'running' ? (
-          <button type="button" className="btn btn--primary" onClick={() => guard(services?.experiment.pause())}><Icon name="pause" />Pause</button>
+          <button type="button" className="btn btn--primary" onClick={() => guard(services?.experiment.pause())}><Icon name="pause" /><span className="hide-sm">Pause</span></button>
         ) : (
-          <button type="button" className="btn btn--primary" onClick={() => guard(services?.experiment.resume())}><Icon name="play" />Resume</button>
+          <button type="button" className="btn btn--primary" onClick={() => guard(services?.experiment.resume())}><Icon name="play" /><span className="hide-sm">Resume</span></button>
         )}
-        <button type="button" className="btn btn--icon" aria-label="Run one generation" title="Run one generation" disabled={!services || status !== 'paused'} onClick={() => guard(services?.experiment.step())}><Icon name="step" /></button>
+        <button type="button" className="btn btn--icon hide-sm" aria-label="Run one generation" title="Run one generation" disabled={!services || status !== 'paused'} onClick={() => guard(services?.experiment.step())}><Icon name="step" /></button>
         <button type="button" className="btn btn--icon hide-sm" aria-label="Stop" title="Stop" disabled={!active} onClick={() => guard(services?.experiment.stop())}><Icon name="stop" /></button>
         <button type="button" className="btn btn--icon hide-sm" aria-label="Reset (clear this run)" title="Reset" disabled={!services || status === 'idle'} onClick={() => services && guard(resetExperiment(services))}><Icon name="reset" /></button>
         <button type="button" className="btn hide-sm" title="Fork this run from its current state" disabled={!services || !active || gen === undefined} onClick={() => services && guard(branchExperiment(services))}><Icon name="branch" />Branch</button>
       </div>
       <span className="status" data-status={status} role="status" aria-live="polite" title={msg}>
-        <span className="dot" aria-hidden="true" />{STATUS_TEXT[status] ?? status}{gen !== undefined && <span className="num faint"> · gen {gen}</span>}
+        <span className="dot" aria-hidden="true" /><span className={gen !== undefined ? 'hide-sm' : undefined}>{STATUS_TEXT[status] ?? status}</span>{gen !== undefined && <span className="num faint"><span className="hide-sm"> · </span>gen {gen}</span>}
       </span>
       <div className="labbar__tp" aria-label="Throughput">
         <Readout k="sim steps/s" v={fmtSi(tp?.simStepsPerSec ?? 0)} />

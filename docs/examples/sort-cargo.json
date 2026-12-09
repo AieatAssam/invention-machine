@@ -1,0 +1,101 @@
+{
+  "formatVersion": 1,
+  "id": "sort-cargo",
+  "title": "Colour Sorter",
+  "summary": "Six balls roll down a chute one by one, alternating red and blue; sort them into the matching bins.",
+  "description": "Every 2.5 s a ball is released at the top of the chute, alternating red, blue, red, … The red bin is nearer, the blue bin is behind the divider. Your machine cannot see colour, but the order is fixed, so timing works. Score: number of correctly binned balls at the end; each ball in the wrong bin costs a little. Solved when every red ball is in the red bin and every blue ball in the blue bin.",
+  "category": "automation",
+  "tags": ["sorting", "timing", "tags"],
+  "difficulty": 3,
+  "author": "Invention Machine",
+  "license": "CC0-1.0",
+  "visual": { "description": "A wooden chute feeding a sorting station with a red and a blue bin.", "accent": "#c0392b" },
+  "world": { "bounds": { "min": { "x": -6, "y": -2 }, "max": { "x": 13, "y": 10 } }, "gravity": { "x": 0, "y": -9.81 } },
+  "materials": {
+    "ground": { "friction": 0.9, "restitution": 0.05, "density": 1000 },
+    "wood": { "friction": 0.4, "restitution": 0.2, "density": 600 },
+    "rubber": { "friction": 1.0, "restitution": 0.3, "density": 900 }
+  },
+  "terrain": [
+    { "id": "floor", "shape": { "type": "box", "width": 20, "height": 1 }, "pose": { "x": 4, "y": -0.5, "angle": 0 }, "material": "ground" },
+    { "id": "chute", "shape": { "type": "box", "width": 4.4, "height": 0.2 }, "pose": { "x": -1, "y": 2.1, "angle": -0.4229 }, "material": "wood" },
+    { "id": "divider", "shape": { "type": "box", "width": 0.2, "height": 1.2 }, "pose": { "x": 7.5, "y": 0.6, "angle": 0 }, "material": "wood" },
+    { "id": "end-wall", "shape": { "type": "box", "width": 0.2, "height": 2 }, "pose": { "x": 10.6, "y": 1, "angle": 0 }, "material": "wood" }
+  ],
+  "objects": [
+    { "id": "r1", "label": "Red 1", "body": "static", "material": "rubber", "mass": 1, "shapes": [{ "type": "circle", "radius": 0.2 }], "pose": { "x": -2.8, "y": 3.6, "angle": 0 }, "tags": ["cargo", "red"], "color": "#c0392b" },
+    { "id": "b1", "label": "Blue 1", "body": "static", "material": "rubber", "mass": 1, "shapes": [{ "type": "circle", "radius": 0.2 }], "pose": { "x": -2.8, "y": 4.2, "angle": 0 }, "tags": ["cargo", "blue"], "color": "#2e6db4" },
+    { "id": "r2", "label": "Red 2", "body": "static", "material": "rubber", "mass": 1, "shapes": [{ "type": "circle", "radius": 0.2 }], "pose": { "x": -2.8, "y": 4.8, "angle": 0 }, "tags": ["cargo", "red"], "color": "#c0392b" },
+    { "id": "b2", "label": "Blue 2", "body": "static", "material": "rubber", "mass": 1, "shapes": [{ "type": "circle", "radius": 0.2 }], "pose": { "x": -2.8, "y": 5.4, "angle": 0 }, "tags": ["cargo", "blue"], "color": "#2e6db4" },
+    { "id": "r3", "label": "Red 3", "body": "static", "material": "rubber", "mass": 1, "shapes": [{ "type": "circle", "radius": 0.2 }], "pose": { "x": -2.8, "y": 6.0, "angle": 0 }, "tags": ["cargo", "red"], "color": "#c0392b" },
+    { "id": "b3", "label": "Blue 3", "body": "static", "material": "rubber", "mass": 1, "shapes": [{ "type": "circle", "radius": 0.2 }], "pose": { "x": -2.8, "y": 6.6, "angle": 0 }, "tags": ["cargo", "blue"], "color": "#2e6db4" }
+  ],
+  "joints": [],
+  "regions": [
+    { "id": "red-bin", "label": "Red bin", "role": "target", "shape": { "type": "box", "width": 3, "height": 1.2 }, "pose": { "x": 6, "y": 0.6, "angle": 0 } },
+    { "id": "blue-bin", "label": "Blue bin", "role": "target", "shape": { "type": "box", "width": 3, "height": 1.2 }, "pose": { "x": 9.05, "y": 0.6, "angle": 0 } }
+  ],
+  "mounts": [
+    { "id": "post", "label": "Fixed post", "on": "ground", "position": { "x": 3, "y": 0 }, "capacity": 2 }
+  ],
+  "build": {
+    "spawn": { "x": 2.8, "y": 1, "angle": 0 },
+    "envelope": { "min": { "x": 1.2, "y": 0 }, "max": { "x": 4.4, "y": 3 } },
+    "allowedParts": ["beam", "plate", "wheel", "polygon"],
+    "allowedJoints": ["revolute", "prismatic", "weld"],
+    "allowedControllers": ["constant", "oscillator", "sequence"],
+    "allowMotors": true,
+    "allowSensors": true,
+    "allowGears": false,
+    "limits": { "maxParts": 12, "maxJoints": 16, "maxMass": 60, "maxMotors": 3, "maxMotorTorque": 100, "maxMotorSpeed": 10 }
+  },
+  "simulation": { "duration": 20, "timestep": 0.016666666666666666, "settleTime": 0.5 },
+  "events": [
+    { "at": 0, "type": "releaseObject", "object": "r1" },
+    { "at": 2.5, "type": "releaseObject", "object": "b1" },
+    { "at": 5, "type": "releaseObject", "object": "r2" },
+    { "at": 7.5, "type": "releaseObject", "object": "b2" },
+    { "at": 10, "type": "releaseObject", "object": "r3" },
+    { "at": 12.5, "type": "releaseObject", "object": "b3" }
+  ],
+  "variations": {
+    "count": 3,
+    "params": [
+      { "path": "materials.rubber.restitution", "distribution": { "type": "uniform", "min": 0.1, "max": 0.5 } },
+      { "path": "terrain[chute].pose.angle", "distribution": { "type": "normal", "mean": 0, "sd": 0.03 }, "relative": true }
+    ]
+  },
+  "metrics": {
+    "correct": { "label": "Correctly sorted", "expr": { "op": "add", "args": [
+      { "op": "tagCount", "tag": "red", "args": [{ "op": "inRegion", "ref": "$item", "region": "red-bin" }] },
+      { "op": "tagCount", "tag": "blue", "args": [{ "op": "inRegion", "ref": "$item", "region": "blue-bin" }] }
+    ] } },
+    "misplaced": { "label": "In the wrong bin", "expr": { "op": "add", "args": [
+      { "op": "tagCount", "tag": "red", "args": [{ "op": "inRegion", "ref": "$item", "region": "blue-bin" }] },
+      { "op": "tagCount", "tag": "blue", "args": [{ "op": "inRegion", "ref": "$item", "region": "red-bin" }] }
+    ] } },
+    "firstRedSorted": { "label": "First red ball binned at", "unit": "s", "expr": { "op": "firstTime", "args": [{ "op": "inRegion", "ref": "object:r1", "region": "red-bin" }] } },
+    "redThenBlue": { "label": "Red 1 binned before Blue 1", "expr": { "op": "num", "args": [{ "op": "sequence", "args": [
+      { "op": "inRegion", "ref": "object:r1", "region": "red-bin" },
+      { "op": "inRegion", "ref": "object:b1", "region": "blue-bin" }
+    ] }] } }
+  },
+  "objectives": [
+    { "id": "sorted", "label": "Balls correctly sorted", "goal": "maximize", "weight": 1, "normalize": { "worst": 0, "best": 6 },
+      "expr": { "op": "add", "args": [
+        { "op": "tagCount", "tag": "red", "args": [{ "op": "inRegion", "ref": "$item", "region": "red-bin" }] },
+        { "op": "tagCount", "tag": "blue", "args": [{ "op": "inRegion", "ref": "$item", "region": "blue-bin" }] }
+      ] } }
+  ],
+  "success": { "op": "and", "args": [
+    { "op": "tagAll", "tag": "red", "args": [{ "op": "inRegion", "ref": "$item", "region": "red-bin" }] },
+    { "op": "tagAll", "tag": "blue", "args": [{ "op": "inRegion", "ref": "$item", "region": "blue-bin" }] }
+  ] },
+  "penalties": [
+    { "id": "misplaced", "label": "Ball in the wrong bin", "weight": 0.05, "expr": { "op": "add", "args": [
+      { "op": "tagCount", "tag": "red", "args": [{ "op": "inRegion", "ref": "$item", "region": "blue-bin" }] },
+      { "op": "tagCount", "tag": "blue", "args": [{ "op": "inRegion", "ref": "$item", "region": "red-bin" }] }
+    ] } }
+  ],
+  "disqualify": []
+}

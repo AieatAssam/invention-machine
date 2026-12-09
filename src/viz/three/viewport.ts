@@ -845,7 +845,7 @@ export class LabViewport {
   }
 
   private buildRegions(scene: SceneDescription): void {
-    const depth = this.pitch * 11;
+    const depth = this.pitch * 6;
     for (const r of scene.regions ?? []) {
       const group = new THREE.Group();
       const fill = this.mats.regionFill[r.role] ?? this.mats.regionFill.info;
@@ -1091,8 +1091,8 @@ export class LabViewport {
       const L = this.sizeRef * 0.7;
       for (let k = 0; k + 4 < C.length; k += 5) {
         const s = logScale(C[k + 4], this.forceRef) * L;
-        this.contactDots.add(C[k], C[k + 1], zf, w * 2.2);
-        if (s > w * 4) this.contactArrows.add(C[k], C[k + 1], zf, C[k + 2] * s, C[k + 3] * s, w * 0.8);
+        this.contactDots.add(C[k], C[k + 1], zf, w * 3.2);
+        if (s > w * 4) this.contactArrows.add(C[k], C[k + 1], zf, C[k + 2] * s, C[k + 3] * s, w);
       }
     }
     this.contactArrows.end(); this.contactDots.end();

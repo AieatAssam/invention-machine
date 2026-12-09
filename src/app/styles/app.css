@@ -242,9 +242,13 @@ input[type='range'].range { -webkit-appearance: none; appearance: none; width: 1
   .labbar { min-height: 48px; gap: 6px; padding: 0 6px; }
   .labbar__challenge .select { max-width: 52vw; }
   .labbar__tp { display: none; }
-  .labbar__run .hide-sm { display: none; }
+  .hide-sm { display: none !important; }
+  .labbar__challenge { flex: 1; min-width: 0; }
+  .labbar__challenge .select { max-width: none; }
+  .labbar .status { font-size: var(--fs-xs); }
   .lab__grid { display: flex; flex-direction: column; overflow: hidden; }
-  .lab__view { flex: none; height: min(46vh, 62vw + 64px); min-height: 240px; }
+  .lab__view { flex: none; }
+  .lab__view .sheet { flex: none; height: min(40vh, 70vw); min-height: 220px; }
   .lab__vs, .lab__hs { display: none; }
   .lab__bottom, .lab__side { display: none; }
   .lab__mobile { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--rule); background: var(--bg-1); }
@@ -298,7 +302,7 @@ input[type='range'].range { -webkit-appearance: none; appearance: none; width: 1
   .titleblock { grid-template-columns: auto auto; max-width: 70%; }
   .titleblock > div:nth-child(n) { border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
   .titleblock .tb-hide-sm { display: none; }
-  .titleblock .tb-wide { grid-column: span 2; }
+  .titleblock .tb-wide { display: none; }
   .reg--bl { display: none; }
   .hud-row { grid-template-columns: 52px 60px 46px; }
 }
@@ -311,10 +315,16 @@ input[type='range'].range { -webkit-appearance: none; appearance: none; width: 1
 .overlay-toggles { display: flex; flex-wrap: wrap; gap: 4px; }
 .overlay-toggles .btn--sm { gap: 5px; }
 .overlay-toggles .dot { width: 6px; height: 6px; }
+.transport__extras { display: contents; }
 @media (max-width: 760px) {
-  .transport { padding: 6px; gap: 6px; }
-  .transport .overlay-toggles { order: 5; width: 100%; flex-wrap: nowrap; overflow-x: auto; }
-  .transport__speed .range { width: 70px; }
+  .transport { padding: 6px; gap: 6px; flex-wrap: wrap; }
+  .transport__scrub { flex: 1 1 0; min-width: 0; }
+  .transport__extras { display: flex; align-items: center; gap: 8px; width: 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .transport__extras::-webkit-scrollbar { display: none; }
+  .transport__extras > * { flex: none; }
+  .overlay-toggles { flex-wrap: nowrap; }
+  .transport__speed .range { width: 80px; }
+  .sheet__hud { display: none; }
 }
 
 /* ── population grid ──────────────────────────────────────────────────── */
@@ -322,7 +332,7 @@ input[type='range'].range { -webkit-appearance: none; appearance: none; width: 1
 .pop__tile { position: relative; background: var(--bg-1); min-height: 92px; }
 .pop__main { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; text-align: left; color: inherit; }
 .pop__tile:hover { background: var(--bg-2); }
-.pop__main[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--cyan); }
+.pop__main[aria-pressed='true']::after { content: ''; position: absolute; inset: 0; border: 2px solid var(--cyan); pointer-events: none; }
 .pop__main:focus-visible { outline-offset: -2px; }
 .pop__tile canvas { display: block; width: 100%; height: 64px; }
 .pop__meta { display: flex; align-items: center; gap: 5px; padding: 4px 6px 5px; font-size: 10.5px; }

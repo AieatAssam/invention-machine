@@ -33,7 +33,7 @@ body({ id: 'post', source: 'terrain', shapes: [{ type: 'circle', radius: 0.12 }]
 // ── machine ───────────────────────────────────────────────
 const CH = { w: 1.25, h: 0.24 };
 const WR = 0.22;
-const chassis = body({ id: 'chassis', source: 'machine', partKind: 'plate', shapes: [{ type: 'box', width: CH.w, height: CH.h }], layer: 1, dynamic: true, mass: 12, label: 'chassis' });
+const chassis = body({ id: 'chassis', source: 'machine', partKind: 'plate', shapes: [{ type: 'box', width: CH.w, height: CH.h }], layer: 1, dynamic: true, mass: 12 });
 const wheelL = body({ id: 'wheel-L', source: 'machine', partKind: 'wheel', shapes: [{ type: 'circle', radius: WR }], layer: 0, dynamic: true, mass: 3 });
 const wheelR = body({ id: 'wheel-R', source: 'machine', partKind: 'wheel', shapes: [{ type: 'circle', radius: WR }], layer: 2, dynamic: true, mass: 3 });
 const gearA = body({ id: 'gear-A', source: 'machine', partKind: 'gear', shapes: [{ type: 'circle', radius: 0.14 }], teeth: 20, layer: 2, dynamic: true, mass: 1 });
@@ -118,9 +118,9 @@ export const LOOP_SECONDS = 16;
 export function poseAt(t: number, T: Float32Array): void {
   const tt = t % LOOP_SECONDS;
   const cx = -1.2 + 0.25 * tt; // drives right
-  const bob = 0.008 * Math.sin(tt * 9);
+  const bounce = 0.008 * Math.sin(tt * 9);
   const tilt = 0.02 * Math.sin(tt * 2.3);
-  place(T, chassis, cx, WR + 0.12 + bob, tilt);
+  place(T, chassis, cx, WR + 0.12 + bounce, tilt);
   const wa = -(cx + 1.2) / WR;
   attach(T, wheelL, w(T, chassis, anchorsCh.wl.x, anchorsCh.wl.y), 0, 0, wa);
   attach(T, wheelR, w(T, chassis, anchorsCh.wr.x, anchorsCh.wr.y), 0, 0, wa);

@@ -172,5 +172,5 @@ export function createReportIngester(apply: (r: GenerationReport[]) => void) {
   };
 }
 
-export const selectFeatured = (s: LabState): Individual | null => (s.featuredId ? s.individuals.get(s.featuredId) ?? null : null) ?? s.bestEver;
+export const selectFeatured = (s: LabState): Individual | null => (s.featuredId ? s.individuals.get(s.featuredId) : undefined) ?? s.bestEver;
 export const selectChallenge = (s: LabState): ChallengeSpec | null => s.challenges.find((c) => c.id === s.challengeId) ?? null;

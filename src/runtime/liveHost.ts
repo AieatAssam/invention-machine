@@ -78,7 +78,7 @@ export function createLiveWorkerHost(scope: HostScope, depsSource: DepsSource<Ev
     if (!sim || sim.done || sim.integrity.length) return false;
     const ok = sim.step();
     steps++;
-    if (sim.time >= 0 && tracker && !disqualified && !sim.integrity.length) {
+    if (sim.time > 1e-9 && tracker && !disqualified && !sim.integrity.length) {
       const dq = tracker.onStep(sim.probe);
       if (dq) disqualified = dq;
     }

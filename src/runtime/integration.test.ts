@@ -119,6 +119,25 @@ describe.skipIf(!real)('runtime × real physics/challenge/genome/evolution', () 
       expect(champ.replay!.transforms.length).toBe(champ.replay!.frameCount * champ.replay!.scene.bodies.length * 3);
     }
   }, 120_000);
+
+  it('worker pool (loopback, real physics) is order-deterministic across worker counts', async () => {
+    const base = seedChallenge!;
+    const spec: ChallengeSpec = { ...base, simulation: { ...base.simulation, duration: Math.min(1, base.simulation.duration) } };
+    const { Rng } = await import('../core');
+    const rng = new Rng(5);
+    const ctx = { build: spec.build, mounts: spec.mounts };
+    const gs = Array.from({ length: 6 }, () => real!.genomeOps.random(ctx, rng));
+    const run = async (size: number, latencySeed?: number) => {
+      const farm = createFarm(real!, { latencySeed, maxLatency: 3, sliceMs: 5 });
+      const pool = new WorkerPool({ createWorker: farm.createWorker, size });
+      try { return await pool.evaluate(spec, gs, { seed: 2, variation: 'all' }); } finally { pool.dispose(); }
+    };
+    const a = await run(1);
+    const b = await run(3, 4);
+    expect(b.map((r) => r.fitness)).toEqual(a.map((r) => r.fitness));
+    expect(b.map((r) => r.genomeId)).toEqual(gs.map((g) => g.id));
+    for (const r of a) expect(Number.isFinite(r.fitness)).toBe(true);
+  }, 120_000);
 });
 
 describe('integration availability', () => {
