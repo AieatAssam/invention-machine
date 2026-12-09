@@ -851,6 +851,9 @@ export class Engine implements EvolutionEngine {
     const chosen: Individual[] = [];
     let progressed = false;
     const offStart = parents.length;
+    // progress = an offspring on the new first front that no previous front member weakly dominates
+    const prevFront = this.archive.map((a) => this.objectiveVector(a, ids));
+    const weaklyDominated = (o: number[]) => prevFront.some((a) => a.every((v, k) => v >= o[k]));
     for (let r = 0; r < fronts.length && chosen.length < N; r++) {
       const front = fronts[r];
       const cd = crowdingDistance(objs, front);
@@ -861,7 +864,7 @@ export class Engine implements EvolutionEngine {
       for (const m of members) {
         const crowd = m.cd === Infinity ? CROWDING_INF : m.cd;
         const cscore = m.cd === Infinity ? 0.9995 : 0.999 * (m.cd / (1 + m.cd));
-        if (r === 0 && m.idx >= offStart) progressed = true;
+        if (r === 0 && m.idx >= offStart && usableInd(pool[m.idx]) && !weaklyDominated(objs[m.idx])) progressed = true;
         chosen.push({ ...pool[m.idx], rank: r, crowding: crowd, score: usableInd(pool[m.idx]) ? -r + cscore : UNUSABLE_SCORE });
       }
     }
@@ -887,7 +890,7 @@ export class Engine implements EvolutionEngine {
     if (algo === 'es') {
       const es = this.esState();
       const sig = Object.values(es.sigma);
-      mutationStrength = clamp((sig.length ? mean(sig) : this.config.mutationStrength) * (this.config.adaptiveMutation ? es.factor : 1), 0, 1);
+      mutationStrength = clamp((sig.length ? mean(sig) : this.config.mutationStrength) * (this.config.adaptiveMutation ? es.factor : 1) * (this.internal.hyperGens > 0 ? HYPER_FACTOR : 1), 0, 1);
     }
     if (algo === 'random') mutationStrength = 0;
     return {

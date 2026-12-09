@@ -303,6 +303,3 @@ export function contentKey(g: Genome): string {
   return JSON.stringify(canonicalKeyOrder([g.parts, g.joints, g.gears, g.sensors, g.controllers]));
 }
 
-export const radiusOf = partBoundingRadius;
-
-export { rot };

@@ -201,7 +201,7 @@ export class ExperimentController {
    */
   resume(checkpoint?: ExperimentCheckpoint): void {
     if (checkpoint) {
-      this.restore(checkpoint);
+      this.loadCheckpoint(checkpoint);
       this.launch('running');
       return;
     }
@@ -214,6 +214,11 @@ export class ExperimentController {
 
   /** Load a checkpoint without running (state 'paused'). */
   restore(checkpoint: ExperimentCheckpoint): void {
+    this.loadCheckpoint(checkpoint);
+    this.launch('paused');
+  }
+
+  private loadCheckpoint(checkpoint: ExperimentCheckpoint): void {
     if (this.st === 'running' || this.st === 'paused' || this.st === 'stopping') throw new Error(`cannot restore while ${this.st}`);
     const cp = structuredClone(checkpoint);
     this.experimentId = cp.experimentId;
@@ -221,7 +226,6 @@ export class ExperimentController {
     this.forkedAtGeneration = cp.forkedAtGeneration;
     this.setup(cp.challenge, cp.engine.config, cp.options, cp.engine);
     this.lastCheckpointGen = cp.generation;
-    if (this.st === 'idle' || this.st === 'stopped' || this.st === 'error') this.launch('paused');
   }
 
   pause(): void {
@@ -428,10 +432,7 @@ export class ExperimentController {
     this.lastState = this.engine!.getState();
     this.events.emit('generation', report);
     this.events.emit('throughput', this.o.backend.stats());
-    const waiter = this.stepWaiters.shift();
-    waiter?.resolve(report);
-    // Stepping past a frozen generation consumes the request.
-    if (waiter && this.stepBudget > 0 && this.stepWaiters.length < this.stepBudget) this.stepBudget = this.stepWaiters.length;
+    this.stepWaiters.shift()?.resolve(report);
 
     this.maybeChampion(report);
     this.maybeCheckpoint();

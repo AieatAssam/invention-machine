@@ -305,7 +305,20 @@ function findBridge(pts: Vec2[], poly: number[], M: Vec2, tol: number): number {
     const d = Math.hypot(v.x - M.x, v.y - M.y);
     if (ang < bestAng - 1e-15 || (Math.abs(ang - bestAng) <= 1e-15 && d < bestDist)) { bestAng = ang; bestDist = d; cand = i; }
   }
+  // A vertex may occur several times (earlier bridges): pick the occurrence whose interior sector contains M.
+  const V = pts[poly[cand]];
+  for (let k = 0; k < n; k++) {
+    if (!samePoint(pts[poly[k]], V)) continue;
+    const a = pts[poly[(k + n - 1) % n]], b = pts[poly[(k + 1) % n]];
+    if (sectorContains(a, V, b, M)) return k;
+  }
   return cand;
+}
+
+/** Is p inside the interior wedge at vertex v (prev a, next b) of a CCW polygon? */
+function sectorContains(a: Vec2, v: Vec2, b: Vec2, p: Vec2): boolean {
+  const left1 = cross3(a, v, p) > 0, left2 = cross3(v, b, p) > 0;
+  return cross3(a, v, b) >= 0 ? left1 && left2 : left1 || left2;
 }
 
 // ───────────────────────────── extrusion ─────────────────────────────
