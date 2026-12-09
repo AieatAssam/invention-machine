@@ -190,7 +190,7 @@ export function FeaturedViewport() {
         {featured && (
           <dl className="titleblock" aria-label="Drawing title block">
             <div className="tb-wide"><dt>Challenge</dt><dd>{challenge?.title ?? '—'}</dd></div>
-            <div><dt>Candidate</dt><dd>{shortId(featured.genome.id)}</dd></div>
+            <div className="tb-hide-sm"><dt>Candidate</dt><dd>{shortId(featured.genome.id)}</dd></div>
             <div><dt>Fitness</dt><dd>{fmtFit(res?.fitness)}</dd></div>
             <div className="tb-hide-sm"><dt>Gen</dt><dd>{generation ?? '—'}</dd></div>
             <div className="tb-hide-sm"><dt>Parts / joints</dt><dd>{featured.genome.parts.length} / {featured.genome.joints.length}</dd></div>

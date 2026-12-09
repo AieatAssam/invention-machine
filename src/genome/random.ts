@@ -171,7 +171,10 @@ export function randomGenome(ctxIn: GenomeContext, rng: Rng): Genome {
     if (ctx.build.allowMotors && lim.maxMotors > 0 && motorCount(g) === 0 && rng.bool(0.85)) {
       const cands = g.joints.filter((j): j is JointGene & { kind: 'revolute' | 'prismatic' } => j.kind === 'revolute' || j.kind === 'prismatic');
       if (cands.length) d.motorize(rng.pick(cands));
-      else if (g.parts.length < lim.maxParts) addRandomModule(g, ctx, rng, undefined, availableModules(ctx).filter((k) => ['wheelAxle', 'crank', 'leg', 'fourBar'].includes(k)));
+      else if (g.parts.length < cap) {
+        const snap = cloneGenome(g);
+        if (addRandomModule(g, ctx, rng, undefined, availableModules(ctx).filter((k) => ['wheelAxle', 'crank', 'leg'].includes(k))) && g.parts.length > cap) Object.assign(g, snap);
+      }
     }
     stampLineage(g, rng, [], 'random');
     const r = repair(g, ctx, rng);

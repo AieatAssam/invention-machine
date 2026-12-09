@@ -299,11 +299,12 @@ input[type='range'].range { -webkit-appearance: none; appearance: none; width: 1
 .sheet__badge { position: absolute; right: 8px; top: 26px; display: flex; gap: 6px; }
 @media (max-width: 760px) {
   .sheet { margin: 0; border-left: 0; border-right: 0; }
-  .titleblock { grid-template-columns: auto auto; max-width: 70%; }
+  .titleblock { grid-template-columns: auto auto; max-width: 70%; top: 26px; bottom: auto; }
   .titleblock > div:nth-child(n) { border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
   .titleblock .tb-hide-sm { display: none; }
   .titleblock .tb-wide { display: none; }
-  .reg--bl { display: none; }
+  .reg--bl, .reg--tr { display: none; }
+  .sheet__badge { right: auto; left: 28px; }
   .hud-row { grid-template-columns: 52px 60px 46px; }
 }
 

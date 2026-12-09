@@ -73,8 +73,11 @@ export function fitView(scene: SceneDescription, frame: Frame | null, w: number,
     minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
   }
   if (!isFinite(minX)) { minX = scene.bounds.min.x; maxX = scene.bounds.max.x; minY = 0; maxY = 4; }
-  const worldW = Math.max(mini ? 4.5 : w < 520 ? 6 : 9, Math.min(scene.bounds.max.x - scene.bounds.min.x, mini ? (maxX - minX) + 3 : 14));
-  const scale = Math.min(w / worldW, h / (mini ? 4 : w < 520 ? 4.5 : 7));
+  const narrow = w < 520;
+  const boundsW = scene.bounds.max.x - scene.bounds.min.x;
+  const want = (maxX - minX) + (mini ? 3 : 5);
+  const worldW = Math.max(mini ? 4.5 : narrow ? 5 : 8, Math.min(want, boundsW, 14));
+  const scale = Math.min(w / worldW, h / (mini ? 4 : narrow ? 4 : 6));
   const cx = (minX + maxX) / 2;
   // keep the ground line (y = 0) in the lower part of the frame
   const cy = Math.max((minY + maxY) / 2, (mini ? 0.3 : 0.28) * h / scale);

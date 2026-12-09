@@ -1069,7 +1069,6 @@ export class LabViewport {
   private updateOverlays(frame: Frame): void {
     const scene = this.scene!;
     const T = frame.transforms, V = frame.velocities, J = frame.jointState, C = frame.contacts;
-    const zf = this.pitch * 2.6 + this.partDepth;
     const w = Math.max(0.0015, this.sizeRef * 0.012);
 
     // velocities
@@ -1080,7 +1079,7 @@ export class LabViewport {
         const i = b.index;
         const vx = V[i * 3] ?? 0, vy = V[i * 3 + 1] ?? 0;
         if (Math.hypot(vx, vy) < 1e-3) continue;
-        this.velArrows.add(T[i * 3], T[i * 3 + 1], zf, vx * this.velScale, vy * this.velScale, w);
+        this.velArrows.add(T[i * 3], T[i * 3 + 1], this.bodies[i].z, vx * this.velScale, vy * this.velScale, w);
       }
     }
     this.velArrows.end();
@@ -1091,8 +1090,8 @@ export class LabViewport {
       const L = this.sizeRef * 0.7;
       for (let k = 0; k + 4 < C.length; k += 5) {
         const s = logScale(C[k + 4], this.forceRef) * L;
-        this.contactDots.add(C[k], C[k + 1], zf, w * 3.2);
-        if (s > w * 4) this.contactArrows.add(C[k], C[k + 1], zf, C[k + 2] * s, C[k + 3] * s, w);
+        this.contactDots.add(C[k], C[k + 1], 0, w * 3.2);
+        if (s > w * 4) this.contactArrows.add(C[k], C[k + 1], 0, C[k + 2] * s, C[k + 3] * s, w);
       }
     }
     this.contactArrows.end(); this.contactDots.end();
@@ -1108,7 +1107,7 @@ export class LabViewport {
         const ls = logScale(f, this.forceRef);
         localToWorld(T, j.bodyB, j.anchorB.x, j.anchorB.y, this.tmp);
         heatColor(Math.min(1, ls / 2), this.col);
-        this.forceRings.add(this.tmp.x, this.tmp.y, zf, r0 + ls * this.sizeRef * 0.18, this.col);
+        this.forceRings.add(this.tmp.x, this.tmp.y, jv.zFront, r0 + ls * this.sizeRef * 0.18, this.col);
       }
     }
     this.forceRings.end();
@@ -1119,9 +1118,9 @@ export class LabViewport {
     if (hasCom) {
       const c = this.hud.com;
       const r = Math.max(0.01, this.sizeRef * 0.16);
-      this.com.position.set(c.x, c.y, zf + 0.001);
+      this.com.position.set(c.x, c.y, 0);
       this.com.scale.setScalar(r);
-      this.pushTrail(c.x, c.y, zf);
+      this.pushTrail(c.x, c.y, 0);
       if (this.following) this.rig.setTarget(c.x, c.y);
     }
     this.trail.visible = this.overlays.trails;
@@ -1131,7 +1130,7 @@ export class LabViewport {
       const j = this.joints[this.selJoint].joint;
       localToWorld(T, j.bodyB, j.anchorB.x, j.anchorB.y, this.tmp);
       const r = Math.max(0.01, this.sizeRef * 0.14);
-      this.selRing.position.set(this.tmp.x, this.tmp.y, zf + 0.002);
+      this.selRing.position.set(this.tmp.x, this.tmp.y, this.joints[this.selJoint].zFront);
       this.selRing.scale.setScalar(r);
       this.selRing.visible = true;
     } else this.selRing.visible = false;

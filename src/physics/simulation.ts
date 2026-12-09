@@ -1636,13 +1636,15 @@ export class PhysicsSimulation implements Simulation {
       const j = this.joints[ji];
       if (j.broken || !j.edge || resolved[ji]) continue;
       let s = 0, c = 0;
-      for (const e of [j.a, j.b]) if (this.isDyn(e) && this.deg[e] > 0) { s += Math.hypot(this.rx[e], this.ry[e]) / this.deg[e]; c++; }
+      if (this.isDyn(j.a) && this.deg[j.a] > 0) { s += Math.hypot(this.rx[j.a], this.ry[j.a]) / this.deg[j.a]; c++; }
+      if (this.isDyn(j.b) && this.deg[j.b] > 0) { s += Math.hypot(this.rx[j.b], this.ry[j.b]) / this.deg[j.b]; c++; }
       j.reaction = c ? s / c : 0;
     }
     // work done on the system through joints attached to moving kinematic bodies
     for (const j of this.joints) {
       if (j.broken) continue;
-      for (const e of [j.a, j.b]) if (e >= 0 && this.bodies[e].alive && this.bodies[e].type === 'kinematic') this.eInputs += j.reaction * this.bodySpeedBound(e) * dt;
+      if (j.a >= 0 && this.bodies[j.a].alive && this.bodies[j.a].type === 'kinematic') this.eInputs += j.reaction * this.bodySpeedBound(j.a) * dt;
+      if (j.b >= 0 && this.bodies[j.b].alive && this.bodies[j.b].type === 'kinematic') this.eInputs += j.reaction * this.bodySpeedBound(j.b) * dt;
     }
     // breaking, peaks, violations
     let viol = false;
