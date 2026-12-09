@@ -1,0 +1,146 @@
+/**
+ * LAB SERVICES FACADE — the only surface the UI uses to talk to the engine.
+ *
+ * The UI (src/app) never imports src/runtime, src/evolution, src/physics … directly.
+ * Instead, at boot it resolves ONE object implementing `LabServices`:
+ *   - real:  `src/app/services/realServices.ts` exporting
+ *            `export async function createLabServices(): Promise<LabServices>`
+ *            (picked up automatically via import.meta.glob — the architect writes it);
+ *   - mock:  `mockServices.ts`, DEV builds only, opt-in with `?mock` in the URL.
+ * Without either, the shell renders an "engine loading / unavailable" state.
+ *
+ * Design rules
+ *  - Everything is typed with the contracts in src/core/types; the facade adds
+ *    only thin envelopes (status, throughput, live sessions, comparison).
+ *  - All methods are non-blocking: heavy work happens in workers.
+ *  - Listeners may be called at any rate; the UI batches to animation frames.
+ *  - Errors surface as rejected promises or `{ type: 'status', status: 'error' }`.
+ */
+import type {
+  AlgorithmId, ChallengeSpec, EngineState, EvalOptions, EvalResult, EvolutionConfig,
+  Frame, GenerationReport, GenerationStats, Genome, Replay, SceneDescription,
+} from '@/core';
+
+/** Worker-pool throttle. battery: 1 worker + frame pacing; balanced: ~half the cores; max: all cores. */
+export type PerfMode = 'battery' | 'balanced' | 'max';
+export const PERF_MODES: readonly PerfMode[] = ['battery', 'balanced', 'max'];
+
+export type RunStatus = 'idle' | 'starting' | 'running' | 'paused' | 'stopping' | 'stopped' | 'error';
+
+export interface ExperimentSetup {
+  challengeId: string;
+  config: EvolutionConfig;
+  perfMode: PerfMode;
+  /** Robust evaluation: average over all challenge variations (EvalOptions.variation = 'all'). */
+  robust: boolean;
+  /** ChallengeSpec.difficultyLevels id. */
+  difficulty?: string;
+  /** Genomes injected into the initial population (e.g. from the gallery / workshop). */
+  seeds?: Genome[];
+  /** Continue from a checkpoint instead of initialising (resume or branch). */
+  resumeFrom?: EngineState;
+  /** Stop automatically after this many generations (undefined = run until stopped). */
+  maxGenerations?: number;
+}
+
+export type ExperimentEvent =
+  | { type: 'status'; status: RunStatus; message?: string }
+  /** One completed generation (init counts as generation 0). */
+  | { type: 'report'; report: GenerationReport };
+
+export interface Throughput {
+  /** Physics steps per wall-clock second across all workers. */
+  simStepsPerSec: number;
+  evalsPerSec: number;
+  workers: number;
+  busyWorkers: number;
+  perfMode: PerfMode;
+  /** Wall time of the last generation, ms. */
+  generationMs: number;
+}
+
+export interface ExperimentControl {
+  start(setup: ExperimentSetup): Promise<void>;
+  pause(): Promise<void>;
+  resume(): Promise<void>;
+  /** Run exactly one generation (allowed while paused or idle-after-start). Resolves with its report. */
+  step(): Promise<GenerationReport | null>;
+  /** Abort in-flight evaluations and stop. The engine state stays readable via snapshot(). */
+  stop(): Promise<void>;
+  /** Serialisable checkpoint of the current run (for persistence and branching); null if never started. */
+  snapshot(): EngineState | null;
+  /** Inject genomes into the next generation. */
+  inject(genomes: Genome[]): void;
+  /** Change perf mode while running. */
+  setPerfMode(mode: PerfMode): void;
+  status(): RunStatus;
+  subscribe(listener: (e: ExperimentEvent) => void): () => void;
+}
+
+/** Options for recordings / live sims; seed defaults to the experiment seed. */
+export interface PlaybackOptions {
+  seed?: number;
+  variation?: number;
+  difficulty?: string;
+}
+
+/**
+ * A steppable simulation running in the dedicated "live" worker. Gives full
+ * Frames (velocities, contacts, joint state, signals) for overlays & inspector.
+ */
+export interface LiveSession {
+  readonly scene: SceneDescription;
+  /** Run in real time × speed (0.1–1). */
+  play(speed: number): void;
+  pause(): void;
+  /** Advance exactly one fixed timestep; resolves with the new frame. */
+  step(): Promise<Frame>;
+  setSpeed(speed: number): void;
+  /** Restart from t = 0. */
+  reset(): void;
+  /**
+   * Called for each rendered frame. `signals` (when present) is ordered as
+   * genome.sensors followed by genome.controllers.
+   */
+  onFrame(cb: (frame: Frame) => void): () => void;
+  /** Fired once when the simulation ends (duration reached or integrity tripped). */
+  onEnd(cb: (result: EvalResult) => void): () => void;
+  dispose(): void;
+}
+
+export interface ComparisonSetup {
+  challengeId: string;
+  algorithms: AlgorithmId[];
+  /** Independent seeds per algorithm. */
+  runs: number;
+  generations: number;
+  /** Base config; algorithm & seed are overridden per run. */
+  config: EvolutionConfig;
+  perfMode: PerfMode;
+}
+export interface ComparisonRun { algorithm: AlgorithmId; seed: number; history: GenerationStats[]; done: boolean }
+export interface ComparisonProgress { runs: ComparisonRun[]; completed: number; total: number; done: boolean }
+export interface ComparisonHandle { cancel(): void; done: Promise<ComparisonProgress> }
+
+export interface LabServices {
+  /** 'engine' for the real worker-backed implementation, 'mock' for the dev fake. */
+  readonly kind: 'engine' | 'mock';
+  /** Built-in + user challenges (full specs; the library is plain data). */
+  listChallenges(): Promise<ChallengeSpec[]>;
+  getChallenge(id: string): Promise<ChallengeSpec | null>;
+  experiment: ExperimentControl;
+  /** Record a replay of one genome (runs in a worker). */
+  recordReplay(genome: Genome, challengeId: string, opts?: PlaybackOptions): Promise<Replay>;
+  /** Cheap low-rate replay for thumbnails / population previews (may be cached by implementation). */
+  previewReplay(genome: Genome, challengeId: string): Promise<Replay>;
+  /** Open a live, steppable simulation for the viewport. Caller must dispose(). */
+  openLive(genome: Genome, challengeId: string, opts?: PlaybackOptions): Promise<LiveSession>;
+  /** One-off evaluation (workshop, gallery re-test). */
+  evaluate(genome: Genome, challengeId: string, opts?: Partial<EvalOptions>): Promise<EvalResult>;
+  /** Throughput stream (~2 Hz). */
+  subscribeThroughput(cb: (t: Throughput) => void): () => void;
+  /** Run an algorithm comparison (independent of the main experiment). */
+  compare(setup: ComparisonSetup, onProgress: (p: ComparisonProgress) => void): ComparisonHandle;
+  /** Number of hardware threads available to the pool (for the perf-mode UI). */
+  readonly hardwareConcurrency: number;
+}
