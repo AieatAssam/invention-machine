@@ -697,7 +697,7 @@ export class PhysicsSimulation implements Simulation {
       const r1 = R.RotationOps.intoRaw(base); raw.jointSetFrameX1(h.handle, r1); r1.free();
       const r2 = R.RotationOps.intoRaw(base - j.delta); raw.jointSetFrameX2(h.handle, r2); r2.free();
     } else if (j.kind === 'distance' && !j.rope) {
-      raw.jointSetLimits(h.handle, R.JointAxis.LinX, j.length, j.length);
+      raw.jointSetLimits(h.handle, R.JointAxis.LinX as unknown as Parameters<typeof raw.jointSetLimits>[1], j.length, j.length);
     }
     if (j.kind === 'revolute' || j.kind === 'prismatic') {
       const u = h as RAPIER_NS.UnitImpulseJoint;
