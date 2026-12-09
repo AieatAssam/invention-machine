@@ -375,7 +375,7 @@ export function bodyStress(scene: SceneDescription, frame: Frame, out?: Float32A
 
 function drawJoints(ctx: Ctx2D, scene: SceneDescription, frame: Frame, px: number, opts: SchematicOptions, full: boolean, prep: Prepared): void {
   const T = frame.transforms, J = frame.jointState;
-  const r = (full ? 3.2 : 2.4) * px;
+  const r = (full ? 3.2 : 1.8) * px;
   for (const sj of scene.joints) {
     const j = sj as VizJoint;
     localToWorld(T, j.bodyA, j.anchorA.x, j.anchorA.y, tmpA);
@@ -437,7 +437,7 @@ function drawJoints(ctx: Ctx2D, scene: SceneDescription, frame: Frame, px: numbe
         ctx.strokeStyle = sel ? ACCENT.cyan : j.motorised ? ACCENT.amber : '#d5e0ea';
         if (j.motorised) ctx.globalAlpha = 0.55 + 0.45 * Math.min(1, logScale(pw, 5));
         ctx.stroke(); ctx.globalAlpha = 1;
-        if (j.motorised) { ctx.beginPath(); ctx.arc(tmpB.x, tmpB.y, r * 2, 0.3, Math.PI * 1.4); ctx.stroke(); }
+        if (j.motorised && full) { ctx.beginPath(); ctx.arc(tmpB.x, tmpB.y, r * 2, 0.3, Math.PI * 1.4); ctx.stroke(); }
       }
     }
     if (opts.forces) {

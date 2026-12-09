@@ -8,7 +8,7 @@
  * the structural validator, the type checker, the compiler, the JSON Schema
  * and the operator reference in docs/CHALLENGE_FORMAT.md.
  */
-import type { MachineMeasure } from '../../core/types';
+import type { MachineMeasure } from '../../core';
 import { arr, bool, int, num, obj, oneOfStr, ref, str, tagged, type S } from '../dsl';
 
 export type ValType = 'number' | 'boolean';

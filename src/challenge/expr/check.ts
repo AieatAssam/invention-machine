@@ -4,7 +4,7 @@
  * blow the stack), (2) static type checking and reference checking against a
  * challenge spec.
  */
-import { CHALLENGE_LIMITS, type Expr, type ExprNode } from '../../core/types';
+import { CHALLENGE_LIMITS, type Expr, type ExprNode } from '../../core';
 import { check, INVALID, pushIssue, type Checked, type VCtx } from '../dsl';
 import { describeType, didYouMean, hasOwn, isForbiddenKey, isPlainObject, keyPath, listPreview, type ValidationIssue } from '../util';
 import { argType, arity, OP_NAMES, OPS, type OpDef, type RefKind, type ValType } from './ops';

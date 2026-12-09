@@ -8,7 +8,7 @@
  * Every numeric result passes through `fin`, which replaces NaN/±Infinity
  * with 0 and counts the replacement in `rt.nonFinite`.
  */
-import type { ChallengeSpec, Expr, ExprNode, Kinematics, MachineMeasure, RegionSpec, WorldProbe } from '../../core/types';
+import type { ChallengeSpec, Expr, ExprNode, Kinematics, MachineMeasure, RegionSpec, WorldProbe } from '../../core';
 import type { ValidationIssue } from '../util';
 import { checkExprStructure, typeCheckExpr, type ExprEnv } from './check';
 import { INVALID, type VCtx } from '../dsl';
@@ -196,10 +196,10 @@ export function compileNode(e: Expr, sc: CompileScope): Fn {
     case 'bounds': {
       const { item, s } = refParam('ref');
       const side = P.side as string;
-      const i0 = side === 'minX' ? 0 : side === 'minY' ? 1 : side === 'maxX' ? 2 : side === 'maxY' ? 3 : -1;
-      if (i0 >= 0) return () => { const bb = rt.probe.bounds(item ? rt.item : s); return bb ? fin(bb[i0]) : 0; };
-      const lo = side === 'width' ? 0 : 1;
-      return () => { const bb = rt.probe.bounds(item ? rt.item : s); return bb ? fin(bb[lo + 2] - bb[lo]) : 0; };
+      const i0: number = side === 'minX' ? 0 : side === 'minY' ? 1 : side === 'maxX' ? 2 : side === 'maxY' ? 3 : -1;
+      if (i0 >= 0) return () => { const bb = rt.probe.bounds(item ? rt.item : s) as number[] | null; return bb ? fin(bb[i0]) : 0; };
+      if (side === 'width') return () => { const bb = rt.probe.bounds(item ? rt.item : s); return bb ? fin(bb[2] - bb[0]) : 0; };
+      return () => { const bb = rt.probe.bounds(item ? rt.item : s); return bb ? fin(bb[3] - bb[1]) : 0; };
     }
     case 'distance': {
       const A = refParam('a'), Bp = refParam('b');

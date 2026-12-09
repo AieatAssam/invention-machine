@@ -278,7 +278,7 @@ export class LabViewport {
     if (!this.envLaid) {
       this.envLaid = true;
       this.layoutEnvironment();
-      if (!this.fittedOnce) { this.fittedOnce = true; this.fitScene(false); }
+      if (!this.fittedOnce) { this.fittedOnce = true; this.fitScene(false, 'machine'); }
     }
     if (this.overlays.energy && this.onHud) {
       fillHud(this.hud, scene, frame, this.forceRef, this.velScale);
@@ -316,12 +316,34 @@ export class LabViewport {
   getMode(): ViewMode { return this.rig.mode; }
   toggleMode(): ViewMode { this.setMode(this.rig.mode === '2d' ? '3d' : '2d'); return this.rig.mode; }
 
-  /** Frame the machine, objects and regions. */
-  fitScene(animate = true): void {
-    const b = this.computeContentBox();
-    this.rig.fit(b[0], b[1], b[2], b[3], this.rig.mode === '3d' ? 1.22 : 1.12, animate);
-    this.placeLights();
+  /**
+   * Frame the content. 'scene' = machine, objects, regions and mounts;
+   * 'machine' = the machine with a little context around it.
+   */
+  fitScene(animate = true, which: 'scene' | 'machine' = 'scene'): void {
+    let b = this.computeContentBox(true);
+    if (which === 'machine') {
+      const m = this.computeMachineBox();
+      if (m) {
+        const pad = Math.max(m[2] - m[0], m[3] - m[1]) * 0.3;
+        b = [m[0] - pad, m[1] - pad * 0.5, m[2] + pad, m[3] + pad];
+      }
+    }
+    this.rig.fit(b[0], b[1], b[2], b[3], this.rig.mode === '3d' ? 1.15 : 1.08, animate);
     this.invalidate();
+  }
+
+  private computeMachineBox(): [number, number, number, number] | null {
+    const T = this.frame?.transforms;
+    if (!T) return null;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const v of this.bodies) {
+      if (v.body.source !== 'machine') continue;
+      const x = T[v.body.index * 3], y = T[v.body.index * 3 + 1], r = v.outline.radius;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      minX = Math.min(minX, x - r); maxX = Math.max(maxX, x + r); minY = Math.min(minY, y - r); maxY = Math.max(maxY, y + r);
+    }
+    return Number.isFinite(minX) ? [minX, minY, maxX, maxY] : null;
   }
 
   /** Keep the camera centred on the machine's centre of mass. */
@@ -495,7 +517,7 @@ export class LabViewport {
     room.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
     pm.dispose();
     this.root.environment = this.envTarget.texture;
-    this.root.environmentIntensity = 0.55;
+    this.root.environmentIntensity = 0.4;
   }
 
   private applyQuality(): void {
@@ -533,6 +555,7 @@ export class LabViewport {
     u.uCenter.value.set(this.rig.cur.tx, this.rig.cur.ty);
     u.uRadius.value = Math.max(this.rig.cur.height * 0.9 * Math.max(1, this.rig.aspect), 0.5);
     this.labels.updateScales(cam, this.heightPx);
+    if (this.keyLight.castShadow) this.placeLights();
     this.renderer.render(this.root, cam);
     this.onRender?.();
   }
@@ -550,7 +573,7 @@ export class LabViewport {
     this.pitch = Math.min(0.3, Math.max(0.018, this.sizeRef * 0.2));
     this.partDepth = this.pitch * 0.62;
     this.forceRef = Math.max(1, mass * 9.81 * 0.1);
-    this.velScale = Math.max(0.05, this.sizeRef * 0.5);
+    this.velScale = Math.max(0.05, this.sizeRef * 4);
   }
 
   private bodyZ(b: VizBody): number {
@@ -562,6 +585,7 @@ export class LabViewport {
   private buildScene(scene: SceneDescription): void {
     this.mats.idealDash.dashSize = this.sizeRef * 0.12; this.mats.idealDash.gapSize = this.sizeRef * 0.07;
     this.mats.ropeDash.dashSize = this.sizeRef * 0.04; this.mats.ropeDash.gapSize = this.sizeRef * 0.05;
+    this.mats.hatch.value = Math.max(0.01, this.sizeRef * 0.22);
     this.mats.gearDash.dashSize = this.sizeRef * 0.06; this.mats.gearDash.gapSize = this.sizeRef * 0.06;
     if (this.geo.size > 1500) this.geo.dispose();
 
@@ -860,7 +884,9 @@ export class LabViewport {
       if (this.overlays.labels) {
         const ex = r.shape.type === 'box' ? r.shape.width / 2 : r.shape.radius * 0.7071;
         const ey = r.shape.type === 'box' ? r.shape.height / 2 : r.shape.radius * 0.7071;
-        const s = this.labels.make(`${r.role} · ${r.label ?? r.id}`, { color: REGION_COLOR[r.role] ?? REGION_COLOR.info, px: 10, uppercase: true, weight: 600 }, 'left', 'bottom');
+        const name = r.label ?? r.id;
+        const text = name.toLowerCase() === r.role ? r.role : `${r.role} · ${name}`;
+        const s = this.labels.make(text, { color: REGION_COLOR[r.role] ?? REGION_COLOR.info, px: 10, uppercase: true, weight: 600 }, 'left', 'bottom');
         s.position.set(-ex, ey, depth / 2);
         s.userData.overlay = 'labels';
         group.add(s);
@@ -1092,7 +1118,7 @@ export class LabViewport {
     this.com.visible = this.overlays.trails && hasCom;
     if (hasCom) {
       const c = this.hud.com;
-      const r = Math.max(0.01, this.sizeRef * 0.07);
+      const r = Math.max(0.01, this.sizeRef * 0.16);
       this.com.position.set(c.x, c.y, zf + 0.001);
       this.com.scale.setScalar(r);
       this.pushTrail(c.x, c.y, zf);
@@ -1125,7 +1151,7 @@ export class LabViewport {
     const Cc = this.trailCol, m = this.trailCount;
     for (let k = 0; k < m; k++) {
       const t = k / Math.max(1, m - 1);
-      Cc[k * 4] = 0.25; Cc[k * 4 + 1] = 0.82; Cc[k * 4 + 2] = 1.0; Cc[k * 4 + 3] = t * t * 0.85;
+      Cc[k * 4] = 0.25; Cc[k * 4 + 1] = 0.82; Cc[k * 4 + 2] = 1.0; Cc[k * 4 + 3] = 0.15 + 0.85 * t * t;
     }
     const g = this.trail.geometry;
     (g.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
@@ -1213,10 +1239,10 @@ export class LabViewport {
     return this.contentBox;
   }
 
+  /** Lights and the shadow frustum track the camera target so shadows stay crisp while following. */
   private placeLights(): void {
-    const b = this.contentBox;
-    const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
-    const span = Math.max(b[2] - b[0], b[3] - b[1], 0.5);
+    const cx = this.rig.cur.tx, cy = this.rig.cur.ty;
+    const span = Math.max(this.rig.cur.height * Math.max(1, this.rig.aspect) * 0.75, 0.5);
     this.keyLight.position.set(cx - span * 0.6, cy + span * 1.4, span * 1.6);
     this.keyLight.target.position.set(cx, cy, 0);
     this.rimLight.position.set(cx + span, cy + span * 0.4, -span);

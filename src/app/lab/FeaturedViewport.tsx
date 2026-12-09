@@ -61,6 +61,8 @@ export function FeaturedViewport() {
   }, []);
 
   const genomeId = featured?.genome.id ?? null;
+  const setSharedScene = useLab((s) => s.setScene);
+  useEffect(() => { setSharedScene(scene); }, [scene, setSharedScene]);
   const challengeId = challenge?.id ?? null;
 
   // load replay or live session for the featured genome

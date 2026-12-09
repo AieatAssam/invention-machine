@@ -11,8 +11,8 @@ export type ViewMode = '2d' | '3d';
 export interface RigState { tx: number; ty: number; tz: number; height: number; yaw: number; pitch: number }
 
 const FOV = 32;
-const DEFAULT_YAW = -0.42;
-const DEFAULT_PITCH = 0.2;
+const DEFAULT_YAW = -0.34;
+const DEFAULT_PITCH = 0.16;
 
 export class CameraRig {
   readonly persp = new THREE.PerspectiveCamera(FOV, 1, 0.01, 2000);

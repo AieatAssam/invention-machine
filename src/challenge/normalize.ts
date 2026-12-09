@@ -6,7 +6,7 @@
 import {
   CONTROLLER_KINDS, JOINT_KINDS, PART_KINDS,
   type BuildSpec, type ChallengeSpec, type MaterialSpec,
-} from '../core/types';
+} from '../core';
 import { cloneJson, hasOwn, isPlainObject } from './util';
 
 /** Materials that are added automatically when referenced but not defined. */
@@ -50,12 +50,12 @@ function section(target: Record<string, unknown>, key: string): Record<string, u
  * The result is NOT validated — pass it to validateChallenge.
  */
 export function normalizeChallenge(partial: ChallengeDraft | unknown): ChallengeSpec {
-  if (!isPlainObject(partial)) return partial as ChallengeSpec;
+  if (!isPlainObject(partial)) return partial as unknown as ChallengeSpec;
   let s: Record<string, unknown>;
   try {
-    s = cloneJson(partial);
+    s = cloneJson(partial as Record<string, unknown>);
   } catch {
-    return partial as ChallengeSpec;
+    return partial as unknown as ChallengeSpec;
   }
   fill(s, 'formatVersion', () => 1);
   fill(s, 'summary', () => '');

@@ -27,6 +27,8 @@ export class Materials {
   readonly comDark = new THREE.MeshBasicMaterial({ color: '#0a0d10', toneMapped: false, depthTest: false, side: THREE.DoubleSide });
   readonly regionFill = {} as Record<string, THREE.MeshBasicMaterial>;
   readonly regionEdge = {} as Record<string, THREE.LineBasicMaterial>;
+  /** Section-hatch spacing (m) for terrain front faces. */
+  readonly hatch = { value: 0.05 };
 
   constructor(dashUnit: number) {
     for (const k of Object.keys(FINISH) as Finish[]) {
@@ -36,7 +38,8 @@ export class Materials {
         polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
       });
     }
-    this.finish.terrain.envMapIntensity = 0.35;
+    this.finish.terrain.envMapIntensity = 0.3;
+    installHatch(this.finish.terrain, this.hatch);
     this.idealDash = new THREE.LineDashedMaterial({ color: ACCENT.idealised, dashSize: dashUnit * 1.6, gapSize: dashUnit * 0.9, transparent: true, opacity: 0.95, toneMapped: false });
     this.ropeDash = new THREE.LineDashedMaterial({ color: ACCENT.idealised, dashSize: dashUnit * 0.5, gapSize: dashUnit * 0.6, transparent: true, opacity: 0.95, toneMapped: false });
     this.gearDash = new THREE.LineDashedMaterial({ color: ACCENT.idealised, dashSize: dashUnit * 0.7, gapSize: dashUnit * 0.7, transparent: true, opacity: 0.7, toneMapped: false, depthTest: false });
@@ -68,4 +71,30 @@ export class Materials {
     for (const m of all) m.dispose();
     this.byColor.clear();
   }
+}
+
+/**
+ * Engineering section hatching on faces that point at the viewer (+z):
+ * the cut face of the ground reads like a drawing, not a grey slab.
+ */
+function installHatch(mat: THREE.MeshStandardMaterial, spacing: { value: number }): void {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uHatch = spacing;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHatchPos;\nvarying float vHatchFacing;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvHatchPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvHatchFacing = normalize(mat3(modelMatrix) * objectNormal).z;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHatchPos;\nvarying float vHatchFacing;\nuniform float uHatch;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        float u = (vHatchPos.x + vHatchPos.y) / uHatch;
+        float fw = max(fwidth(u), 1e-4);
+        float d = abs(fract(u) - 0.5) * 2.0;
+        float line = (1.0 - smoothstep(1.0 - 2.2 * fw, 1.0 - 0.6 * fw, d)) ;
+        line = 1.0 - line;
+        float fade = 1.0 - smoothstep(0.25, 0.6, fw);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 2.1 + vec3(0.015), line * fade * step(0.5, vHatchFacing) * 0.55);
+      }`);
+  };
+  mat.customProgramCacheKey = () => 'terrain-hatch';
 }

@@ -9,7 +9,7 @@
  */
 import {
   CHALLENGE_LIMITS, type ChallengePack, type ChallengeSpec, type Expr, type Pose, type ShapeSpec, type Vec2,
-} from '../core/types';
+} from '../core';
 import { check, INVALID, type VCtx } from './dsl';
 import { checkExprStructure, typeCheckExpr } from './expr/check';
 import { buildExprEnv } from './expr/compile';
@@ -177,9 +177,9 @@ function semantic(s: ChallengeSpec, issues: ValidationIssue[], checkLevels: bool
   if (B.max.x - B.min.x > L || B.max.y - B.min.y > L) err('$.world.bounds', `world is too large (max ${L} m per axis)`, 'Shrink the bounds to the area actually used.');
 
   // shapes / bodies
-  const checkShapes = (shapes: ShapeSpec[], base: string, terrain: boolean) => {
+  const checkShapes = (shapes: ShapeSpec[], pathOf: (i: number) => string, terrain: boolean) => {
     shapes.forEach((sh, i) => {
-      const p = `${base}[${i}]`;
+      const p = pathOf(i);
       if (!terrain && (sh.type === 'polyline' || sh.type === 'heightfield')) err(`${p}.type`, `"${sh.type}" shapes are only allowed for terrain`, 'Move this geometry into "terrain", or use box/circle/polygon.');
       if (sh.type === 'polygon') {
         const pr = polygonProblem(sh.vertices);
@@ -188,19 +188,19 @@ function semantic(s: ChallengeSpec, issues: ValidationIssue[], checkLevels: bool
     });
   };
   s.terrain.forEach((t, i) => {
-    checkShapes([t.shape], `$.terrain[${i}].shape`.replace(/\.shape$/, '.shape'), true);
+    checkShapes([t.shape], () => `$.terrain[${i}].shape`, true);
     matRef(`$.terrain[${i}].material`, t.material);
     if (boundsOk) {
       const bb = shapeAabb(t.shape, t.pose);
       if (bb[2] < B.min.x || bb[0] > B.max.x || bb[3] < B.min.y || bb[1] > B.max.y) err(`$.terrain[${i}]`, `terrain "${t.id}" lies completely outside the world bounds`);
     }
   });
-  // fix path of single-shape terrain issues (checkShapes appends [0])
-  for (const is of issues) is.path = is.path.replace(/^(\$\.terrain\[\d+\]\.shape)\[0\]/, '$1');
 
+  const released = new Set(s.events.filter((e) => e.type === 'releaseObject').map((e) => (e as { object: string }).object));
   s.objects.forEach((o, i) => {
     const p = `$.objects[${i}]`;
-    checkShapes(o.shapes, `${p}.shapes`, false);
+    const dyn = o.body === 'dynamic' || released.has(o.id);
+    checkShapes(o.shapes, (k) => `${p}.shapes[${k}]`, false);
     matRef(`${p}.material`, o.material);
     if (boundsOk && !inside(o.pose, B)) err(`${p}.pose`, `object "${o.id}" is placed outside the world bounds`, `Bounds are x ∈ [${B.min.x}, ${B.max.x}], y ∈ [${B.min.y}, ${B.max.y}].`);
     else if (boundsOk) {
@@ -208,9 +208,9 @@ function semantic(s: ChallengeSpec, issues: ValidationIssue[], checkLevels: bool
       if (bbs.some((bb) => bb[0] < B.min.x || bb[1] < B.min.y || bb[2] > B.max.x || bb[3] > B.max.y)) warn(`${p}.shapes`, `object "${o.id}" extends outside the world bounds`);
     }
     if (o.motion && o.body !== 'kinematic') err(`${p}.motion`, '"motion" only applies to kinematic objects', 'Set "body": "kinematic" or remove "motion".');
-    if (o.mass !== undefined && o.body !== 'dynamic') warn(`${p}.mass`, '"mass" is ignored for non-dynamic objects');
-    if (o.velocity && o.body !== 'dynamic') warn(`${p}.velocity`, '"velocity" is ignored for non-dynamic objects');
-    if (o.fragile && o.body !== 'dynamic') warn(`${p}.fragile`, '"fragile" only has an effect on dynamic objects');
+    if (o.mass !== undefined && !dyn) warn(`${p}.mass`, '"mass" is ignored for non-dynamic objects');
+    if (o.velocity && !dyn) warn(`${p}.velocity`, '"velocity" is ignored for non-dynamic objects');
+    if (o.fragile && !dyn) warn(`${p}.fragile`, '"fragile" only has an effect on dynamic objects');
     if (o.fragile && o.fragile.maxAcceleration === undefined && o.fragile.maxImpulse === undefined) warn(`${p}.fragile`, '"fragile" has no limits set', 'Set maxAcceleration and/or maxImpulse.');
   });
 

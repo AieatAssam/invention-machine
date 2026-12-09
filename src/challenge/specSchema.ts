@@ -2,10 +2,10 @@
  * Structural description of ChallengeSpec / ChallengePack (format version 1).
  * Drives the runtime validator and the published JSON Schema.
  */
-import { CHALLENGE_CATEGORIES, CHALLENGE_LIMITS, CONTROLLER_KINDS, GENOME_LIMITS, JOINT_KINDS, PART_KINDS } from '../core/types';
+import { CHALLENGE_CATEGORIES, CHALLENGE_LIMITS, CONTROLLER_KINDS, GENOME_LIMITS, JOINT_KINDS, PART_KINDS } from '../core';
 import { alt, arr, bool, expr, int, json, lit, num, obj, oneOfStr, rec, ref, str, tagged, type ObjS, type S, type StrS } from './dsl';
 import { TARGET_PATH_S } from './expr/ops';
-import { ID_PATTERN, RESERVED_IDS } from './util';
+import { FORBIDDEN_KEYS, ID_PATTERN, RESERVED_IDS } from './util';
 
 const L = CHALLENGE_LIMITS;
 /** Magnitude cap for coordinates (m). */
@@ -15,6 +15,8 @@ export const idS = (doc?: string): StrS => str(64, {
   min: 1, pattern: ID_PATTERN, notIn: RESERVED_IDS, doc,
   patternHint: 'Ids use letters, digits, "_" and "-" (max 64 chars, no dots, colons or spaces), e.g. "crate-1".',
 });
+/** Record key (material names, metric ids). */
+const keyS = (): StrS => str(64, { min: 1, pattern: ID_PATTERN, notIn: FORBIDDEN_KEYS, patternHint: 'Names use letters, digits, "_" and "-" (max 64 chars).' });
 /** Reference to an id (reserved words allowed where they have meaning, e.g. "ground"). */
 const idRefS = (doc?: string): StrS => str(64, { min: 1, pattern: ID_PATTERN, doc, patternHint: 'Use the bare id, e.g. "crate".' });
 const text = (max: number, doc?: string, min?: number): StrS => str(max, { doc, min });
@@ -166,7 +168,7 @@ export const CHALLENGE_SPEC_S: ObjS = obj({
     airDrag: num({ min: 0, max: 10 }),
     wind: obj({ x: num({ min: -100, max: 100 }), y: num({ min: -100, max: 100 }) }, ['x', 'y']),
   }, ['bounds', 'gravity']),
-  materials: rec(idS(), materialS, 32, 'Named materials.'),
+  materials: rec(keyS(), materialS, 32, 'Named materials.'),
   terrain: arr(terrainS, L.maxTerrain),
   objects: arr(objectS, L.maxObjects),
   joints: arr(jointS, L.maxJoints),
@@ -180,7 +182,7 @@ export const CHALLENGE_SPEC_S: ObjS = obj({
   }, ['duration', 'timestep', 'settleTime']),
   events: arr(eventS, L.maxEvents),
   variations: obj({ count: int({ min: 0, max: L.maxVariationCount }), params: arr(variationS, L.maxVariationParams) }, ['count', 'params']),
-  metrics: rec(idS(), obj({ label: text(200, undefined, 1), unit: text(32), expr: expr() }, ['label', 'expr']), L.maxMetrics),
+  metrics: rec(keyS(), obj({ label: text(200, undefined, 1), unit: text(32), expr: expr() }, ['label', 'expr']), L.maxMetrics),
   objectives: arr(objectiveS, L.maxObjectives, { min: 1 }),
   success: expr('Boolean expression: solved?'),
   penalties: arr(obj({ id: idS(), label: text(200, undefined, 1), expr: expr(), weight: num({ min: 0, max: 1e6 }) }, ['id', 'label', 'expr', 'weight']), 16),

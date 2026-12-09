@@ -19,9 +19,9 @@ export const ACCENT = {
 export const ENV = {
   background: '#0a0d10',
   backgroundTop: '#141a20',
-  gridMinor: '#1a2229',
-  gridMajor: '#2a3742',
-  gridAxis: '#46596a',
+  gridMinor: '#141b21',
+  gridMajor: '#202b34',
+  gridAxis: '#33434f',
   tickText: '#7c8e9c',
   edge: '#cfe3f2',
   terrainEdge: '#5d7182',
@@ -30,17 +30,17 @@ export const ENV = {
 export interface FinishStyle { color: string; metalness: number; roughness: number; edge: number; /** 2D fill */ fill: string; stroke: string }
 
 export const FINISH: Record<Finish, FinishStyle> = {
-  frame:  { color: '#58636e', metalness: 0.8,  roughness: 0.42, edge: 0.55, fill: '#3a444e', stroke: '#9fb2c2' },
-  link:   { color: '#aab6c2', metalness: 0.85, roughness: 0.32, edge: 0.45, fill: '#5d6b78', stroke: '#d5e0ea' },
-  hub:    { color: '#c3ccd5', metalness: 0.9,  roughness: 0.28, edge: 0.4,  fill: '#6d7a86', stroke: '#dfe7ee' },
-  rubber: { color: '#1b1f23', metalness: 0.0,  roughness: 0.88, edge: 0.35, fill: '#16191c', stroke: '#6b7883' },
-  steel:  { color: '#8d979f', metalness: 0.95, roughness: 0.26, edge: 0.5,  fill: '#505a63', stroke: '#c7d1da' },
-  gear:   { color: '#7f97ab', metalness: 0.85, roughness: 0.34, edge: 0.5,  fill: '#44525f', stroke: '#b9cadb' },
-  cam:    { color: '#b9c3cc', metalness: 0.9,  roughness: 0.3,  edge: 0.45, fill: '#5f6c78', stroke: '#d7e1ea' },
-  weight: { color: '#3a4148', metalness: 0.7,  roughness: 0.5,  edge: 0.55, fill: '#2b3137', stroke: '#8a98a5' },
-  poly:   { color: '#8796a5', metalness: 0.75, roughness: 0.38, edge: 0.5,  fill: '#4b5865', stroke: '#c0ceda' },
-  object: { color: '#d8d2c4', metalness: 0.05, roughness: 0.62, edge: 0.35, fill: '#5a5850', stroke: '#e9e3d4' },
-  terrain:{ color: '#1d2329', metalness: 0.1,  roughness: 0.92, edge: 0.0,  fill: '#161b20', stroke: '#5d7182' },
+  frame:  { color: '#4a5560', metalness: 0.7,  roughness: 0.5,  edge: 0.55, fill: '#3a444e', stroke: '#9fb2c2' },
+  link:   { color: '#8794a1', metalness: 0.75, roughness: 0.42, edge: 0.45, fill: '#5d6b78', stroke: '#d5e0ea' },
+  hub:    { color: '#7d8994', metalness: 0.6,  roughness: 0.48, edge: 0.4,  fill: '#6d7a86', stroke: '#dfe7ee' },
+  rubber: { color: '#16191c', metalness: 0.0,  roughness: 0.9,  edge: 0.35, fill: '#16191c', stroke: '#6b7883' },
+  steel:  { color: '#9aa4ad', metalness: 0.9,  roughness: 0.32, edge: 0.5,  fill: '#505a63', stroke: '#c7d1da' },
+  gear:   { color: '#6b8397', metalness: 0.75, roughness: 0.42, edge: 0.5,  fill: '#44525f', stroke: '#b9cadb' },
+  cam:    { color: '#98a3ad', metalness: 0.8,  roughness: 0.4,  edge: 0.45, fill: '#5f6c78', stroke: '#d7e1ea' },
+  weight: { color: '#2f353b', metalness: 0.6,  roughness: 0.55, edge: 0.55, fill: '#2b3137', stroke: '#8a98a5' },
+  poly:   { color: '#71808e', metalness: 0.7,  roughness: 0.45, edge: 0.5,  fill: '#4b5865', stroke: '#c0ceda' },
+  object: { color: '#cfc8b8', metalness: 0.0,  roughness: 0.7,  edge: 0.35, fill: '#5a5850', stroke: '#e9e3d4' },
+  terrain:{ color: '#1a1f24', metalness: 0.0,  roughness: 0.95, edge: 0.0,  fill: '#161b20', stroke: '#5d7182' },
   terrainEdge: { color: '#2b343c', metalness: 0.2, roughness: 0.8, edge: 0.0, fill: '#2b343c', stroke: '#5d7182' },
 };
 

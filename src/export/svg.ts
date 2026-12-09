@@ -123,7 +123,7 @@ export function genomeToSvg(genome: Genome, opts: SvgOptions = {}): string {
       const r = p.radius * s;
       out.push(`<circle cx="${n(c.x)}" cy="${n(c.y)}" r="${n(r)}" fill="none" stroke="${T.accent}" stroke-width="0.3" stroke-dasharray="6 1.2 1 1.2" class="pitch-circle"/>`);
       const module = (2 * p.radius * 1000) / Math.max(1, p.teeth);
-      out.push(text(c.x + r * 0.72 + 1, c.y - r * 0.72 - 1, `z=${fmt(p.teeth, 0)} m≈${fmt(module, 2)} Ø${fmt(p.radius * 2000, 1)} pitch`, 2.2, T.accent));
+      out.push(text(c.x, c.y + r + 3, `z=${fmt(p.teeth, 0)} m≈${fmt(module, 2)} Ø${fmt(p.radius * 2000, 1)} pitch`, 2, T.accent, 'middle'));
     }
   }
   out.push(`</g>`);
@@ -173,15 +173,16 @@ export function genomeToSvg(genome: Genome, opts: SvgOptions = {}): string {
   // ── dimensions
   out.push(`<g id="dimensions" stroke="${T.dim}" fill="${T.dim}">`);
   const mw = machine.maxX - machine.minX, mh = machine.maxY - machine.minY;
-  if (mw > 0) out.push(...dimLine(M.X(machine.minX), M.Y(machine.minY), M.X(machine.maxX), M.Y(machine.minY), 8, `${mm(mw)}`, T));
-  if (mh > 0) out.push(...dimLine(M.X(machine.maxX), M.Y(machine.minY), M.X(machine.maxX), M.Y(machine.maxY), 8, `${mm(mh)}`, T));
+  // drawn right-to-left / top-to-bottom so the right-hand offset lands below / right of the machine
+  if (mw > 0) out.push(...dimLine(M.X(machine.maxX), M.Y(machine.minY), M.X(machine.minX), M.Y(machine.minY), 8, `${mm(mw)}`, T));
+  if (mh > 0) out.push(...dimLine(M.X(machine.maxX), M.Y(machine.maxY), M.X(machine.maxX), M.Y(machine.minY), 8, `${mm(mh)}`, T));
   const maxDims = Math.max(0, Math.floor(opts.maxPartDimensions ?? 12));
   const dimParts = parts.filter((p) => outlines.has(p.id)).sort((a, b) => radiusOf(b) - radiusOf(a)).slice(0, maxDims);
   for (const p of dimParts) out.push(...partDimensions(p, M, T));
   out.push(`</g>`);
 
   // ── scale bar
-  out.push(...scaleBar(area.x0 + 2, area.y1 + 2, s, T));
+  out.push(...scaleBar(area.x0 + 2, area.y0, s, T));
 
   // ── legend & title block
   out.push(...legend(margin, H - margin - strip, W, strip, T));
@@ -234,13 +235,13 @@ function partDimensions(p: PartGene, M: Mapper, T: Theme): string[] {
   switch (p.kind) {
     case 'beam': {
       const a = P(-p.length / 2, p.thickness / 2), b = P(p.length / 2, p.thickness / 2);
-      return dimLine(b.x, b.y, a.x, a.y, 3.5, `L ${mm(p.length)}`, T);
+      return dimLine(a.x, a.y, b.x, b.y, 3.5, `L ${mm(p.length)}`, T);
     }
     case 'plate': {
       const a = P(-p.width / 2, -p.height / 2), b = P(p.width / 2, -p.height / 2), c = P(p.width / 2, p.height / 2);
-      return [...dimLine(a.x, a.y, b.x, b.y, 4, mm(p.width), T), ...dimLine(b.x, b.y, c.x, c.y, 4, mm(p.height), T)];
+      return [...dimLine(b.x, b.y, a.x, a.y, 4, mm(p.width), T), ...dimLine(c.x, c.y, b.x, b.y, 4, mm(p.height), T)];
     }
-    case 'wheel': case 'weight': case 'gear': case 'cam': {
+    case 'wheel': case 'weight': case 'cam': {
       const r = p.kind === 'cam' ? p.baseRadius : p.radius;
       const c = { x: M.X(p.x), y: M.Y(p.y) };
       const k = Math.SQRT1_2 * r * M.s;
@@ -251,8 +252,7 @@ function partDimensions(p: PartGene, M: Mapper, T: Theme): string[] {
         text(c.x + k + 4.5, c.y - k - 4.2, label, 2.2, T.dim),
       ];
     }
-    case 'polygon': return [];
-    default: return [];
+    default: return []; // gears: annotated by their pitch-circle note; polygons: no principal size
   }
 }
 

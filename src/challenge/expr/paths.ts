@@ -3,7 +3,7 @@
  * Paths are pure data parametrised by u ∈ [0, 1]; here they are pre-sampled
  * once at compile time so per-step queries allocate nothing.
  */
-import type { Vec2 } from '../../core/types';
+import type { Vec2 } from '../../core';
 
 export type TargetPath =
   | { type: 'line'; from: Vec2; to: Vec2 }

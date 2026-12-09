@@ -140,7 +140,12 @@ input[type='range'].range { -webkit-appearance: none; appearance: none; width: 1
 .skip-link { position: absolute; left: 8px; top: -60px; z-index: 100; padding: 8px 12px; background: var(--bg-3); color: var(--ink); }
 .skip-link:focus { top: 8px; }
 
-.mobile-top { display: none; }
+.mobile-top { display: none; align-items: center; gap: 8px; min-height: 48px; padding: 0 6px; border-bottom: 1px solid var(--rule); background: var(--bg-1); }
+.mobile-top__brand { display: flex; align-items: center; gap: 8px; color: var(--cyan); font-weight: 600; }
+.mobile-top__brand span { color: var(--ink); }
+.mobile-top__brand svg { width: 24px; height: 24px; }
+.show-sm { display: none !important; }
+@media (max-width: 760px) { .show-sm { display: inline-flex !important; } }
 .drawer-backdrop { position: fixed; inset: 0; background: rgba(5,7,9,.6); z-index: 50; }
 .drawer { position: fixed; inset: 0 auto 0 0; width: min(300px, 86vw); z-index: 51; background: var(--bg-1); border-right: 1px solid var(--rule); padding: 12px; display: flex; flex-direction: column; gap: 2px; }
 .drawer a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; color: var(--ink-2); text-decoration: none; border-radius: var(--r); }
@@ -213,7 +218,8 @@ input[type='range'].range { -webkit-appearance: none; appearance: none; width: 1
 .lab__view { grid-area: view; min-height: 0; display: flex; flex-direction: column; }
 .lab__vs { grid-area: vs; } .lab__hs { grid-area: hs; }
 .lab__side { grid-area: side; min-height: 0; display: flex; flex-direction: column; border-left: 0; }
-.lab__bottom { grid-area: bottom; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 7px minmax(0, 1.25fr); }
+.lab__bottom { grid-area: bottom; min-height: 0; display: grid; grid-template-columns: minmax(0, var(--pop-w, 44%)) 7px minmax(0, 1fr); }
+.lab__bottom[data-collapsed='true'] { grid-template-columns: 1fr; }
 .lab__bottom > .panel { min-height: 0; }
 .side-collapsed { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 6px; background: var(--bg-1); height: 100%; }
 .side-collapsed span { writing-mode: vertical-rl; color: var(--ink-3); font-size: var(--fs-sm); }

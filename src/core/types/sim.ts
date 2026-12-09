@@ -92,6 +92,8 @@ export interface ScoreBreakdown {
   penalties: Record<string, number>;
   success: boolean;
   disqualified: { id: string; label: string } | null;
+  /** (src/challenge, optional) Number of NaN/±Infinity intermediate values replaced by 0 while evaluating expressions. >0 hints at a degenerate measurement. */
+  nonFiniteValues?: number;
 }
 
 /** Why the physics integrity monitor rejected a candidate. */

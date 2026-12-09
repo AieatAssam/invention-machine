@@ -31,6 +31,8 @@ interface UiState extends Layout {
   overlays: ViewportOverlays;
   settings: AppSettings;
   toast: string | null;
+  drawerOpen: boolean;
+  setDrawer(open: boolean): void;
   setLayout(p: Partial<Layout>): void;
   setMobileTab(t: MobileTab): void;
   setSideTab(t: SideTab): void;
@@ -50,6 +52,8 @@ export const useUi = create<UiState>((set, get) => ({
   overlays: DEFAULT_OVERLAYS,
   settings: DEFAULT_SETTINGS,
   toast: null,
+  drawerOpen: false,
+  setDrawer: (drawerOpen) => set({ drawerOpen }),
   setLayout: (p) => {
     set(p);
     const { sideW, topH, popW, sideCollapsed, bottomCollapsed } = get();

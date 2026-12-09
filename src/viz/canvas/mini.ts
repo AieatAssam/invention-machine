@@ -77,7 +77,7 @@ export class MiniViewport {
     if (!ctx) throw new Error('2D context unavailable');
     this.ctx = ctx;
     this.opts = {
-      fit: opts.fit ?? 'scene', speed: opts.speed ?? 1, loop: opts.loop ?? true,
+      fit: opts.fit ?? 'machine', speed: opts.speed ?? 1, loop: opts.loop ?? true,
       overlays: { detail: 'mini', labels: false, contacts: false, velocities: false, forces: false, ...opts.overlays },
     };
     minis.add(this);

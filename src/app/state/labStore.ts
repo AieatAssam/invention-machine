@@ -6,7 +6,7 @@
 import { create } from 'zustand';
 import {
   DEFAULT_EVOLUTION_CONFIG, type ChallengeSpec, type EvolutionConfig, type GenerationReport, type GenerationStats,
-  type Individual, type LineageRecord,
+  type Individual, type LineageRecord, type SceneDescription,
 } from '@/core';
 import type { PerfMode, RunStatus, Throughput } from '../services/LabServices';
 import type { ViewportSelection } from '../viewport/types';
@@ -41,7 +41,10 @@ export interface LabState {
   events: LabEvent[];
   /** Stable species → colour-slot assignment (slots 0..7, -1 = folded into "other"). */
   speciesSlots: Map<number, number>;
+  /** Scene of the featured viewport (for mapping selections to scene indices). */
+  scene: SceneDescription | null;
 
+  setScene(s: SceneDescription | null): void;
   setChallenges(c: ChallengeSpec[]): void;
   setChallengeId(id: string | null): void;
   setConfig(patch: Partial<EvolutionConfig>): void;
@@ -81,7 +84,9 @@ export const useLab = create<LabState>((set, get) => ({
   throughput: null,
   events: [],
   speciesSlots: new Map(),
+  scene: null,
 
+  setScene: (scene) => set({ scene }),
   setChallenges: (challenges) => set({ challenges }),
   setChallengeId: (challengeId) => set({ challengeId }),
   setConfig: (patch) => set({ config: { ...get().config, ...patch } }),
