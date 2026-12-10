@@ -22,3 +22,16 @@
 - 09:36 UTC: second usage-limit pause (~05:50–09:30); resumed 4 agents (evolution tuning, mount-aware generation, physics fixes, automation/precision library). W3 lab UX refinement landed. Architect saw the 3D viewport rendering a live Sprint run (fitness 0.42→0.63 by gen 15).
 - Library complete: ALL_CHALLENGES = 102 unique ids across 10 categories.
 - Independent security+deployment review landed (docs/reviews/SECURITY_DEPLOYMENT_REVIEW.md): no critical/high SECURITY issue (no path for imported data to execute code). Deployment HIGH: check:dist fails on bundled docs (H1); Pages not enabled + deploy only on main (H2, needs repo owner to enable Pages). CI red (32/33 runs; typecheck from in-flux work). Fix agent launched for H1, M2 (error boundary/sanitise), M3 (byte-capped cache), L1–L8.
+- 2026-12-10: Proof run: 40-generation GA proof run (population 32, seed 1) over the library; 48 records. The run logs evaluations only, so generation counts and per-generation data are unavailable (docs/CHALLENGE_STATUS.md §5).
+- 2026-12-10: Reference and redesign campaign took unproven challenges from 42 to 0 (10 proven by evolution, 32 by reference tests; commits e.g. `5397848`, `cd61681`, `2ea98b7`, `3cda255`). Several challenges were made easier or harder; changes are listed in docs/CHALLENGE_STATUS.md §2 and §4.
+- 2026-12-10: Joint static friction fixed: joint Coulomb load now holds at rest (stick-slip via a joint motor with a stick anchor), `865bb69`.
+- 2026-12-10: Adversarial failure on robo-balance-platform (heavy-block loophole, found by the adversarial work); fixed with a material budget and solid-block baselines, `80180b7`.
+- 2026-12-10: Offline toast made accessible, dismissible and placed clear of the drawing and tab bar on phones, `5526cd5`.
+- 2026-12-10: Independent acceptance audit at `80180b7` (`1b186af` adds docs/ACCEPTANCE_AUDIT.md): 10 criteria MET, 5 PARTIALLY MET (1, 2, 3, 5, 14), none NOT MET. Full suites at that commit: vitest 1702 passed; Playwright 69 passed, 5 skipped, 0 failed; typecheck and `check:dist` clean.
+- 2026-12-10: Audit gaps: no e2e imported a challenge JSON or evolved a user challenge with the real engine; no committed Ajv test covered the full library; the in-suite improvement margin is thin.
+- 2026-12-10 (post-audit): Full-library schema test added (`tests/library/schema-all.test.ts`, 5/5 pass); ARCHITECTURE.md rewritten from the code (338 lines).
+- 2026-12-10 (post-audit): Custom-challenge e2e (`e2e/custom-challenge.spec.ts`): import, solve in the Lab with the real engine (≥2 generations), export and round-trip, hostile file rejected; passes on desktop and mobile, 3 repetitions each.
+- 2026-12-10 (post-audit): Editor fix: one-shot `?clone=`/`?edit=` requests no longer re-run when the engine becomes ready; lazy editor cached per session (`4996d79`, `15cf6e6`).
+- 2026-12-10 (post-audit): PWA service-worker registration test un-fixme'd; it passes.
+- 2026-12-10 (post-audit): Paired GA-vs-random study started (5 challenges × 10 seeds × 640 evaluations, `tests/experiments/paired-study.ts`); still running. EVOLUTION.md §F and its regression test are pending.
+- 2026-12-10: SPEC.md: criteria 2, 3, 4, 6–14 ticked with evidence and caveats; 1 (Pages), 5 (study) and 15 (final commit and push) left open. GitHub Pages is still not enabled; that is an owner action.
