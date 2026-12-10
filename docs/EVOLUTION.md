@@ -69,17 +69,38 @@ All engine state is plain JSON, so checkpoints restore bit-exactly.
 
 Mechanisms shared by the algorithms:
 
+- **Lineage.** Every birth records its operator, e.g. `mutate:perturbPose`,
+  `crossover+mutate:addPart+perturbMotor` (the composite arm keeps the concrete
+  operators the genome module applied; until 2026-12-10 it was recorded as
+  bare `mutate`), `immigrant`, `random:dedup`, `inject`, `migration`.
 - **Duplicate suppression.** A child structurally identical to a parent or to
   anything already in the population/batch is re-mutated with growing strength
   (×1.6 + 0.05, up to 4 attempts) and finally replaced by a random genome
   (`random:dedup`).
 - **Adaptive mutation** (`adaptiveMutation`): the base strength is multiplied by
   0.92 after a generation with progress and by 1.06 otherwise (floor
-  max(0.02, 0.2·initial)). It also enables **adaptive operator selection**:
-  every named operator plus the composite `mutate` is an arm; arms are chosen by
-  probability matching on an exponentially smoothed success rate
-  (q ← 0.7q + 0.3·wins/uses, minimum probability min(0.05, 0.5/K)), where a win
-  is a valid child fitter than its best parent.
+  max(0.02, 0.2·initial)). It also enables **adaptive variation**:
+  - *Operator selection*: every named operator plus the composite `mutate` is an
+    arm, chosen by probability matching (minimum probability min(0.05, 0.5/K))
+    on q = (dw + p̄·2)/(du + 2), where du/dw are per-generation decayed (×0.8)
+    counts of uses and wins and p̄ is the pooled rate — arms with little recent
+    evidence sit at the average instead of an optimistic prior. A win is a valid
+    child fitter than its parent (GA, ES, NSGA-II), or a child that survived
+    into the population / elite grid (novelty search, MAP-Elites, whose
+    selection is not fitness-driven). Children produced by crossover credit the
+    crossover gate, not the mutation arm applied after it. *(Until 2026-12-10:
+    q ← 0.7q + 0.3·wins/uses with q₀ = 0.5 and crossover children crediting the
+    mutation arm.)*
+  - *Crossover gate* (GA, ES, NSGA-II): the effective crossover probability is
+    `crossoverRate` × clamp(q_crossover / q_mutation, 0.1, 1), using the same
+    decayed success estimates — recombination is throttled while recombined
+    children beat their parents less often than mutated ones.
+  - *Mating restriction* (GA without speciation): the crossover partner is the
+    genotypically closer of two tournament winners.
+  - *Adaptive random immigrants* (GA): each offspring slot is a fresh random
+    genome with probability clamp(0.1 · q_imm / q_bred, 0.02, 0.4), where the q
+    are decayed rates at which immigrants vs. bred offspring entered the
+    elite set (top max(2, `elitism`)) of the next generation.
 - **Stagnation recovery**: after `stagnationLimit` generations without progress,
   25 % of the next generation are random immigrants and mutation strength is
   multiplied by 2.5 for 3 generations (hyper-mutation).
@@ -91,7 +112,7 @@ Mechanisms shared by the algorithms:
 
 | id | algorithm | breeding | survival |
 |---|---|---|---|
-| `ga` | generational GA | tournament selection (size `tournamentSize`); crossover with probability `crossoverRate` (80 % of partners from the same species when speciating), then mutation | `elitism` elites (+ champions of species with ≥ 3 members, up to a third of the population) + offspring |
+| `ga` | generational GA | tournament selection (size `tournamentSize`); crossover with probability `crossoverRate` × crossover gate (80 % of partners from the same species when speciating; otherwise, with adaptive variation, the genotypically closer of two tournament winners), then mutation; with adaptive variation an adaptive 2–40 % of offspring slots are fresh random genomes (`immigrant`) | `elitism` elites (+ champions of species with ≥ 3 members, up to a third of the population) + offspring |
 | `es` | (μ+λ) evolution strategy | each of λ = `populationSize` offspring mutates a parent chosen uniformly from μ = `elitism` parents; per-individual σ mutated log-normally (self-adaptation), global factor by Rechenberg's 1/5th rule (×/÷ 1.22) | best μ of parents ∪ offspring |
 | `novelty` | novelty search (blended) | tournament on the blended score, crossover + mutation | score = (1−w)·normalised fitness + w·normalised novelty; novelty = mean distance to the k nearest behaviours in population ∪ archive; adaptive archive-entry threshold, FIFO archive (cap 6·pop) |
 | `map-elites` | MAP-Elites | parents uniform from the archive's elites (optionally recombined) | each offspring enters the cell of its 2-D behaviour descriptor if empty or fitter; grid `mapElitesResolution²` over `mapElitesDims` |
@@ -127,13 +148,13 @@ From `CONFIG_FIELDS` (`src/evolution/config.ts`); defaults from
 |---|---|---|---|---|
 | `algorithm` | `ga` | ga, es, novelty, map-elites, nsga2, random | all | optimisation strategy |
 | `seed` | 1 | 0 … 2³²−1 | all | random seed; same seed + config + challenge reproduces a run exactly |
-| `populationSize` | 48 | 4 … 1000 | all | candidates per generation (λ for ES, batch size for MAP-Elites and random) |
+| `populationSize` | 32 (was 48 until 2026-12-10) | 4 … 1000 | all | candidates per generation (λ for ES, batch size for MAP-Elites and random) |
 | `elitism` | 4 | 0 … pop−1 | ga, es, novelty | GA/novelty: elites copied unchanged; ES: number of parents μ |
 | `tournamentSize` | 3 | 1 … 64 | ga, novelty | contestants per tournament (selection pressure) |
 | `crossoverRate` | 0.3 | 0 … 1 | ga, novelty, map-elites, nsga2 | probability an offspring is recombined (then mutated) |
 | `mutationStrength` | 0.35 | 0.01 … 1 | evolving | base step size / topology-operator probability |
-| `adaptiveMutation` | true | bool | evolving | adaptive strength, ES self-adaptation + 1/5th rule, adaptive operator selection |
-| `speciation` | true | bool | ga | species, fitness sharing, young-species protection |
+| `adaptiveMutation` | true | bool | evolving | adaptive strength, ES self-adaptation + 1/5th rule, adaptive operator selection, crossover gate, GA mating restriction and adaptive random immigrants |
+| `speciation` | false (was true until 2026-12-10) | bool | ga | species, fitness sharing, young-species protection (recommended for long runs with pop ≳ 40) |
 | `speciesThreshold` | 0.35 | 0.001 … 100 | ga | initial species distance threshold (auto-tuned) |
 | `islands` | 1 | 1 … 16 | ga | number of sub-populations |
 | `migrationInterval` | 8 | 1 … 1000 | ga | generations between ring migrations |
