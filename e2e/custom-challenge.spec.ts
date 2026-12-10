@@ -118,6 +118,9 @@ test.describe('custom challenge loop', () => {
 
     // (e) export it again from the editor and check the JSON round-trips
     await openEditorList(page);
+    console.log('DBG1 url', page.url(), 'heading', await page.getByRole('heading', { name: 'Challenge editor' }).count(), 'back', await page.getByRole('button', { name: 'Back to challenge list' }).count(), 'items', await page.locator('.estart__item').count());
+    await page.waitForTimeout(2000);
+    console.log('DBG2 items', await page.locator('.estart__item').count(), 'back', await page.getByRole('button', { name: 'Back to challenge list' }).count(), (await page.locator('main').innerText()).slice(0,200));
     await page.locator('.estart__item', { hasText: NEW_TITLE }).getByRole('button', { name: 'Edit', exact: true }).click();
     await expect(page.locator('.ed__title strong')).toHaveText(NEW_TITLE);
     await openEditorPanel(page, 'Save & share');
