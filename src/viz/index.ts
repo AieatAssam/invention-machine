@@ -7,14 +7,16 @@
  *  MiniViewport         many cheap animated previews (2D contexts + one shared ticker)
  *  renderThumbnail      stills via ONE shared offscreen WebGL context (or 2D)
  *  sceneFromGenome      genome → SceneDescription + static Frame, no physics
+ *  sceneFromChallenge   challenge spec (+ optional genome at spawn) → scene + static frame
  */
-export { LabViewport, type LabViewportOptions } from './three/viewport';
+export { LabViewport, type LabViewportOptions, type CameraMode } from './three/viewport';
 export type { ViewMode } from './three/cameraRig';
 export { Canvas2DViewport, type Canvas2DViewportOptions } from './canvas/viewport2d';
 export { MiniViewport, replayBounds, type MiniViewportOptions } from './canvas/mini';
-export { drawSchematic, contentBounds, fitView, pickBody2D, Trail, type View2D, type SchematicOptions, type Ctx2D } from './canvas/schematic';
+export { drawSchematic, contentBounds, fitView, pickBody2D, worldToScreen, Trail, type View2D, type SchematicOptions, type Ctx2D } from './canvas/schematic';
 export { renderThumbnail, disposeThumbnailRenderer, type ThumbnailOptions } from './thumbnail';
 export { sceneFromGenome, partShapes, partArea, type SceneFromGenomeOptions } from './sceneFromGenome';
+export { sceneFromChallenge } from './sceneFromChallenge';
 export { poseToMatrix, localToWorld, layerZ, machineCom, sampleReplay, createFrame } from './frameMath';
 export { bodyOutline, bodyPieces, gearProfile, estimateTeeth, type BodyOutline, type OutlinePiece, type Finish } from './geometry/outline';
 export { ACCENT, ENV, FINISH, REGION_COLOR, heatColor, logScale } from './palette';

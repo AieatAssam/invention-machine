@@ -5,7 +5,7 @@
 import type { Frame, SceneDescription } from '@/core';
 import { Canvas2DViewport, contentBounds, drawSchematic, fitView, isSupported, LabViewport, type Quality, type View2D } from '@/viz';
 import type {
-  MiniPreviewRenderer, ViewportOverlays, ViewportRenderer, ViewportRendererFactory, ViewportSelection,
+  CameraMode, MiniPreviewRenderer, ViewportOverlays, ViewportRenderer, ViewportRendererFactory, ViewportSelection,
 } from '../viewport/types';
 
 function emptyScene(): SceneDescription {
@@ -15,37 +15,61 @@ function emptyScene(): SceneDescription {
   };
 }
 
-type Level = 'medium' | 'low' | '2d';
-const LEVELS: Level[] = ['medium', 'low', '2d'];
+type Level = 'high' | 'medium' | 'low' | '2d';
+const LEVELS: Level[] = ['high', 'medium', 'low', '2d'];
 
-/** `?renderer=2d|low|medium|high` (or localStorage 'im.renderer') overrides the viewport renderer. */
+export type RendererPreference = 'auto' | '2d' | Quality;
+const PREF_KEY = 'im.renderer';
+
+/** `?renderer=2d|low|medium|high` (URL) or the saved preference (Settings / viewport 2D·3D toggle). */
 function rendererPreference(): '2d' | Quality | null {
   let v: string | null = null;
-  try { v = new URLSearchParams(location.search).get('renderer') ?? localStorage.getItem('im.renderer'); } catch { /* ignore */ }
+  try { v = new URLSearchParams(location.search).get('renderer') ?? localStorage.getItem(PREF_KEY); } catch { /* ignore */ }
   return v === '2d' || v === 'low' || v === 'medium' || v === 'high' ? v : null;
 }
 
+/** The saved renderer preference (ignores the URL override). */
+export function getRendererPreference(): RendererPreference {
+  let v: string | null = null;
+  try { v = localStorage.getItem(PREF_KEY); } catch { /* ignore */ }
+  return v === '2d' || v === 'low' || v === 'medium' || v === 'high' ? v : 'auto';
+}
+export function setRendererPreference(p: RendererPreference): void {
+  try { if (p === 'auto') localStorage.removeItem(PREF_KEY); else localStorage.setItem(PREF_KEY, p); } catch { /* private mode */ }
+  sessionLevel = null;
+}
+
 /** True for software WebGL (SwiftShader, llvmpipe…): far too slow for the 3D viewport while workers evolve. */
+let swCache: boolean | null = null;
 function softwareWebGL(): boolean {
+  if (swCache !== null) return swCache;
   try {
     const c = document.createElement('canvas');
     const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null;
-    if (!gl) return true;
+    if (!gl) return (swCache = true);
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
-  } catch { return true; }
+    swCache = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+  } catch { swCache = true; }
+  return swCache;
+}
+
+/** For the Settings screen: what this device can do. */
+export function rendererDiagnostics(): { webgl: boolean; softwareGL: boolean; auto: '2d' | '3d' } {
+  const webgl = isSupported();
+  const sw = webgl ? softwareWebGL() : true;
+  return { webgl, softwareGL: webgl && sw, auto: !webgl || sw ? '2d' : '3d' };
 }
 
 /** Renderer level for this page session (degrades when the 3D view can't keep up). */
 let sessionLevel: Level | null = null;
-function initialLevel(): { level: Level; quality: Quality; pinned: boolean } {
+function initialLevel(): { level: Level; pinned: boolean } {
   const pref = rendererPreference();
-  if (pref === '2d') return { level: '2d', quality: 'low', pinned: true };
-  if (pref) return { level: pref === 'low' ? 'low' : 'medium', quality: pref, pinned: true };
+  if (pref === '2d') return { level: '2d', pinned: true };
+  if (pref) return { level: pref, pinned: true };
   if (sessionLevel == null) sessionLevel = !isSupported() || softwareWebGL() ? '2d' : 'medium';
-  return { level: sessionLevel, quality: sessionLevel === 'low' ? 'low' : 'medium', pinned: false };
+  return { level: sessionLevel, pinned: false };
 }
 
 type Vp = LabViewport | Canvas2DViewport;
@@ -53,49 +77,63 @@ type Vp = LabViewport | Canvas2DViewport;
 /**
  * Main viewport: WebGL LabViewport (Canvas2D on software GL / without WebGL).
  * Adaptive: if the 3D view renders below ~15 fps for 3 s while animating, it steps
- * down (medium → low quality → Canvas2D) so evolution never makes the UI sluggish.
+ * down (medium → low quality → Canvas2D) so evolution never makes the UI sluggish —
+ * unless the user explicitly chose a renderer (Settings or the viewport 2D/3D toggle).
+ * Camera defaults to following the machine; the app's viewport chrome switches it.
  */
 export const vizViewportFactory: ViewportRendererFactory = (host, opts) => {
   const init = initialLevel();
   let level = init.level;
+  let pinned = init.pinned;
   let scene: SceneDescription | null = null;
   let frame: Frame | null = null;
   let overlays: ViewportOverlays | null = null;
   let selection: ViewportSelection | null = null;
+  let camera: CameraMode = 'follow';
   let renders = 0, frames = 0, windowStart = performance.now(), badWindows = 0;
 
   const make = (): Vp => {
     let v: Vp;
     if (level === '2d') v = new Canvas2DViewport(host, { interactive: true });
     else {
-      try { v = new LabViewport(host, { quality: level === 'low' ? 'low' : init.quality, interactive: true }); } catch {
+      try { v = new LabViewport(host, { quality: level, interactive: true }); } catch {
         level = '2d'; v = new Canvas2DViewport(host, { interactive: true });
       }
     }
     v.onSelect = (p) => opts.onSelect(p ? ({ kind: p.kind, index: p.index, id: p.id } as ViewportSelection) : null);
     if (v instanceof LabViewport) v.onRender = () => { renders++; };
-    v.setFollow(true);
+    v.onViewChange = (m) => { camera = m; opts.onCamera?.(m); };
+    v.setFollow(camera === 'follow');
     return v;
   };
   let vp = make();
+  if (typeof location !== 'undefined' && location.search.includes('debugvp')) (globalThis as Record<string, unknown>).__imvp = () => vp;
+
+  /** Replace the renderer (2D ↔ 3D or after degrading), carrying scene, frame, overlays and selection over. */
+  const swap = (next: Level) => {
+    level = next;
+    const keep = camera;
+    vp.dispose();
+    vp = make();
+    if (keep === 'scene') vp.fitScene(); else vp.setFollow(keep === 'follow');
+    if (scene) vp.setScene(scene);
+    if (overlays) vp.setOverlays({ ...overlays });
+    if (scene && frame) vp.setFrame(frame);
+    if (selection) vp.select({ kind: selection.kind, index: selection.index, id: selection.id });
+    opts.onViewMode?.(level === '2d' ? '2d' : '3d');
+  };
 
   const degrade = () => {
     const next = LEVELS[LEVELS.indexOf(level) + 1];
     if (!next) return;
     console.info(`[viewport] 3D view too slow on this device; switching to ${next === '2d' ? 'the 2D drawing' : 'low quality'}`);
-    level = next;
     sessionLevel = next;
-    if (next === 'low' && vp instanceof LabViewport) { vp.setQuality('low'); return; }
-    vp.dispose();
-    vp = make();
-    vp.setScene(scene ?? emptyScene());
-    if (overlays) vp.setOverlays({ ...overlays });
-    if (scene && frame) vp.setFrame(frame);
-    if (selection) vp.select({ kind: selection.kind, index: selection.index, id: selection.id });
+    if (next !== '2d' && vp instanceof LabViewport) { level = next; vp.setQuality(next); return; }
+    swap(next);
   };
 
   const monitor = () => {
-    if (init.pinned || level === '2d') return;
+    if (pinned || level === '2d') return;
     frames++;
     const now = performance.now(), el = now - windowStart;
     if (el < 1500) return;
@@ -108,12 +146,14 @@ export const vizViewportFactory: ViewportRendererFactory = (host, opts) => {
 
   const r: ViewportRenderer = {
     setScene(s) {
+      if (s === scene) return;
       scene = s; frame = null;
       vp.setScene(s ?? emptyScene());
-      vp.setFollow(true);
+      if (camera === 'follow') vp.setFollow(true);
     },
     setFrame(f: Frame) {
-      if (!scene) return;
+      // ignore frames recorded for another scene (a new replay can arrive before its scene is applied)
+      if (!scene || f.transforms.length !== scene.bodies.length * 3) return;
       frame = f;
       vp.setFrame(f);
       monitor();
@@ -122,6 +162,22 @@ export const vizViewportFactory: ViewportRendererFactory = (host, opts) => {
     setSelection(sel) { selection = sel; vp.select(sel ? { kind: sel.kind, index: sel.index, id: sel.id } : null); },
     resize() { vp.resize(); },
     dispose() { vp.dispose(); },
+    setCamera(mode) {
+      camera = mode;
+      if (mode === 'scene') vp.fitScene(); else vp.setFollow(true);
+      opts.onCamera?.(mode);
+    },
+    getCamera: () => camera,
+    setViewMode(mode) {
+      const want: Level = mode === '2d' ? '2d' : (getRendererPreference() === 'low' || getRendererPreference() === 'high' ? (getRendererPreference() as Level) : 'medium');
+      if ((mode === '2d') === (level === '2d')) return;
+      if (mode === '3d' && !isSupported()) return;
+      pinned = true;
+      setRendererPreference(want === '2d' ? '2d' : want);
+      swap(want);
+    },
+    getViewMode: () => (level === '2d' ? '2d' : '3d'),
+    project: (x, y, out) => vp.project(x, y, out),
   };
   return r;
 };

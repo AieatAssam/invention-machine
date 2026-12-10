@@ -1,14 +1,21 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SceneDescription } from '@/core';
 import { useRenderers } from '../services/context';
-import type { ViewportOverlays, ViewportRenderer, ViewportRendererFactory, ViewportSelection } from './types';
+import type { CameraMode, ViewMode, ViewportOverlays, ViewportRenderer, ViewportRendererFactory, ViewportSelection } from './types';
+
+type Idle = (cb: () => void, o?: { timeout: number }) => number;
 
 /**
  * Mounts a ViewportRenderer (injected factory, defaults to the context's) into a
  * sized host element. Frames are pushed imperatively through `onRenderer` so the
  * React tree never re-renders per simulation frame.
+ *
+ * Construction is LAZY: the (possibly expensive, WebGL) renderer is only created
+ * once there is a scene to show, the host is on screen, and the browser has had a
+ * chance to paint — a drafting-sheet skeleton stands in meanwhile. Once created it
+ * is kept for the lifetime of the host.
  */
-export function ViewportHost({ scene, overlays, selection, onSelect, onRenderer, factory, reducedMotion, label }: {
+export function ViewportHost({ scene, overlays, selection, onSelect, onRenderer, factory, reducedMotion, label, onCamera, onViewMode }: {
   scene: SceneDescription | null;
   overlays: ViewportOverlays;
   selection: ViewportSelection | null;
@@ -17,35 +24,75 @@ export function ViewportHost({ scene, overlays, selection, onSelect, onRenderer,
   factory?: ViewportRendererFactory;
   reducedMotion: boolean;
   label: string;
+  onCamera?: (m: CameraMode) => void;
+  onViewMode?: (m: ViewMode) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const rRef = useRef<ViewportRenderer | null>(null);
   const ctxFactory = useRenderers().main;
   const make = factory ?? ctxFactory;
-  const onSelectRef = useRef(onSelect);
-  onSelectRef.current = onSelect;
+  const cbs = useRef({ onSelect, onCamera, onViewMode, onRenderer });
+  cbs.current = { onSelect, onCamera, onViewMode, onRenderer };
+  const [wanted, setWanted] = useState(false);
+  const [ready, setReady] = useState(false);
+  const latest = useRef({ scene, overlays, selection });
+  latest.current = { scene, overlays, selection };
+
+  // decide when to construct: a scene exists + host visible + after first paint (idle)
+  useEffect(() => {
+    if (wanted || !scene) return;
+    const host = hostRef.current;
+    if (!host) return;
+    let idle = 0, done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      const ric = (globalThis as { requestIdleCallback?: Idle }).requestIdleCallback;
+      idle = ric ? ric(() => setWanted(true), { timeout: 250 }) : (setTimeout(() => setWanted(true), 30) as unknown as number);
+    };
+    if (typeof IntersectionObserver === 'undefined') { go(); return; }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); go(); } });
+    io.observe(host);
+    return () => {
+      io.disconnect();
+      const cic = (globalThis as { cancelIdleCallback?: (h: number) => void }).cancelIdleCallback;
+      if (idle) { if (cic) cic(idle); clearTimeout(idle); }
+    };
+  }, [scene, wanted]);
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host) return;
+    if (!host || !wanted) return;
     let r: ViewportRenderer;
     try {
-      r = make(host, { onSelect: (s) => onSelectRef.current(s), reducedMotion });
+      r = make(host, {
+        onSelect: (s) => cbs.current.onSelect(s), reducedMotion,
+        onCamera: (m) => cbs.current.onCamera?.(m), onViewMode: (m) => cbs.current.onViewMode?.(m),
+      });
     } catch (err) {
       console.error('Viewport renderer failed to start', err);
       return;
     }
     rRef.current = r;
-    onRenderer?.(r);
+    const l = latest.current;
+    r.setOverlays(l.overlays);
+    if (l.scene) r.setScene(l.scene);
+    r.setSelection?.(l.selection);
+    cbs.current.onRenderer?.(r);
+    setReady(true);
     const ro = new ResizeObserver(() => r.resize());
     ro.observe(host);
-    return () => { ro.disconnect(); onRenderer?.(null); r.dispose(); rRef.current = null; };
+    return () => { ro.disconnect(); cbs.current.onRenderer?.(null); r.dispose(); rRef.current = null; setReady(false); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [make]);
+  }, [make, wanted]);
 
   useEffect(() => { rRef.current?.setScene(scene); }, [scene]);
   useEffect(() => { rRef.current?.setOverlays(overlays); }, [overlays]);
   useEffect(() => { rRef.current?.setSelection?.(selection); }, [selection]);
 
-  return <div ref={hostRef} className="sheet__canvas" role="img" aria-label={label} />;
+  return (
+    <div ref={hostRef} className="sheet__canvas" role="img" aria-label={label} data-ready={ready}>
+      {scene && !ready && <div className="vp-skeleton" aria-hidden="true"><span>Preparing the view…</span></div>}
+    </div>
+  );
 }

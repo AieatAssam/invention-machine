@@ -60,6 +60,9 @@ export function Workshop({ services, route }: EditorHostProps) {
   const [sim, setSim] = useState<{ scene: SceneDescription; frame: Frame | null } | null>(null);
 
   useEffect(() => { void loadLibrary(services).then(setLibrary); }, [services]);
+  // phone: picking a part / joint / module tool collapses the sheet so the canvas is reachable
+  const toolKind = useWorkshop((s) => s.tool.t);
+  useEffect(() => { if (toolKind !== 'select' && toolKind !== 'pan') setSheet('peek'); }, [toolKind]);
 
   const setChallengeById = useCallback(async (id: string | null) => {
     if (!id) { useWorkshop.getState().setChallenge(null); return; }

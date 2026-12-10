@@ -27,7 +27,16 @@ export interface ViewportRendererOptions {
   /** Called when the user clicks/taps a body or joint (null = empty space). */
   onSelect: (sel: ViewportSelection | null) => void;
   reducedMotion: boolean;
+  /** (optional) Camera mode changed — e.g. the user panned away from the followed machine. */
+  onCamera?: (mode: CameraMode) => void;
+  /** (optional) The renderer switched between the 2D drawing and the 3D view (e.g. degraded for speed). */
+  onViewMode?: (mode: ViewMode) => void;
 }
+
+/** follow = track the machine with a few metres of context; scene = everything fitted; free = user-positioned. */
+export type CameraMode = 'follow' | 'scene' | 'free';
+/** 2d = Canvas2D engineering drawing; 3d = WebGL extruded solids. */
+export type ViewMode = '2d' | '3d';
 
 /** Shape of src/viz LabViewport as consumed by the app. */
 export interface ViewportRenderer {
@@ -39,6 +48,14 @@ export interface ViewportRenderer {
   /** Re-measure the host element. */
   resize(): void;
   dispose(): void;
+  /** (optional) Camera framing: follow the machine, or fit the whole scene. */
+  setCamera?(mode: 'follow' | 'scene'): void;
+  getCamera?(): CameraMode;
+  /** (optional) Switch between the 2D drawing and the 3D view. */
+  setViewMode?(mode: ViewMode): void;
+  getViewMode?(): ViewMode;
+  /** (optional) World point → CSS px relative to the host. False when unknown. */
+  project?(x: number, y: number, out: { x: number; y: number }): boolean;
 }
 
 /** `host` is an empty, absolutely sized <div>; the renderer appends its own canvas. */

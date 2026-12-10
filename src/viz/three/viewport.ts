@@ -33,7 +33,16 @@ export interface LabViewportOptions {
   mode?: ViewMode;
   /** Keep the drawing buffer (needed only for async readback). */
   preserveDrawingBuffer?: boolean;
+  /**
+   * Image-based lighting (PMREM room environment). Built lazily after the first
+   * frame, in an idle callback, so it never blocks construction. 'auto' (default):
+   * on for hardware GPUs and for quality 'high'; off for software GL at lower
+   * qualities (where PMREM costs seconds) — a brighter hemisphere/fill rig stands in.
+   */
+  environment?: 'auto' | 'on' | 'off';
 }
+
+export type CameraMode = 'follow' | 'scene' | 'free';
 
 const QUALITY: Record<Quality, { pr: number; shadows: boolean; aa: boolean; map: number }> = {
   low: { pr: 1, shadows: false, aa: false, map: 0 },
@@ -95,6 +104,8 @@ export class LabViewport {
   onContextRestored: (() => void) | null = null;
   /** Called after every rendered frame (for FPS meters). */
   onRender: (() => void) | null = null;
+  /** Camera mode changed ('follow' | 'scene' | 'free'), e.g. the user panned away. */
+  onViewChange: ((mode: CameraMode) => void) | null = null;
 
   private root = new THREE.Scene();
   private world = new THREE.Group();
@@ -131,7 +142,12 @@ export class LabViewport {
   private keyLight = new THREE.DirectionalLight('#ffffff', 2.2);
   private rimLight = new THREE.DirectionalLight('#9fd8ff', 0.9);
   private hemi = new THREE.HemisphereLight('#b8cde0', '#0a0c0f', 0.55);
+  /** Soft front fill used when there is no environment map. */
+  private fillLight = new THREE.DirectionalLight('#dce8f4', 0);
   private envTarget: THREE.WebGLRenderTarget | null = null;
+  private envMode: 'auto' | 'on' | 'off';
+  private envScheduled = 0;
+  private softwareGL = false;
   private tickGroup = new THREE.Group();
 
   // overlays
@@ -175,12 +191,18 @@ export class LabViewport {
   private terrainFloor: number | null = null;
   private widthPx = 1;
   private heightPx = 1;
+  private camMode: CameraMode = 'scene';
+  /** User zoomed while following: don't auto-reframe until follow is re-armed. */
+  private userZoomed = false;
+  private followTick = 0;
+  private projV = new THREE.Vector3();
 
   constructor(target: HTMLElement | HTMLCanvasElement, opts: LabViewportOptions = {}) {
     this.quality = opts.quality ?? 'medium';
     this.overlays = { ...DEFAULT_OVERLAYS, ...opts.overlays };
     this.interactive = opts.interactive !== false;
     this.preserve = !!opts.preserveDrawingBuffer;
+    this.envMode = opts.environment ?? 'auto';
     if (typeof HTMLCanvasElement !== 'undefined' && target instanceof HTMLCanvasElement) {
       this.container = null;
       this.canvas = target;
@@ -194,7 +216,8 @@ export class LabViewport {
 
     // static environment
     this.root.background = new THREE.Color(ENV.background);
-    this.root.add(this.hemi, this.keyLight, this.keyLight.target, this.rimLight, this.rimLight.target);
+    this.root.add(this.hemi, this.keyLight, this.keyLight.target, this.rimLight, this.rimLight.target, this.fillLight, this.fillLight.target);
+    this.applyLightRig();
     this.root.add(this.backplane, this.shadowCatcher, this.tickGroup, this.world, this.overlayGroup);
     this.keyLight.shadow.bias = -0.0004;
     this.keyLight.shadow.normalBias = 0.01;
@@ -279,7 +302,10 @@ export class LabViewport {
     if (!this.envLaid) {
       this.envLaid = true;
       this.layoutEnvironment();
-      if (!this.fittedOnce) { this.fittedOnce = true; this.fitScene(false, 'machine'); }
+      if (!this.fittedOnce) {
+        this.fittedOnce = true;
+        if (this.following) this.frameMachine(false); else this.fitScene(false, 'scene');
+      }
     }
     if (this.overlays.energy && this.onHud) {
       fillHud(this.hud, scene, frame, this.forceRef, this.velScale);
@@ -322,6 +348,7 @@ export class LabViewport {
    * 'machine' = the machine with a little context around it.
    */
   fitScene(animate = true, which: 'scene' | 'machine' = 'scene'): void {
+    if (which === 'scene') { this.following = false; this.setCamMode('scene'); }
     let b = this.computeContentBox(true);
     if (which === 'machine') {
       const m = this.computeMachineBox();
@@ -347,9 +374,49 @@ export class LabViewport {
     return Number.isFinite(minX) ? [minX, minY, maxX, maxY] : null;
   }
 
-  /** Keep the camera centred on the machine's centre of mass. */
-  setFollow(on: boolean): void { this.following = on; if (on && this.frame) this.setFrame(this.frame); }
+  /**
+   * Follow the machine: frame it with a few metres of context and keep the camera
+   * on its centre of mass (zooming out smoothly if it outgrows the view).
+   */
+  setFollow(on: boolean): void {
+    this.following = on;
+    if (on) {
+      this.userZoomed = false;
+      this.setCamMode('follow');
+      if (this.frame) { this.frameMachine(true); this.setFrame(this.frame); }
+    } else if (this.camMode === 'follow') this.setCamMode('free');
+  }
   getFollow(): boolean { return this.following; }
+  getCameraMode(): CameraMode { return this.camMode; }
+
+  /** Frame the machine with context: ≥ 1 m (or ~0.8 machine sizes) around it. */
+  frameMachine(animate = true): void {
+    const m = this.computeMachineBox();
+    if (!m) { this.fitScene(animate, 'scene'); return; }
+    const pad = this.machinePad(m);
+    this.rig.fit(m[0] - pad, m[1] - pad * 0.5, m[2] + pad, m[3] + pad * 0.7, this.rig.mode === '3d' ? 1.1 : 1.05, animate);
+    this.invalidate();
+  }
+
+  private machinePad(m: [number, number, number, number]): number {
+    return Math.max(1.0, Math.max(m[2] - m[0], m[3] - m[1]) * 0.8);
+  }
+
+  /** World point (z = 0 plane) → CSS pixels relative to the canvas. False before the first frame / when behind the camera. */
+  project(x: number, y: number, out: { x: number; y: number }): boolean {
+    if (!this.scene || !this.frame) return false;
+    const v = this.projV.set(x, y, 0).project(this.rig.camera);
+    if (!Number.isFinite(v.x) || !Number.isFinite(v.y) || v.z > 1) return false;
+    out.x = (v.x * 0.5 + 0.5) * this.widthPx;
+    out.y = (-v.y * 0.5 + 0.5) * this.heightPx;
+    return true;
+  }
+
+  private setCamMode(m: CameraMode): void {
+    if (m === this.camMode) return;
+    this.camMode = m;
+    this.onViewChange?.(m);
+  }
   clearTrails(): void { this.trailCount = 0; this.trail.geometry.setDrawRange(0, 0); this.invalidate(); }
 
   setQuality(q: Quality): void {
@@ -492,14 +559,15 @@ export class LabViewport {
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.applyQuality();
-    this.buildEnvironment();
+    this.softwareGL = detectSoftwareGL(this.renderer);
+    this.applyLightRig();
     const onLost = (e: Event) => {
       e.preventDefault(); this.lost = true;
       // drop GPU-side bookkeeping while the context is gone (calls are no-ops now); everything re-uploads on restore
-      this.releaseGpu(); this.envTarget?.dispose(); this.envTarget = null;
+      this.releaseGpu(); this.envTarget?.dispose(); this.envTarget = null; this.root.environment = null;
       this.keyLight.shadow.map?.dispose(); this.keyLight.shadow.map = null;
       if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.onContextLost?.(); };
-    const onRestored = () => { this.lost = false; this.buildEnvironment(); this.onContextRestored?.(); this.invalidate(); };
+    const onRestored = () => { this.lost = false; this.envScheduled = 0; this.applyLightRig(); this.onContextRestored?.(); this.invalidate(); };
     this.canvas.addEventListener('webglcontextlost', onLost);
     this.canvas.addEventListener('webglcontextrestored', onRestored);
     this.canvasCleanup.push(() => {
@@ -529,11 +597,40 @@ export class LabViewport {
     this.renderer.forceContextLoss();
   }
 
+  /** Whether image-based lighting is wanted for the current quality / GPU. */
+  private wantsEnvironment(): boolean {
+    if (this.envMode === 'off') return false;
+    if (this.envMode === 'on') return true;
+    if (this.quality === 'low') return false;
+    return !this.softwareGL || this.quality === 'high';
+  }
+
+  /** Light rig: brighter hemisphere + front fill stand in for the environment map until (unless) it exists. */
+  private applyLightRig(): void {
+    const ibl = !!this.root.environment;
+    this.hemi.intensity = ibl ? 0.55 : 1.05;
+    this.fillLight.intensity = ibl ? 0 : 0.9;
+    this.mats?.setEnvIntensity(ibl ? 0.9 : 0);
+  }
+
+  /** Build the PMREM environment lazily (idle time after the first frame). Small cube on software GL. */
+  private scheduleEnvironment(): void {
+    if (this.envScheduled || this.root.environment || this.disposed || !this.wantsEnvironment()) return;
+    const run = () => {
+      if (this.disposed || this.lost || this.root.environment) return;
+      this.buildEnvironment();
+      this.applyLightRig();
+      this.invalidate();
+    };
+    const ric = (globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    this.envScheduled = ric ? ric(run, { timeout: 2500 }) : (setTimeout(run, 400) as unknown as number);
+  }
+
   private buildEnvironment(): void {
     this.envTarget?.dispose();
     const pm = new THREE.PMREMGenerator(this.renderer);
     const room = new RoomEnvironment();
-    this.envTarget = pm.fromScene(room, 0.04);
+    this.envTarget = pm.fromScene(room, 0.04, 0.1, 100, { size: this.softwareGL ? 64 : 256 });
     room.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
     pm.dispose();
     this.root.environment = this.envTarget.texture;
@@ -578,6 +675,7 @@ export class LabViewport {
     if (this.keyLight.castShadow) this.placeLights();
     this.renderer.render(this.root, cam);
     this.onRender?.();
+    if (this.frame && !this.envScheduled) this.scheduleEnvironment();
   }
 
   // ───────────────────────────── scene build ─────────────────────────────
@@ -1142,7 +1240,17 @@ export class LabViewport {
       this.com.position.set(c.x, c.y, 0);
       this.com.scale.setScalar(r);
       this.pushTrail(c.x, c.y, 0);
-      if (this.following) this.rig.setTarget(c.x, c.y);
+      if (this.following) {
+        this.rig.setTarget(c.x, c.y);
+        if (!this.userZoomed && ++this.followTick % 8 === 0) {
+          const m = this.computeMachineBox();
+          if (m) {
+            const pad = this.machinePad(m);
+            const need = Math.max(m[3] - m[1] + pad * 1.2, (m[2] - m[0] + pad * 2) / Math.max(0.3, this.rig.aspect)) * 1.1;
+            if (need > this.rig.goal.height * 1.02) { this.rig.goal.height = need; this.rig.onChange?.(); }
+          }
+        }
+      }
     }
     this.trail.visible = this.overlays.trails;
 
@@ -1273,6 +1381,9 @@ export class LabViewport {
     sc.updateProjectionMatrix();
     this.keyLight.target.updateMatrixWorld();
     this.rimLight.target.updateMatrixWorld();
+    this.fillLight.position.set(cx + span * 0.2, cy + span * 0.3, span * 2);
+    this.fillLight.target.position.set(cx, cy, 0);
+    this.fillLight.target.updateMatrixWorld();
   }
 
   // ───────────────────────────── controls ─────────────────────────────
@@ -1304,12 +1415,12 @@ export class LabViewport {
         if (!moved) return;
         if (panMode) this.rig.pan(cur.x - prev.x, cur.y - prev.y, this.heightPx);
         else this.rig.orbit(cur.x - prev.x, cur.y - prev.y);
-        if (panMode) this.following = false;
+        if (panMode && this.following) { this.following = false; this.setCamMode('free'); }
       } else if (pointers.size === 2) {
         const [a, b] = [...pointers.values()];
         const d = Math.hypot(a.x - b.x, a.y - b.y);
         const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        if (pinchD > 0 && d > 0) this.rig.zoom(pinchD / d);
+        if (pinchD > 0 && d > 0) { this.rig.zoom(pinchD / d); this.userZoomed = true; }
         this.rig.pan(m.x - mid.x, m.y - mid.y, this.heightPx);
         pinchD = d; mid = m; moved = true;
       }
@@ -1335,7 +1446,9 @@ export class LabViewport {
       const pt = { x: 0, y: 0 };
       const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
       const f = Math.exp(Math.max(-0.5, Math.min(0.5, dy * 0.0016)));
-      if (this.rig.ndcToPlane(nx, ny, pt)) this.rig.zoom(f, pt); else this.rig.zoom(f);
+      if (this.following) this.rig.zoom(f); else if (this.rig.ndcToPlane(nx, ny, pt)) this.rig.zoom(f, pt); else this.rig.zoom(f);
+      this.userZoomed = true;
+      if (this.camMode === 'scene') this.setCamMode('free');
     };
     const onCtx = (e: Event) => e.preventDefault();
     const onKey = (e: KeyboardEvent) => {
@@ -1359,6 +1472,16 @@ export class LabViewport {
     };
     if (this.container) this.cleanup.push(off); else this.canvasCleanup.push(off);
   }
+}
+
+/** True for software WebGL (SwiftShader, llvmpipe…), where PMREM and big shadow maps cost seconds. */
+function detectSoftwareGL(r: THREE.WebGLRenderer): boolean {
+  try {
+    const gl = r.getContext();
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+  } catch { return false; }
 }
 
 function fmt(v: number, dec: number): string {

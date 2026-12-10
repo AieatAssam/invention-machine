@@ -21,9 +21,12 @@ async function clickCanvas(page: Page, fx: number, fy: number) {
 async function pickPalette(page: Page, label: string) {
   if (await page.locator('#wst-tab-add').isVisible()) {
     await page.getByRole('tab', { name: 'Add' }).click();
+    const grab = page.locator('.ed__grab');
+    if ((await grab.getAttribute('aria-expanded')) !== 'true') await grab.click();
     await page.locator('.ws__addtab').getByRole('button', { name: label, exact: true }).click();
-    // collapse the sheet so the canvas is clickable
-    await page.locator('.ed__grab').click();
+    // picking a tool collapses the sheet; wait for the slide-down so the canvas is clickable
+    await expect(grab).toHaveAttribute('aria-expanded', 'false');
+    await expect.poll(async () => (await page.locator('.ed__side').boundingBox())!.height).toBeLessThan(60);
   } else {
     await page.locator('.ws__palette').getByRole('button', { name: label, exact: true }).click();
   }
@@ -86,6 +89,13 @@ test('build a two-wheel cart, validate, test-run, export / import', async ({ pag
     await page.locator('.ed__panel').getByText('Motorised', { exact: true }).click();
   }
 
+  // drive forwards (+x): the shared constant controller commands −1 (clockwise wheels)
+  await page.locator('.cad').focus();
+  await page.keyboard.press('Escape');
+  await openPanel(page, 'Inspect');
+  await page.getByRole('button', { name: /controller c1/ }).click();
+  await setField(page, 'value', '-1');
+
   // validation is clean
   await openPanel(page, 'Check');
   await expect(page.locator('.ed__panel')).toContainText('No problems');
@@ -96,7 +106,9 @@ test('build a two-wheel cart, validate, test-run, export / import', async ({ pag
   await page.getByRole('button', { name: 'Evaluate score' }).click();
   await expect(page.locator('.ed__panel .hero-fit__v')).toBeVisible({ timeout: 60_000 });
   const fit = Number(await page.locator('.ed__panel .hero-fit__v').first().textContent());
-  expect(Number.isFinite(fit)).toBe(true);
+  expect(Number.isFinite(fit), 'the cart is not disqualified').toBe(true);
+  // it drove forwards
+  await expect(page.locator('.ed__panel .score__table')).toContainText('Distance travelled');
 
   // export → import round trip
   await openPanel(page, 'Files');

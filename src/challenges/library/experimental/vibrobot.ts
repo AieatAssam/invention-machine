@@ -9,7 +9,7 @@ export const expVibrobot = spec({
     'about 3 g). The machine may not have any motors or controllers, and no round parts (nothing that can simply roll) — only beams, plates and polygons joined by hinges, sliders, welds, springs and links. ' +
     'Like a bristlebot or a vibratory parts feeder, it must rectify the vibration into motion to the right: slanted stiff ' +
     'legs, sprung masses that resonate, or asymmetric friction feet. Score: forward progress of the whole machine (smaller ' +
-    'of the advance of the rearmost point and of the centre of mass) and staying upright. Solved after 3 m. Variations change ' +
+    'of the advance of the rearmost point and of the centre of mass) and staying upright. Solved after 3.5 m with the main body averaging uprightness ≥ 0.7 (no tumbling). Variations change ' +
     'the shaker frequency and amplitude and the table grip.',
   category: 'experimental',
   tags: ['passive', 'vibration', 'no-motors', 'resonance'],
@@ -51,9 +51,9 @@ export const expVibrobot = spec({
   },
   objectives: [
     { id: 'distance', label: 'Distance travelled', unit: 'm', goal: 'maximize', weight: 4, expr: progress, normalize: { worst: 0, best: 5 } },
-    { id: 'upright', label: 'Stays upright', goal: 'maximize', weight: 0.5, expr: { op: 'mul', args: [meanOver(M('uprightness')), { op: 'clamp', args: [progress, 0, 1] }] }, normalize: { worst: 0, best: 1 } },
+    { id: 'upright', label: 'Stays upright (× progress)', goal: 'maximize', weight: 1.5, expr: { op: 'mul', args: [meanOver(M('uprightness')), { op: 'clamp', args: [{ op: 'div', args: [progress, 3] }, 0, 1] }] }, normalize: { worst: 0, best: 1 } },
   ],
-  success: and(ge(progress, 3)),
+  success: and(ge(progress, 3.5), ge(meanOver(M('uprightness')), 0.7)),
   disqualify: [leftWorld(-0.5), launched(1.5)],
   difficultyLevels: [
     { id: 'gentle', label: 'Gentle hum (±0.6 cm)', patch: { objects: [{

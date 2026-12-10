@@ -27,7 +27,8 @@ export const pickPlace: ChallengeSpec = {
     'the left of the pedestal is the destination. Build a manipulator (it may anchor to the pedestal mount with pins, ' +
     'welds or sliders) that carries the box over and sets it down. The box counts as placed only while it is inside the ' +
     'tray zone, resting on the drop-off table, nearly still (< 0.1 m/s) and NOT touching the machine — the machine has to ' +
-    'let go. Scored on the final distance of the box from the tray (weight 2) and the time it spends placed (weight 3). ' +
+    'let go. Scored on the final distance of the box from the tray (weight 2) the time it spends placed (weight 3), and two small ' +
+    'shaping terms: how far the arm reaches toward the pick-up table and how high the box is lifted. ' +
     'Dropping the box on the floor costs a penalty; flinging it out of the cell disqualifies. ' +
     'Solved when the box stays placed for 2 continuous seconds.',
   category: 'handling',

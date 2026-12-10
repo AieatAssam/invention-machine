@@ -128,7 +128,7 @@ Other observations (not failures): a plain two-wheel cart **succeeds** on `loco-
 | depth-3 (4 rules) / depth-4 (1 rule) aggregation | 1.79 s / 18.8 s per step (D1) |
 | `maxWallMs: 300` on the depth-2 spec | returns after 4.5 s (D4) |
 | Share-link zip bomb (300 MiB → 270 KiB fragment) | rejected in 26 ms |
-| Container bomb / 4 GiB declared size | rejected in < 3 s (the decoder pre-allocates the declared size up to the 128 MiB cap — bounded, but a 20-byte file can trigger a 128 MiB allocation) |
+| Container bomb / 4 GiB declared size | rejected in < 3 s idle (up to ~7 s under load when the bomb inflates to the 128 MiB cap) (the decoder pre-allocates the declared size up to the 128 MiB cap — bounded, but a 20-byte file can trigger a 128 MiB allocation) |
 | 2000 sim create/dispose | WASM memory growth 0 B after warm-up; ≈ 1.6 ms per create+2 steps+dispose |
 | Seed challenge evaluation | 0.2–0.5 s (full duration, nominal) |
 

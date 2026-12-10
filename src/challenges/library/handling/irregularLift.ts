@@ -95,7 +95,7 @@ export const irregularLift: ChallengeSpec = {
   objectives: [
     { id: 'height', label: 'Final height', unit: 'm', goal: 'maximize', weight: 2, expr: { op: 'min', args: [posY('bracket'), 1.4] }, normalize: { worst: 0.1, best: 1.4 } },
     { id: 'held', label: 'Time lifted & level', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [liftedLevel] }, normalize: { worst: 0, best: 8 } },
-    { id: 'contact', label: 'Time in contact with the bracket (shaping)', unit: 's', goal: 'maximize', weight: 0.3, expr: { op: 'timeWhere', args: [touching(obj('bracket'), 'machine')] }, normalize: { worst: 0, best: 6 } },
+    { id: 'contact', label: 'Time in contact with the bracket (shaping)', unit: 's', goal: 'maximize', weight: 0.3, expr: { op: 'timeWhere', args: [touching(obj('bracket'), 'machine')] }, normalize: { worst: 0, best: 12 } },
     { id: 'peak', label: 'Peak height (shaping)', unit: 'm', goal: 'maximize', weight: 0.5, expr: { op: 'maxOver', args: [{ op: 'min', args: [posY('bracket'), 1.4] }] }, normalize: { worst: 0.1, best: 1.4 } },
   ],
   success: { op: 'heldFor', seconds: 3, args: [liftedLevel] },

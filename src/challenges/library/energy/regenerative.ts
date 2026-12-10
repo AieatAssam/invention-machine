@@ -22,11 +22,11 @@ export const energyRegenerative = define({
   summary: 'Let a 60 kg weight sink and use it to raise a 20 kg weight, recovering as much energy as possible.',
   description:
     'Two vertical guides stand 1.6 m apart. At t = 1 s a 60 kg weight on the left is released and may sink up to ' +
-    '1.2 m; a 20 kg riser on the right can rise up to 3 m. Build a passive mechanism (no motors) — a lever on one ' +
+    '1.2 m; a 20 kg riser on the right (with a lifting lug on its left side) can rise up to 3 m. Build a passive mechanism (no motors) — a lever on one ' +
     'of the fulcrum mounts, a linkage, a seesaw — that lets the descent lift the riser. Recovered fraction = riser ' +
     'potential energy gained ÷ (dropper potential energy released + any potential energy your machine loses), counted ' +
     'once the dropper has sunk 30 cm. Kinetic energy at the end does not count, so the riser must end up high and ' +
-    'still. Scored on recovered fraction, final riser height and riser stillness. Solved with ≥ 60% recovered and the ' +
+    'still. Scored on recovered fraction, final and peak riser height, and riser stillness. Solved with ≥ 60% recovered and the ' +
     'riser at rest above 1.2 m.',
   category: 'energy',
   tags: ['regeneration', 'lever', 'energy-recovery', 'counterweight'],
@@ -37,7 +37,7 @@ export const energyRegenerative = define({
   terrain: [{ id: 'floor', shape: box(8, 0.5), pose: pose(1, -0.25), material: 'ground' }],
   objects: [
     { id: 'dropper', label: 'Dropper (60 kg)', body: 'static', material: 'steel', mass: DROP, shapes: [box(0.35, 0.3)], pose: pose(0, 1.55), tags: ['load'] },
-    { id: 'riser', label: 'Riser (20 kg)', body: 'dynamic', material: 'steel', mass: RISE, shapes: [box(0.3, 0.25)], pose: pose(1.6, 0.25), tags: ['load'] },
+    { id: 'riser', label: 'Riser (20 kg)', body: 'dynamic', material: 'steel', mass: RISE, shapes: [box(0.3, 0.25), { type: 'box', width: 0.35, height: 0.06, offset: { x: -0.3, y: 0.09, angle: 0 } }], pose: pose(1.6, 0.25), tags: ['load'] },
   ],
   joints: [
     { id: 'drop', kind: 'prismatic', a: 'ground', b: 'dropper', anchorA: v(0, 1.55), anchorB: v(0, 0), axis: v(0, 1), limits: [-1.2, 0] },
@@ -76,6 +76,7 @@ export const energyRegenerative = define({
   objectives: [
     { id: 'recovered', label: 'Recovered energy fraction', goal: 'maximize', weight: 3, expr: min(recovered, 1), normalize: { worst: 0, best: 0.75 } },
     { id: 'height', label: 'Riser final height', unit: 'm', goal: 'maximize', weight: 1, expr: min(jp('rise'), 3), normalize: { worst: 0, best: 2.2 } },
+    { id: 'peak', label: 'Riser peak height', unit: 'm', goal: 'maximize', weight: 0.5, expr: min(maxOver(jp('rise')), 3), normalize: { worst: 0, best: 2.2 } },
     { id: 'still', label: 'Riser speed at the end', unit: 'm/s', goal: 'minimize', weight: 0.5, expr: iff(gt(jp('rise'), 0.2), speed('object:riser'), 2), normalize: { worst: 1, best: 0.02 } },
   ],
   success: and(gt(recovered, 0.6), gt(jp('rise'), 1.2), lt(speed('object:riser'), 0.1)),

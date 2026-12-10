@@ -2,11 +2,16 @@
  * Canvas2DViewport — the WebGL-free fallback with the same core API as
  * LabViewport (setScene / setFrame / setReplayFrame / setOverlays / pick /
  * onSelect / fitScene / follow / resize / dispose). Simple but correct.
+ *
+ * Camera: 'follow' (default once setFollow(true)) frames the machine with a few
+ * metres of context and tracks its centre of mass, zooming out smoothly when
+ * the machine outgrows the view; 'scene' fits everything; dragging / wheel
+ * switches to 'free'. `onViewChange` reports camera-mode changes.
  */
 import type { Frame, Replay, SceneDescription } from '../../core';
 import { createFrame, machineCom, sampleReplay } from '../frameMath';
 import { DEFAULT_OVERLAYS, type HudData, type OverlayOptions, type PickResult, type VizJoint } from '../types';
-import { contentBounds, drawSchematic, fitView, pickBody2D, prepareScene, screenToWorld, Trail, type View2D } from './schematic';
+import { contentBounds, drawSchematic, fitView, pickBody2D, prepareScene, screenToWorld, Trail, worldToScreen, type View2D } from './schematic';
 import { localToWorld } from '../frameMath';
 import { fillHud, newHud } from '../hud';
 
@@ -19,6 +24,8 @@ export class Canvas2DViewport {
   readonly canvas: HTMLCanvasElement;
   onSelect: ((p: PickResult | null) => void) | null = null;
   onHud: ((h: HudData) => void) | null = null;
+  /** Camera mode changed ('follow' | 'scene' | 'free'), e.g. the user dragged the view. */
+  onViewChange: ((mode: 'follow' | 'scene' | 'free') => void) | null = null;
   private ctx: CanvasRenderingContext2D;
   private scene: SceneDescription | null = null;
   private frame: Frame | null = null;
@@ -34,6 +41,9 @@ export class Canvas2DViewport {
   private hud = newHud();
   private cleanup: (() => void)[] = [];
   private fitted = false;
+  private camMode: 'follow' | 'scene' | 'free' = 'scene';
+  /** Smoothed follow zoom target (px per metre). */
+  private followScale = 0;
 
   constructor(target: HTMLElement | HTMLCanvasElement, opts: Canvas2DViewportOptions = {}) {
     if (target instanceof HTMLCanvasElement) { this.canvas = target; this.ownsCanvas = false; }
@@ -63,11 +73,22 @@ export class Canvas2DViewport {
   setFrame(frame: Frame): void {
     if (!this.scene) return;
     this.frame = frame;
-    if (!this.fitted) { this.fitScene(); this.fitted = true; }
+    if (!this.fitted) { this.fitted = true; if (this.following) this.fitMachine(); else this.fitScene(); }
     const com = this.hud.com;
     if (machineCom(this.scene, frame.transforms, com) > 0) {
       this.trail.push(com.x, com.y);
-      if (this.following) { this.view.cx += (com.x - this.view.cx) * 0.2; this.view.cy += (com.y - this.view.cy) * 0.2; }
+      if (this.following) {
+        this.view.cx += (com.x - this.view.cx) * 0.2; this.view.cy += (com.y - this.view.cy) * 0.2;
+        // zoom out (smoothly) when the machine no longer fits comfortably, back in when it shrinks a lot
+        const want = this.machineScale();
+        if (want > 0) {
+          if (want < this.view.scale * 0.98 || want > this.view.scale * 1.6) this.followScale = want;
+          if (this.followScale > 0) {
+            this.view.scale += (this.followScale - this.view.scale) * 0.15;
+            if (Math.abs(this.followScale - this.view.scale) < this.followScale * 0.01) this.followScale = 0;
+          }
+        }
+      }
     }
     if (this.onHud && this.overlays.energy) { fillHud(this.hud, this.scene, frame, prepareScene(this.scene).forceRef, 1); this.onHud(this.hud); }
     this.invalidate();
@@ -82,12 +103,61 @@ export class Canvas2DViewport {
   setOverlays(o: Partial<OverlayOptions>): void { Object.assign(this.overlays, o); this.invalidate(); }
   getOverlays(): OverlayOptions { return { ...this.overlays }; }
 
+  /** Frame everything (machine, objects, regions, mounts) and stop following. */
   fitScene(): void {
     if (!this.scene) return;
     fitView(contentBounds(this.scene, this.frame, 'scene'), this.view.width, this.view.height, this.view.dpr, 0.08, this.view);
+    this.following = false;
+    this.setCamMode('scene');
     this.invalidate();
   }
-  setFollow(on: boolean): void { this.following = on; this.invalidate(); }
+  /** Frame the machine with a few metres of context (does not change the follow state). */
+  fitMachine(): void {
+    if (!this.scene) return;
+    const b = this.machineBox();
+    if (!b) { this.fitScene(); return; }
+    fitView(b, this.view.width, this.view.height, this.view.dpr, 0.04, this.view);
+    this.followScale = 0;
+    this.invalidate();
+  }
+  /** Follow the machine: frame it with context and keep its centre of mass in view. */
+  setFollow(on: boolean): void {
+    this.following = on;
+    if (on) { this.setCamMode('follow'); if (this.frame) this.fitMachine(); }
+    else if (this.camMode === 'follow') this.setCamMode('free');
+    this.invalidate();
+  }
+  getFollow(): boolean { return this.following; }
+  getCameraMode(): 'follow' | 'scene' | 'free' { return this.camMode; }
+
+  /** World → CSS pixels relative to the canvas. Returns false before the first frame. */
+  project(x: number, y: number, out: { x: number; y: number }): boolean {
+    if (!this.scene || !this.frame) return false;
+    worldToScreen(this.view, x, y, out);
+    return true;
+  }
+
+  private setCamMode(m: 'follow' | 'scene' | 'free'): void {
+    if (m === this.camMode) return;
+    this.camMode = m;
+    this.onViewChange?.(m);
+  }
+
+  /** Machine bounds padded with context: ≥ 1.5 m (or ~1 machine size) on each side. */
+  private machineBox(): [number, number, number, number] | null {
+    if (!this.scene || !this.frame) return null;
+    const m = contentBounds(this.scene, this.frame, 'machine');
+    if (!m.every(Number.isFinite) || m[2] < m[0] || !this.scene.bodies.some((b) => b.source === 'machine')) return null;
+    const size = Math.max(m[2] - m[0], m[3] - m[1], 0.2);
+    const pad = Math.max(1.5, size * 0.9);
+    return [m[0] - pad, m[1] - pad * 0.6, m[2] + pad, m[3] + pad * 0.8];
+  }
+  private machineScale(): number {
+    const b = this.machineBox();
+    if (!b) return 0;
+    const w = b[2] - b[0], h = b[3] - b[1];
+    return Math.min((this.view.width * 0.92) / w, (this.view.height * 0.92) / h);
+  }
   clearTrails(): void { this.trail.clear(); this.invalidate(); }
 
   pick(clientX: number, clientY: number): PickResult | null {
@@ -164,7 +234,7 @@ export class Canvas2DViewport {
       if (pointers.size === 1) {
         this.view.cx -= (cur.x - prev.x) / this.view.scale;
         this.view.cy += (cur.y - prev.y) / this.view.scale;
-        this.following = false;
+        if (moved) { this.following = false; this.setCamMode('free'); }
       }
       pointers.set(e.pointerId, cur);
       if (pointers.size === 2) {
@@ -172,6 +242,7 @@ export class Canvas2DViewport {
         const d = Math.hypot(a.x - b.x, a.y - b.y);
         if (pinch > 0) this.view.scale *= d / pinch;
         pinch = d;
+        this.followScale = 0;
       }
       this.invalidate();
     };
@@ -185,6 +256,8 @@ export class Canvas2DViewport {
       const before = { x: 0, y: 0 }, after = { x: 0, y: 0 };
       screenToWorld(this.view, e.clientX - r.left, e.clientY - r.top, before);
       this.view.scale *= Math.exp(-e.deltaY * 0.0015);
+      this.followScale = 0;
+      if (this.camMode === 'scene') this.setCamMode('free');
       screenToWorld(this.view, e.clientX - r.left, e.clientY - r.top, after);
       this.view.cx += before.x - after.x; this.view.cy += before.y - after.y;
       this.invalidate();

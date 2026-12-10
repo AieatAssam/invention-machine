@@ -32,7 +32,7 @@ export const energyCounterweightCrane = define({
     { id: 'tower', label: 'Tower', shape: box(0.3, 2.25), pose: pose(0, 1.125), material: 'concrete' },
   ],
   objects: [
-    { id: 'boom', label: 'Boom (20 kg)', body: 'dynamic', material: 'steel', mass: 20, shapes: [box(3.5, 0.12)], pose: pose(0.75, 2.5) },
+    { id: 'boom', label: 'Boom (20 kg)', body: 'dynamic', material: 'steel', mass: 20, shapes: [box(3.5, 0.12)], pose: pose(0.75, 2.5), collidesWithMachine: false },
     { id: 'hook-load', label: 'Hook load (25 kg)', body: 'dynamic', material: 'steel', mass: 25, shapes: [box(0.3, 0.3)], pose: pose(2.4, 2.25), tags: ['load'] },
   ],
   joints: [

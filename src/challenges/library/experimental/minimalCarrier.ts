@@ -1,4 +1,4 @@
-import { endWall, ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, M, and, clamp, div, ge, gt, iff, initial, le, leftWorld, launched, maxOver, min, mul, not, posX, slab, spec, sub, touching } from '../locomotion/kit';
+import { endWall, ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, M, and, clamp, div, ge, gt, iff, initial, le, leftWorld, launched, maxOver, min, mul, not, posX, slab, spec, sub, timeWhere, touching } from '../locomotion/kit';
 
 /** The crate counts as carried only while it is off the ground. */
 const riding = not(touching('object:crate', 'terrain'));
@@ -8,7 +8,7 @@ const carried = min(
 );
 const carriedEnd = iff(riding, carried, 0);
 /** Material economy, earned in proportion to how far the crate has been carried (0..1 of 8 m). */
-const economy = mul(clamp(div(sub(1.5, M('materialArea')), 1.4), 0, 1), clamp(div(carriedEnd, 8), 0, 1));
+const economy = mul(clamp(div(sub(1.5, M('materialArea')), 1.4), 0, 1), clamp(div(carried, 8), 0, 1));
 
 export const expMinimalCarrier = spec({
   id: 'exp-minimal-carrier',
@@ -19,7 +19,7 @@ export const expMinimalCarrier = spec({
     'it touch the ground. Then optimise: the second objective rewards a small total material area (sum of part areas, from ' +
     '1.5 m² down to 0.1 m²), but only in proportion to the distance the crate has actually been carried — so an empty ' +
     'stick scores nothing. Score: crate distance carried (the smaller of its total advance and its best position while ' +
-    'still off the ground; zero if it ends on the ground) and material economy. Solved when the crate ends ≥ 8 m ahead, off ' +
+    'still off the ground), time the crate is held off the ground, and material economy. Solved when the crate ends ≥ 8 m ahead, off ' +
     'the ground, and the machine uses ≤ 0.35 m² of material. Variations change the crate mass and friction.',
   category: 'experimental',
   tags: ['minimal-material', 'optimisation', 'carrying', 'lightweight'],
@@ -54,7 +54,8 @@ export const expMinimalCarrier = spec({
     payloadRatio: { label: 'Payload / machine mass', expr: div({ op: 'mass', ref: 'object:crate' }, M('mass')) },
   },
   objectives: [
-    { id: 'carried', label: 'Crate carried', unit: 'm', goal: 'maximize', weight: 3, expr: carriedEnd, normalize: { worst: 0, best: 12 } },
+    { id: 'carried', label: 'Crate carried (while off the ground)', unit: 'm', goal: 'maximize', weight: 3, expr: carried, normalize: { worst: 0, best: 12 } },
+    { id: 'aloft', label: 'Time the crate is held off the ground', unit: 's', goal: 'maximize', weight: 0.5, expr: timeWhere(riding), normalize: { worst: 0, best: 15 } },
     { id: 'economy', label: 'Material economy (× carry fraction)', goal: 'maximize', weight: 2, expr: economy, normalize: { worst: 0, best: 1 } },
   ],
   success: and(riding, ge(carriedEnd, 8), le(M('materialArea'), 0.35)),

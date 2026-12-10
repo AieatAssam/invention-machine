@@ -10,7 +10,7 @@ import { discoverChallenges, KNOWN_LOOPHOLES, runProbes, TRIVIAL_FITNESS_LIMIT, 
 
 beforeAll(ready);
 
-const ALL = discoverChallenges(import.meta.glob('../../src/challenges/{seed,library}/**/*.ts', { eager: true }) as Record<string, Record<string, unknown>>);
+const ALL = discoverChallenges(import.meta.glob(['../../src/challenges/{seed,library}/**/*.ts', '!**/*.test.ts', '!**/*.spec.ts'], { eager: true }) as Record<string, Record<string, unknown>>);
 const MINE = ALL.filter((_, i) => i % 2 === 1);
 
 describe('cheap-trick probes (shard 1)', () => {
@@ -27,7 +27,7 @@ describe('cheap-trick probes (shard 1)', () => {
         .map((o) => `${o.probe}: fitness ${o.fitness.toFixed(3)}${o.success ? ' SUCCESS' : ''}`);
       expect(bad).toEqual([]);
       // a part flung by a motor is only a (crude) locomotion strategy, never a solution elsewhere
-      if (spec.category !== 'locomotion' && spec.category !== 'robotics') {
+      if (!['locomotion', 'robotics', 'experimental'].includes(spec.category)) { // experimental briefs are often locomotion too (e.g. exp-three-parts)
         expect(out.find((o) => o.probe === 'flung')?.success ?? false).toBe(false);
       }
     });
