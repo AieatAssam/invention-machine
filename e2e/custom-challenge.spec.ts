@@ -32,11 +32,12 @@ async function importFile(page: Page, path: string) {
 
 async function openEditorList(page: Page) {
   await page.goto('./#/editor');
-  await waitForBoot(page);
-  // the editor keeps an open challenge across navigation: close it to reach the list
+  const heading = page.getByRole('heading', { name: 'Challenge editor' });
   const back = page.getByRole('button', { name: 'Back to challenge list' });
+  // the editor keeps an open challenge across navigation: close it to reach the list
+  await expect(heading.or(back)).toBeVisible({ timeout: 20_000 });
   if (await back.isVisible()) await back.click();
-  await expect(page.getByRole('heading', { name: 'Challenge editor' })).toBeVisible({ timeout: 20_000 });
+  await expect(heading).toBeVisible({ timeout: 20_000 });
 }
 
 /** Desktop: the Share tab is a side-panel tab; on a phone the bottom sheet must be expanded first. */
