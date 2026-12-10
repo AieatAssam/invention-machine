@@ -19,7 +19,7 @@ const CRATE_X = 4.4;
  * The parts of the spec that depend on the platform height H, its centre x (2.4 m wide) and the crate mass (default
  * level and difficulty patches).
  */
-function setup(H: number, PLATFORM_X: number, mass: number) {
+function setup(H: number, PLATFORM_X: number, mass: number, poseVariation: boolean) {
   const y0 = CRATE / 2, deckY = H + y0;
   /**
    * Best (height fraction × horizontal fraction of the way to the deck) ever reached: 0 while the crate is pushed
@@ -48,7 +48,9 @@ function setup(H: number, PLATFORM_X: number, mass: number) {
       count: 4,
       params: [
         { path: 'objects[crate].mass', distribution: { type: 'uniform' as const, min: mass * 0.8, max: mass * 1.2 } },
-        { path: 'objects[crate].pose.x', distribution: { type: 'uniform' as const, min: -0.2, max: 0.3 }, relative: true },
+        // (default level: no crate-position variation, a machine pinned to the lifting eye is built around the nominal
+        // crate pose and a shifted crate would tear the joint apart at t = 0)
+        ...(poseVariation ? [{ path: 'objects[crate].pose.x', distribution: { type: 'uniform' as const, min: -0.2, max: 0.3 }, relative: true }] : []),
         { path: 'materials.cargo.friction', distribution: { type: 'uniform' as const, min: 0.4, max: 0.8 } },
       ],
     },
@@ -58,8 +60,13 @@ function setup(H: number, PLATFORM_X: number, mass: number) {
     //   → leave it at rest on the deck. Doing nothing scores ≈ 0.
     objectives: [
       {
+        // touching it, or (slung from the lifting eye, where joined bodies do not collide) raising it 3 cm
         id: 'engage', label: 'Machine reaches the crate', goal: 'maximize' as const, weight: 0.5,
-        expr: { op: 'num', args: [{ op: 'ever', args: [{ op: 'touching', a: 'machine', b: 'object:crate' }] }] }, normalize: { worst: 0, best: 1 },
+        expr: {
+          op: 'num',
+          args: [{ op: 'ever', args: [{ op: 'or', args: [{ op: 'touching', a: 'machine', b: 'object:crate' }, { op: 'gt', args: [{ op: 'posY', ref: 'object:crate' }, y0 + 0.03] }] }] }],
+        },
+        normalize: { worst: 0, best: 1 },
       },
       {
         id: 'lift', label: 'Highest crate position', unit: 'm', goal: 'maximize' as const, weight: 1.5,
@@ -84,21 +91,42 @@ function setup(H: number, PLATFORM_X: number, mass: number) {
 }
 
 /** Default level: sized so evolution from scratch can reach the deck. */
-const DEFAULT = setup(0.7, 6.8, 20);
+const DEFAULT = setup(0.7, 6.8, 20, false);
 /** The original brief, kept as a difficulty level. */
-const TALL = setup(1.5, 7.2, 40);
+const TALL = setup(1.5, 7.2, 40, true);
+
+/** Crane post between the crate and the platform: a pivot anchor on its top. */
+const POST = { x: 5.15, top: 1.0, width: 0.12 };
+/** Motor torque limit (N·m) of the default level. */
+const MOTOR_TORQUE = 120;
+/** Pivot / eye centres stand this far proud of the post top and the crate lid (clearance for a member's thickness). */
+const LUG = 0.05;
 
 /**
  * Lift a crate onto a platform. Anti-exploit design:
  *  - "on the platform" requires the crate to be inside the deck region AND
  *    touching the platform AND nearly at rest, so holding it in the air or
  *    bouncing it through the region does not count;
- *  - shaping objectives form a ladder (touch → raise → carry over the platform
- *    → rest on the deck); the carry term multiplies height by horizontal
- *    progress, so shoving the crate along the ground earns nothing, and the
- *    "near the deck" term is the FINAL distance (tossing it past is not rewarded);
+ *  - shaping objectives form a ladder (touch / raise → raise higher → carry over
+ *    the platform → rest on the deck); the carry term multiplies height by
+ *    horizontal progress, so shoving the crate along the ground earns nothing,
+ *    and the "near the deck" term is the FINAL distance (tossing it past is not
+ *    rewarded);
  *  - the crate is fragile: hard impacts break it (penalty), throwing it out of
  *    the world disqualifies.
+ *
+ * Redesign (2026-12-10): the old brief gave the machine nothing to grip (a bare
+ * box 0.2 m outside the envelope) and no anchor, and no run in the lab ever
+ * solved it (0.14 → 0.20 in 20 generations: machines nudged the crate). Like a
+ * real loading bay it now has a LIFTING EYE on top of the crate (pin or sling)
+ * and a CRANE POST between the crate and the platform with a pivot anchor on
+ * top, and the build envelope reaches both. A motorised arm on the post slung
+ * from the eye swings the crate over onto the deck — but only if it turns the
+ * right way, carries the load (≈ 200 N·m) and stops or presses the crate onto
+ * the deck instead of swinging it on. Anchors are optional: carts, scoops and
+ * free-standing cranes remain possible. The old brief (higher platform, heavier
+ * crate further away, out of the post-mounted arm's reach) is the
+ * `tall-platform` level.
  */
 export const crateLift: ChallengeSpec = {
   formatVersion: 1,
@@ -106,18 +134,20 @@ export const crateLift: ChallengeSpec = {
   title: 'Crate Lift',
   summary: 'Lift a 20 kg crate onto a 0.7 m high platform and leave it there.',
   description:
-    'A 20 kg crate sits on the ground next to a 0.7 m high platform. Build a machine that lifts or pushes the crate up ' +
-    'and sets it down on the platform deck. The crate counts as delivered only while it rests on the deck (inside the deck ' +
-    'zone, touching the platform, nearly still). Scored step by step: reaching the crate, how high it gets, how far it is ' +
-    'carried towards the deck while raised, how long it rests on the deck and how close it ends to the deck; dropping it ' +
-    'hard breaks it (penalty). Solved when the crate rests on the deck for 2 continuous seconds. The "Tall platform" level ' +
-    'is the original brief: a 40 kg crate onto a 1.5 m platform further away.',
+    'A 20 kg crate sits on the ground next to a 0.7 m high platform. It has a lifting eye on top (pin or sling), and a ' +
+    'crane post with a pivot anchor on top stands between the crate and the platform. Build a machine that lifts, swings ' +
+    'or pushes the crate up and sets it down on the platform deck. The crate counts as delivered only while it rests on ' +
+    'the deck (inside the deck zone, touching the platform, nearly still). Scored step by step: reaching or raising the ' +
+    'crate, how high it gets, how far it is carried towards the deck while raised, how long it rests on the deck and how ' +
+    'close it ends to the deck; dropping it hard breaks it (penalty). Solved when the crate rests on the deck for 2 ' +
+    'continuous seconds. The "Tall platform" level is the original brief: a 40 kg crate onto a 1.5 m platform further ' +
+    'away, beyond the reach of an arm on the post.',
   category: 'handling',
   tags: ['lifting', 'cargo', 'starter'],
   difficulty: 2,
   author: 'Invention Machine',
   license: 'CC0-1.0',
-  visual: { description: 'A wooden crate on the ground beside a concrete loading platform.', camera: { center: { x: 4, y: 1.5 }, width: 12 }, accent: '#d9a441' },
+  visual: { description: 'A wooden crate with a steel lifting eye on the ground beside a concrete loading platform, a short crane post between them.', camera: { center: { x: 4, y: 1.5 }, width: 12 }, accent: '#d9a441' },
   world: { bounds: { min: { x: -4, y: -3 }, max: { x: 14, y: 12 } }, gravity: { x: 0, y: -9.81 } },
   materials: {
     ground: { friction: 0.9, restitution: 0.05, density: 1000, color: '#6b5d4f' },
@@ -126,21 +156,28 @@ export const crateLift: ChallengeSpec = {
   },
   terrain: [
     { id: 'floor', shape: { type: 'box', width: 18, height: 1 }, pose: { x: 5, y: -0.5, angle: 0 }, material: 'ground' },
+    { id: 'crane-post', label: 'Crane post', shape: { type: 'box', width: POST.width, height: POST.top }, pose: { x: POST.x, y: POST.top / 2, angle: 0 }, material: 'concrete' },
   ],
   objects: DEFAULT.objects,
   joints: [],
   regions: DEFAULT.regions,
-  mounts: [],
+  mounts: [
+    { id: 'post-pivot', label: 'Crane post pivot', on: 'ground', position: { x: POST.x, y: POST.top + LUG }, allowedJoints: ['revolute'], capacity: 2 },
+    { id: 'crate-eye', label: 'Lifting eye', on: 'crate', position: { x: 0, y: CRATE / 2 + LUG }, allowedJoints: ['revolute', 'distance'], capacity: 2 },
+  ],
   build: {
     spawn: { x: 2, y: 0.8, angle: 0 },
-    envelope: { min: { x: -0.5, y: 0 }, max: { x: 3.9, y: 3 } },
+    // reaches past the crate and the post (both are scenery keep-out for generated parts); stops short of the platform
+    envelope: { min: { x: -0.5, y: 0 }, max: { x: 5.5, y: 3 } },
     allowedParts: ['beam', 'plate', 'wheel', 'gear', 'cam', 'weight', 'polygon'],
     allowedJoints: ['revolute', 'prismatic', 'weld', 'spring', 'distance'],
     allowedControllers: ['constant', 'oscillator', 'neuron', 'threshold', 'sequence'],
     allowMotors: true,
     allowSensors: true,
     allowGears: true,
-    limits: { maxParts: 20, maxJoints: 28, maxMass: 150, maxMotors: 5, maxMotorTorque: 600, maxMotorSpeed: 8, maxPower: 2500 },
+    // 120 N·m: less than the 20 kg crate needs on a 0.85 m arm held out level (≈ 170 N·m), so a bare motorised arm
+    // stalls half-way; the crane has to be counterbalanced or geared (the old 600 N·m let one random pinned link solve it)
+    limits: { maxParts: 20, maxJoints: 28, maxMass: 150, maxMotors: 5, maxMotorTorque: MOTOR_TORQUE, maxMotorSpeed: 8, maxPower: 2500 },
   },
   simulation: { duration: 25, timestep: 1 / 60, settleTime: 1 },
   events: [],
@@ -176,9 +213,9 @@ export const crateLift: ChallengeSpec = {
     // the original brief (no evolutionary run solved it from scratch); arrays in a merge patch are replaced whole
     {
       id: 'tall-platform', label: 'Tall platform (1.5 m, 40 kg crate, 1.3 m away)',
-      patch: { objects: TALL.objects, regions: TALL.regions, variations: TALL.variations, objectives: TALL.objectives },
+      patch: { objects: TALL.objects, regions: TALL.regions, variations: TALL.variations, objectives: TALL.objectives, build: { limits: { maxMotorTorque: 600 } } },
     },
-    { id: 'weak-motors', label: 'Weak motors (300 N·m, 1 kW)', patch: { build: { limits: { maxMotorTorque: 300, maxPower: 1000 } } } },
+    { id: 'weak-motors', label: 'Weak motors (60 N·m, 1 kW)', patch: { build: { limits: { maxMotorTorque: 60, maxPower: 1000 } } } },
     { id: 'high-gravity', label: 'Heavy world (g = 14 m/s²)', patch: { world: { gravity: { x: 0, y: -14 } } } },
   ],
   reference: { notes: 'Typical solutions: a motorised lever/catapult arm with a scoop, a wedge on a driven cart that scoops the crate up, or a scissor lift that drives under the crate.' },

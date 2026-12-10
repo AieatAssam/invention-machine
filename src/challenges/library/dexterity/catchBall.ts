@@ -107,6 +107,6 @@ export const catchBall: ChallengeSpec = {
   reference: {
     baselineFitness: 0.193,
     targetFitness: 1.000,
-    notes: 'challenge-lab GA 20 gen × 32 (seed 1): 0.193 -> 1.000, solved (13% of generation 20 succeed; nominal only, robust 0.46). Before the "held off the floor in the zone" shaping term (2026-12-10) the same run was flat at 0.24 after the physics changes. Reference (reference.test.ts): a passive 1.3 m tray with a back wall on a post catches the nominal lob unbroken.',
+    notes: 'challenge-lab GA 20 gen × 32 (seed 1): 0.193 -> 1.000, solved (13% of generation 20 succeed; nominal only, robust 0.46). Before the "held off the floor in the zone" shaping term (2026-12-10) the same run was flat at 0.24 after the physics changes. Reference (reference.test.ts): a passive 1.3 m tray with a back wall on a post catches the nominal lob unbroken. Not stable across seeds: seed 2 went 0.189 -> 0.228, and seed 1 re-run after the welded-compound physics change went 0.193 -> 0.374 without a solve.',
   },
 };

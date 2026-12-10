@@ -87,6 +87,6 @@ export const energyFlywheel = define({
     baselineFitness: 0.647,
     targetFitness: 0.98,
     notes:
-      'challenge-lab GA 20x32 (seed 1): 0.647 -> 0.782 (29 kg of parts on the hub, running CV 0.48). Until 2026-12-10 the CV included the spin-up from rest, so even an ideal flywheel scored CV ~0.45 and success (< 0.12) was unreachable; it is now measured from t = 8 s of a 20 s run and the servo drive sets a floor near 0.15, hence success < 0.18. Reference (reference.test.ts): a 29 kg, 0.6 m disc welded to the hub, CV 0.145, fitness 0.98, solved in every variation.',
+      'challenge-lab GA 20x32 (seed 1): 0.647 -> 0.782 (29 kg of parts on the hub, running CV 0.48). Until 2026-12-10 the CV included the spin-up from rest, so even an ideal flywheel scored CV ~0.45 and success (< 0.12) was unreachable; it is now measured from t = 8 s of a 20 s run and the servo drive sets a floor near 0.15, hence success < 0.18. Reference (reference.test.ts): a 29 kg, 0.6 m disc welded to the hub, CV 0.145, fitness 0.98, solved in every variation. Seed 2: 0.671 -> 0.792; seed 1 after the welded-compound physics change: 0.660 -> 0.802 (robust 0.77).',
   },
 });

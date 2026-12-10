@@ -201,12 +201,31 @@ export function refNode(ref: BodyRef, mounts: Map<string, MountSpec>): string | 
   return null;
 }
 
-/** Connected components of parts (each an array of part ids, in genome order). Mount bodies connect. */
+/** The single graph node all known mount bodies collapse to in {@link partComponents}. */
+export const FRAME_NODE = 'body:frame';
+
+/**
+ * Connected components of parts (each an array of part ids, in genome order).
+ *
+ * Every part anchored, directly or transitively, to ANY known mount — a ground
+ * mount or a mount on a challenge object — belongs to one "framed" component:
+ * the challenge's mounts (ground, and objects jointed to the world, such as
+ * shafts and hubs) are the frame the machine is built on. So two sub-assemblies
+ * mounted separately (e.g. a friction wheel welded to each of two shaft hubs)
+ * are NOT disconnected, and repair does not force-join them (which would weld
+ * the wheels together, disable their contact and lock the shafts). Joints onto
+ * unknown mounts connect nothing.
+ */
 export function partComponents(g: Genome, mounts: Map<string, MountSpec>, joints: JointGene[] = g.joints): string[][] {
   const dsu = new DSU();
   for (const p of g.parts) dsu.find(`part:${p.id}`);
+  const node = (r: BodyRef): string | null => {
+    if (isPartRef(r)) return `part:${r.part}`;
+    if (isMountRef(r)) return mounts.has(r.mount) ? FRAME_NODE : null;
+    return null;
+  };
   for (const j of joints) {
-    const a = refNode(j.a, mounts), b = refNode(j.b, mounts);
+    const a = node(j.a), b = node(j.b);
     if (a && b) dsu.union(a, b);
   }
   const comps = new Map<string, string[]>();

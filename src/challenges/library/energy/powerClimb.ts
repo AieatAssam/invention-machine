@@ -78,6 +78,6 @@ export const energyPowerClimb = define({
     baselineFitness: 0.02,
     targetFitness: 1.0,
     notes:
-      'challenge-lab GA 20x32 (seed 1): 0.020 -> 0.667 (2.0 m of height, efficiency 0.89). Before the 6° lead-in ramp was added (2026-12-10) the same run stalled at the foot of the 15° slope (0.02 -> 0.057, height 0). Reference (reference.test.ts): a light two-wheel cart with both wheels driven at full speed climbs 5.2 m (fitness 1.0) - the power cap, not the gearing, limits it.',
+      'challenge-lab GA 20x32 (seed 1): 0.020 -> 0.667 (2.0 m of height, efficiency 0.89). Before the 6° lead-in ramp was added (2026-12-10) the same run stalled at the foot of the 15° slope (0.02 -> 0.057, height 0). Reference (reference.test.ts): a light two-wheel cart with both wheels driven at full speed climbs 5.2 m (fitness 1.0) - the power cap, not the gearing, limits it. Seed 2: 0.389 -> 0.812, solved. Re-run of seed 1 after the welded-compound physics change: 0.014 -> 0.687.',
   },
 });

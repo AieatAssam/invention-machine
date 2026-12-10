@@ -25,21 +25,17 @@ export const rod = (id: string, a: string, b: string, anchorA: Vec2, anchorB: Ve
 
 /**
  * Friction-wheel drive between two challenge shafts: a wheel welded to each hub, pressed together with `interference`
- * metres of overlap, and a carrier link pinned to both wheel centres. The carrier keeps the machine one assembly
- * without coupling the wheels directly (directly jointed parts do not collide, so a tie rod between the wheels would
- * disable the rolling contact).
+ * metres of overlap. Nothing else: each wheel is anchored to its own (world-jointed) shaft, which genome validation
+ * counts as one framed machine. (Until 2026-12-10 the two wheels counted as disconnected, repair welded them together,
+ * and the references needed a carrier link pinned to both wheel centres to keep them apart.)
  */
 export function frictionDrive(spawnX: number, inX: number, outX: number, rIn: number, rOut: number, interference = 0.01): Genome {
-  const D = outX - inX;
   return genome([
     wheel('in', inX - spawnX, 0, rIn + interference / 2),
     wheel('out', outX - spawnX, 0, rOut + interference / 2),
-    beam('carrier', (inX + outX) / 2 - spawnX, 0, D, 0.04, { layer: 1 }),
   ], [
     weld('w-in', 'mount:input-hub', 'in'),
     weld('w-out', 'mount:output-hub', 'out'),
-    pin('c-in', 'carrier', 'in', { x: -D / 2, y: 0 }),
-    pin('c-out', 'carrier', 'out', { x: D / 2, y: 0 }),
   ]);
 }
 

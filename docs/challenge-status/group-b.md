@@ -23,15 +23,97 @@ not reported; only runs from a healthy tree (checked by a canary cart before eac
 
 ## Results
 
-RESULTS_TABLE
+| id | class | gen0 → final (20 gens, 592 evals, seed 1) | success | ms/eval | robust (champion, all variations) | re-check after the welded-compound physics change (seed 1) | ref | notes / changes |
+|---|---|---|---|---|---|---|---|---|
+| **energy** | | | | | | | | |
+| energy-cost-of-transport | SOLVED | 0.374 → 1.000 | yes | 85 | – | 0.374 → 0.956 (4 gens, success; robust 0.961) | – | no change |
+| energy-counterweight-crane | SOLVED | 0.722 → 0.927 | yes (gen 0: no, champion used 63 kg > 55 kg) | 154 | – | 0.722 → 0.877 (4 gens, success; robust 0.459) | – | no change; not maxed at gen 0 |
+| energy-efficient-lift | CLIMBING | 0.003 → 0.374 | no | 459 | – | 0.005 → 0.224 (4 gens; robust 0.152) | – | no change (lift 0.42 m, efficiency 0.50) |
+| energy-flywheel | FLAT → CLIMBING | before 0.460 → 0.509; after 0.647 → 0.782 | no | 360 | 0.767 | 0.660 → 0.802 (20 gens; robust 0.768) | yes (0.98, every variation) | **Changed:** CV measured only over the running phase (t ≥ 8 s of a now 20 s run); success CV < 0.18 (was 0.12); steady normalise best 0.12. Old CV included spin-up from rest, so an ideal flywheel scored CV ≈ 0.45 and success was unreachable. Seed 2: 0.671 → 0.792 |
+| energy-power-climb | FLAT → CLIMBING (SOLVED on s2) | before 0.020 → 0.057; after 0.020 → 0.667 | no (s2: yes) | 228 | 0.666 | 0.014 → 0.687 (20 gens; robust 0.687) | yes (cart, 1.0) | **Changed:** 3 m, 6° lead-in ramp before the 15° slope (machines used to stall at the slope foot with height 0). Seed 2: 0.389 → 0.812, solved |
+| energy-regenerative | CLIMBING | 0.0007 → 0.270 | no | 196 | – | 0.000 → 0.000 (4 gens; robust 0) | – | no change (recovered 0.16) |
+| energy-slow-release | SOLVED | 0.321 → 0.949 | yes | 389 | – | not re-run (time) | – | no change (falling weights, 18.4 s streak) |
+| energy-store-spring | CLIMBING | 0.048 → 0.477 | no | 201 | 0.477 | not re-run (time) | no (attempt failed, see issues) | no change; champion stores 77 J (peak 84 J), efficiency 0.66 |
+| energy-transmission-efficiency | BROKEN → SOLVED | before gen 0 = 0.215 (loophole); after 0.015 → 0.827 | yes | 226 | 0.295 | 0.015 → 0.827 (20 gens, success; robust 0.295) | yes (twin quartered rods, 1.0) | **Changed:** the power objective is 0 until the output shaft has turned 10 rad; a rocking linkage that never turned the output used to score 0.215 at gen 0 from power alone. Not robust yet (robust 0.30) |
+| energy-vibration | CLIMBING | 0.250 → 0.517 | no | 238 | 0.436 | not re-run (time) | – | no change (rms 0.22 m/s) |
+| **dexterity** | | | | | | | | |
+| dexterity-ball-course | BROKEN → CLIMBING (SOLVED on s2) | before 0.975 → 1.000 (success at gen 0); after 0.245 → 0.481 | no (s2: yes) | 158 | 0.478 | 0.270 → 0.320 (20 gens; robust 0.282) | yes (strut-raised ramp, 1.0 nominal) | **Changed:** wall 1.2 → 1.5 m (above every pin), so the generated pin-A↔pin-C bridge beam + flipper no longer solves it at gen 0; contact term replaced by a "ball height over the wall zone" clearance term (0.6 → 1.7 m). Seed 2: 0.264 → 1.000 solved |
+| dexterity-carry-upright | SOLVED | 0.065 → 0.827 | yes | 740 | – | not re-run (time) | – | no change |
+| dexterity-catch | FLAT → SOLVED (s1 only) | before 0.239 → 0.242; after 0.193 → 1.000 | yes (13% of gen 20) | 289 | 0.456 | 0.193 → 0.374 (20 gens; robust 0.276) | yes (passive tray, nominal) | **Changed:** new "cradled" objective: seconds the ball is in the catch zone, touching the machine, off the floor, unbroken. Seed 2: 0.189 → 0.228 (flat) — not reliable |
+| dexterity-narrow-opening | FLAT → CLIMBING (SOLVED on s2) | before 0.070 → 0.142; after 0.074 → 0.254 | no (s2: yes) | 531 | 0.151 | 0.074 → 0.254 (20 gens; robust 0.151) | – | **Changed:** default sill 0.25 → 0.12 m (block used to jam against the sill face); the 0.25 m sill kept as the new "high-sill" difficulty level; lift objective follows the sill. Seed 2: 0.155 → 0.995, solved (robust 0.60) |
+| dexterity-open-door | CLIMBING | 0.167 → 0.585 | no | 267 | – | not re-run (time) | – | no change (door held open 2.3 s of the 3 s needed) |
+| dexterity-rotate-object | SOLVED | 0.0005 → 0.640 | yes | 308 | – | not re-run (time) | – | no change |
+| dexterity-separate-hooks | CLIMBING | 0.056 → 0.238 | no | 435 | – | not re-run (time) | – | no change (separation 0.66 m, never "separated") |
+| dexterity-sliding-latch | CLIMBING | 0.193 → 0.455 | no | 164 | 0.435 | not re-run (time) | – | no change |
+| dexterity-turn-handle | CLIMBING | 0.058 → 0.357 | no | 161 | 0.164 | not re-run (time) | – | no change |
+| dexterity-two-controls | SOLVED | 0.167 → 0.986 | yes | 245 | – | not re-run (time) | – | no change |
+| **robotics** | | | | | | | | |
+| robo-actuator-loss | CLIMBING | 0.028 → 0.560 | no | 425 | DQ in 1 of 4 variations | not re-run (time) | – | no change (9.5 m after the motor loss) |
+| robo-balance-platform | FLAT (2.2× but tiny) | 0.038 → 0.083 | no | 868 | invalid (energy-gain) | 0.038 → 0.051 (8 gens; robust 0.04) | – | No change kept. Tried a 0.5-weight "time on deck" stepping stone: 0.125 → 0.153 — useless (the gen-0 champion already rides the deck 18 s), reverted. Needs active balancing (sensor feedback); see issues |
+| robo-crawler | SOLVED | 0.173 → 0.742 | yes (22% of gen 20) | 316 | 0.756 | not re-run (time) | – | no change |
+| robo-hopper | CLIMBING | 0.112 → 0.479 | no | 302 | 0.439 | not re-run (time) | – | no change (10.4 m, 8 hops, 8% airborne) |
+| robo-obstacle-course | FLAT | 0.116 → 0.157 | no | 449 | invalid (energy-gain in a variation) | 0.116 → 0.120 (8 gens; robust 0.119) | yes (big-wheel cart, 0.93, every variation) | No spec change. Random wheels are small and stall at the 28 cm second log (3.5 m); a plain 2-wheel cart with 0.38 m wheels finishes in 7.7 s, so the course is fair |
+| robo-passive-walker | CLIMBING (weak) | 0.032 → 0.080 | no | 398 | 0.072 | not re-run (time) | – | no change (1.0 m) |
+| robo-self-righting | SOLVED | 0.828 → 0.993 | yes (gen 0: no; 34% of gen 20) | 266 | 0.729 (worst 0.067) | not re-run (time) | – | no change; high gen 0 but not solved at gen 0 |
+| robo-sensor-docking | BROKEN → FLAT | before 0.697 → 1.000 without success; after 0.753 → 0.800 | no | 207 | 0.546 | 0.753 → 0.800 (20 gens; robust 0.546) | yes (distance ray + Schmitt trigger, 0.997 every variation and "tight") | **Changed:** new "at-rest" objective (ends within 1.5 m with \|v\| < 0.1 m/s): fitness used to saturate at 1.000 for a cart still rolling at 0.63 m/s past the target. Nominal remains open-loop solvable (by design; see issues) |
+| robo-shape-shifter | FLAT | before 0.346 → 0.418; after 0.288 → 0.363 | no | 414 | 0.359 | 0.288 → 0.363 (20 gens; robust 0.359) | yes (folding-mast cart, 1.0 every variation) | **Changed:** added a "peak reach after the passage" objective (stepping stone for raising after driving through). Did not help within 20 gens; the reference proves the brief |
 
 ## Changes made (spec files)
 
-CHANGES
+Spec files (all in `src/challenges/library/`), each with honest before/after numbers in `reference.notes`:
+
+- `energy/flywheel.ts` — coefficient of variation computed over the running phase only (`t ≥ 8 s`; run 16 → 20 s);
+  success CV < 0.18 (was 0.12, unreachable because of the spin-up and the drive servo floor ≈ 0.15); steady
+  normalise best 0.05 → 0.12; new metrics `runMean`, `runTime`.
+- `energy/powerClimb.ts` — 3 m, 6° lead-in ramp (`lead-in` terrain) before the 15° slope; slope top raised accordingly.
+- `energy/transmissionEfficiency.ts` — `power` objective gated: 0 until `|jp(output)| ≥ 10 rad` (closes the rocking
+  loophole that scored 0.215 at gen 0).
+- `dexterity/ballCourse.ts` — wall 1.2 → 1.5 m (higher than every mount pin); `contact` objective replaced by
+  `clearance` (max ball height while over the wall zone, normalised 0.6 → 1.7 m); metrics `clearance`, `contact`.
+- `dexterity/catchBall.ts` — new `cradled` objective (seconds in the catch zone, touching the machine, not the floor,
+  unbroken; 0 → 4 s) and metric `cradledTime`; 4 objectives now.
+- `dexterity/narrowOpening.ts` — default sill 0.25 → 0.12 m; the original 0.25 m sill is the new `high-sill`
+  difficulty level; `lift` objective follows the sill height.
+- `robotics/shapeShifter.ts` — new `peak` objective (highest machine top after the passage) and metric `peakReach`.
+- `robotics/sensorDocking.ts` — new `at-rest` objective (ends within 1.5 m of the wall with |v| < 0.1 m/s).
+- `robotics/balancePlatform.ts`, `robotics/obstacleCourse.ts` — reference notes only (current numbers). A tried
+  "time on deck" stepping stone for balance-platform was reverted (no effect).
+
+New tests (hand-built reference genomes evaluated nominally and across all variations, real physics):
+
+- `energy/reference.test.ts` — flywheel (heavy wheel welded to the hub), power-climb (light 2-wheel cart),
+  transmission-efficiency (quartered twin coupling rods).
+- `dexterity/reference.test.ts` — ball-course (strut-raised ramp from pin A to pin C), catch (passive tray with back
+  wall on a post).
+- `robotics/reference.test.ts` — shape-shifter (cart with a sequenced folding mast), obstacle-course (0.38 m-wheel
+  cart), sensor-docking (distance ray + Schmitt trigger; also passes the `tight` level).
+
+Dexterity "reference notes" tests: `npx vitest run src/challenges/library/dexterity -t "reference notes"` passed
+(10/10) at the start of this campaign; there was no failure left to fix.
 
 ## Open issues for engine / physics / validator owners
 
-ISSUES
+1. **Robust evaluation is all-or-nothing on integrity.** A champion that trips `energy-gain` in one variation makes the
+   whole `variation: 'all'` result invalid (−10⁶): robo-obstacle-course and robo-balance-platform champions (seed 1)
+   are valid nominally but invalid robustly. Either the integrity monitor is too strict for these (friction / deck
+   amplitude variations) or the aggregation should average valid variations and penalise the bad one (as it already
+   does for disqualifications: actuator-loss scores −249 999.6 = one DQ in four). Physics/runtime owners.
+2. **Open-loop nominal solutions for sensing tasks.** robo-sensor-docking is solvable nominally by a timed cart; only
+   robust evaluation tests sensing. A spec-level "evaluate robustly by default" flag (optional field) would let such
+   challenges force it. Contract/runtime owners.
+3. **World drive servo floor (energy-flywheel).** The servo's integral term overshoots and brakes (running mean 7-8
+   rad/s for a 6 rad/s command), so speed ripple never falls below CV ≈ 0.15 even with a 29 kg flywheel. Success was
+   loosened to 0.18 to stay reachable; a smoother drive would allow the original target.
+4. **Distance link to a ballast hook did not lift (energy-store-spring).** A ground-mounted crank with a distance
+   link (or a rod) to the ballast hook turned freely but the ballast never rose; not traced to a cause (possible
+   jam or distance-joint-to-object issue). No reference for store-spring for that reason.
+5. **Joint ids equal to part ids** pass `validate()` with no issue but give `invalid-genome` at physics build.
+   Genome-ops/physics owners: either validate it or allow it.
+6. **Shared-tree breakage** during this campaign made every genome invalid for minutes at a time (`this.buildClusters
+   is not a function`, `BusyClock is not defined`); runs were repeated behind a canary.
+7. **Generation sizes:** random wheels are small (obstacle-course stalls at a 28 cm log although a 0.38 m-wheel cart
+   finishes), and random machines rarely raise anything after driving (shape-shifter). A wider radius prior or a
+   "grow part" mutation would help; evolution owners.
 
 ## Tests
 

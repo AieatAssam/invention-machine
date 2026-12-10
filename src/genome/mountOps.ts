@@ -251,7 +251,10 @@ const wheelPair: Builder = (d, A, B) => {
   const D = dist(na.pt, nb.pt);
   const coupled = gearsOk && na.mk === 'revolute' && nb.mk === 'revolute';
   const interference = coupled ? -0.004 : 0.002; // coupled gears keep clear; friction wheels press slightly
-  const u = r.range(0.25, 0.75);
+  // speed ratio r1 : r2 log-uniform in [1, 6] (either way round): step-up / reduction briefs need 3-4:1 pairs, which a
+  // uniform split of the centre distance (u ∈ [0.25, 0.75], ratio ≤ 3) never produced
+  const k12 = Math.exp(r.range(0, Math.log(Math.min(6, L.maxGearRatio))));
+  const u = r.bool() ? k12 / (1 + k12) : 1 / (1 + k12);
   const r1 = D * u + interference / 2, r2 = D * (1 - u) + interference / 2;
   if (r1 < MIN_DIM || r2 < MIN_DIM || r1 > MAX_RADIUS || r2 > MAX_RADIUS || Math.max(r1 / r2, r2 / r1) > L.maxGearRatio) return false;
   // both discs must start inside the envelope (centred on their mounts)

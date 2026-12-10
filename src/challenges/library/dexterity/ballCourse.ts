@@ -112,6 +112,6 @@ export const ballCourse: ChallengeSpec = {
   reference: {
     baselineFitness: 0.245,
     targetFitness: 1.0,
-    notes: 'challenge-lab GA 20 gen × 32 (seed 1): 0.245 -> 0.481 (ball lifted over the wall, lands just short of the cup). Until 2026-12-10 the wall was 1.2 m and a single beam bridging pins A and C (a generated two-mount topology) plus a random flipper solved it in generation 0; the wall is now above every pin, so the ramp must be raised on struts. Reference (reference.test.ts): a passive ramp on two struts (pins A and C) lands the ball in the cup, fitness 1.0 nominal, 0.96 robust.',
+    notes: 'challenge-lab GA 20 gen × 32 (seed 1): 0.245 -> 0.481 (ball lifted over the wall, lands just short of the cup). Until 2026-12-10 the wall was 1.2 m and a single beam bridging pins A and C (a generated two-mount topology) plus a random flipper solved it in generation 0; the wall is now above every pin, so the ramp must be raised on struts. Reference (reference.test.ts): a passive ramp on two struts (pins A and C) lands the ball in the cup, fitness 1.0 nominal, 0.96 robust. Seed 2: 0.264 -> 1.000, solved; seed 1 re-run after the welded-compound physics change: 0.270 -> 0.320.',
   },
 };

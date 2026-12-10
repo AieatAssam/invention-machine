@@ -5,14 +5,14 @@
  */
 import { GENOME_LIMITS } from '../core';
 import type { ControllerGene, Genome, GenomeContext, JointGene, JointKind, PartGene, PartKind, Rng, SensorGene, Vec2 } from '../core';
-import { MAX_DIM, MAX_RADIUS, MIN_DIM, MAX_TEETH, MIN_TEETH, attachmentPoints, genomeBounds, partArea, partSize, projectOntoPart } from './geometry';
+import { MAX_DIM, MAX_RADIUS, MIN_DIM, MAX_TEETH, MIN_TEETH, attachmentPoints, genomeBounds, partArea, partMass, partSize, projectOntoPart } from './geometry';
 import { MODULE_BUILDERS, Draft } from './modules';
 import { clamp, dist, rot, toLocal, toWorld, wrapAngle } from './math';
 import {
   convertJoint, ensureConnected, nearestAttachment, regularPolygon, removePartById, repair, similarPartKinds, swapPartKind,
 } from './repair';
 import { addRandomModule, attachPrimitive, pickJointKind, usableMounts } from './random';
-import { MOUNT_OPERATORS } from './mountOps'; // mount-operator registration hook
+import { MOUNT_OPERATORS, ROLLING_CONTACT_GAP, mountComponents } from './mountOps'; // mount-operator registration hook
 import {
   type GenomeContextExt, allIds, cloneGenome, contentKey, effectiveLimits, freshId, isCoincident, isMountRef, isPartRef,
   motorCount, mountMap, partComponents, partMap, stampLineage,
@@ -30,6 +30,33 @@ function scaleAnchorsOn(g: Genome, partId: string, sx: number, sy: number): void
     if (isPartRef(j.b) && j.b.part === partId) j.anchorB = { x: j.anchorB.x * sx, y: j.anchorB.y * sy };
   }
   for (const s of g.sensors) if (s.kind === 'distance' && s.part === partId) s.origin = { x: s.origin.x * sx, y: s.origin.y * sy };
+}
+
+type Round = Extract<PartGene, { kind: 'wheel' | 'weight' | 'gear' }>;
+const isRound = (p: PartGene): p is Round => p.kind === 'wheel' || p.kind === 'weight' || p.kind === 'gear';
+
+function setRadius(g: Genome, p: Round, r: number): void {
+  scaleAnchorsOn(g, p.id, r / p.radius, r / p.radius);
+  if (p.kind === 'gear') p.teeth = clamp(Math.round(p.teeth * r / p.radius), MIN_TEETH, MAX_TEETH);
+  p.radius = r;
+}
+
+/** A round part on the same layer whose rim touches p's (rolling contact), not jointed directly to p. */
+function rollingPartner(g: Genome, p: Round): Round | undefined {
+  const joined = new Set<string>();
+  for (const j of g.joints) {
+    if (isPartRef(j.a) && isPartRef(j.b)) {
+      if (j.a.part === p.id) joined.add(j.b.part);
+      if (j.b.part === p.id) joined.add(j.a.part);
+    }
+  }
+  let best: Round | undefined, bd = Infinity;
+  for (const q of g.parts) {
+    if (q === p || !isRound(q) || q.layer !== p.layer || joined.has(q.id)) continue;
+    const gap = Math.abs(Math.hypot(q.x - p.x, q.y - p.y) - (p.radius + q.radius));
+    if (gap <= ROLLING_CONTACT_GAP + 0.01 && gap < bd) { bd = gap; best = q; }
+  }
+  return best;
 }
 
 const motorJoints = (g: Genome) => g.joints.filter((j): j is Extract<JointGene, { kind: 'revolute' | 'prismatic' }> => (j.kind === 'revolute' || j.kind === 'prismatic'));
@@ -53,9 +80,15 @@ const perturbDimensions: RawOp = (g, _ctx, rng, s) => {
         break;
       case 'wheel': case 'weight': case 'gear': {
         const nr = clamp(p.radius * f, MIN_DIM, MAX_RADIUS);
-        scaleAnchorsOn(g, p.id, nr / p.radius, nr / p.radius);
-        if (p.kind === 'gear') p.teeth = clamp(Math.round(p.teeth * nr / p.radius), MIN_TEETH, MAX_TEETH);
-        p.radius = nr;
+        // a rolling partner (friction wheel / meshing gear) usually changes by the opposite amount, so the pair stays
+        // in contact and only the ratio changes
+        const partner = rng.bool(0.7) ? rollingPartner(g, p) : undefined;
+        if (partner) {
+          const pr = partner.radius - (nr - p.radius);
+          if (pr < MIN_DIM || pr > MAX_RADIUS) break;
+          setRadius(g, partner, pr);
+        }
+        setRadius(g, p, nr);
         break;
       }
       case 'cam': {
@@ -615,14 +648,179 @@ const swapKind: RawOp = (g, ctx, rng) => {
   return true;
 };
 
+// ───────────────────────── mass-reducing (directed) ─────────────────────────
+//
+// perturbDimensions / perturbDensity are symmetric random walks and removePart
+// picks parts blindly (and re-joins whatever falls off), so a working structure
+// that is too heavy (gap-bridge's 30 kg target) has no directed way to shed
+// mass. These operators only ever make the machine lighter; adaptive operator
+// selection decides how often that pays.
+
+/** Pick a part with probability ∝ its mass (heavy members are the ones worth slimming / removing). */
+function pickByMass(rng: Rng, parts: PartGene[]): PartGene | undefined {
+  if (!parts.length) return undefined;
+  const w = parts.map((p) => Math.max(1e-9, partMass(p)));
+  let t = rng.next() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < parts.length; i++) { t -= w[i]; if (t <= 0) return parts[i]; }
+  return parts[parts.length - 1];
+}
+
+/** Part-local anchor points of everything attached to part `id` (joint anchors, distance-sensor origins). */
+function anchorsOn(g: Genome, id: string): Vec2[] {
+  const out: Vec2[] = [];
+  for (const j of g.joints) {
+    if (isPartRef(j.a) && j.a.part === id) out.push(j.anchorA);
+    if (isPartRef(j.b) && j.b.part === id) out.push(j.anchorB);
+  }
+  for (const s of g.sensors) if (s.kind === 'distance' && s.part === id) out.push(s.origin);
+  return out;
+}
+
+/** Shift every anchor on part `id` by −d (part-local), after the part's local origin moved by +d. */
+function shiftAnchorsOn(g: Genome, id: string, d: Vec2): void {
+  const f = (v: Vec2) => ({ x: v.x - d.x, y: v.y - d.y });
+  for (const j of g.joints) {
+    if (isPartRef(j.a) && j.a.part === id) j.anchorA = f(j.anchorA);
+    if (isPartRef(j.b) && j.b.part === id) j.anchorB = f(j.anchorB);
+  }
+  for (const s of g.sensors) if (s.kind === 'distance' && s.part === id) s.origin = f(s.origin);
+}
+
+/**
+ * Trim a beam / plate to the extent its attachments need (plus a small margin), keeping every anchor's world
+ * position: the overhang beyond the outermost joints carries nothing. Returns false when there is nothing to trim.
+ */
+function trimToAnchors(g: Genome, p: PartGene, rng: Rng, s: number): boolean {
+  if (p.kind !== 'beam' && p.kind !== 'plate') return false;
+  const an = anchorsOn(g, p.id);
+  if (!an.length) return false;
+  const horiz = p.kind === 'beam' || rng.bool(0.5);
+  const half = p.kind === 'beam' ? p.length / 2 : horiz ? p.width / 2 : p.height / 2;
+  const cross = p.kind === 'beam' ? p.thickness : horiz ? p.height : p.width;
+  const margin = Math.max(MIN_DIM, 0.6 * cross);
+  const coord = (v: Vec2) => (horiz ? v.x : v.y);
+  const lo0 = Math.min(...an.map(coord)), hi0 = Math.max(...an.map(coord));
+  // trim a strength-dependent share of each overhang (all of it at full strength)
+  const k = clamp(0.5 + s, 0.5, 1);
+  const lo = Math.max(-half, -half + k * Math.max(0, (lo0 - margin) - -half));
+  const hi = Math.min(half, half - k * Math.max(0, half - (hi0 + margin)));
+  const span = hi - lo;
+  if (span < MIN_DIM || span > 2 * half - 1e-4) return false;
+  const c = (lo + hi) / 2;
+  const d = horiz ? { x: c, y: 0 } : { x: 0, y: c };
+  const w = rot(d, p.angle);
+  p.x += w.x; p.y += w.y;
+  if (p.kind === 'beam') p.length = span;
+  else if (horiz) p.width = span;
+  else p.height = span;
+  shiftAnchorsOn(g, p.id, d);
+  return true;
+}
+
+/**
+ * Make one member lighter by changing its geometry, never its function-defining size: thin a beam (thickness) or
+ * a plate (its smaller dimension), trim a beam / plate overhang beyond its outermost attachments, shrink a
+ * counterweight or polygon. Wheels, gears and cams (whose radius is their function) are made of a lighter
+ * material instead. Chosen ∝ mass.
+ */
+const slimPart: RawOp = (g, ctx, rng, s) => {
+  const p = pickByMass(rng, g.parts.filter((q) => partMass(q) > 0));
+  if (!p) return false;
+  const f = clamp(Math.exp(-Math.abs(rng.gauss(0, sigma(s, 0.35)))), 0.4, 0.97);
+  switch (p.kind) {
+    case 'beam':
+      if (rng.bool(0.4) && trimToAnchors(g, p, rng, s)) return true;
+      if (p.thickness <= MIN_DIM * 1.001) return trimToAnchors(g, p, rng, s);
+      { const nt = Math.max(MIN_DIM, p.thickness * f); scaleAnchorsOn(g, p.id, 1, nt / p.thickness); p.thickness = nt; }
+      return true;
+    case 'plate': {
+      if (rng.bool(0.4) && trimToAnchors(g, p, rng, s)) return true;
+      const thinW = p.width <= p.height ? rng.bool(0.8) : rng.bool(0.2);
+      if (thinW) { const nw = Math.max(MIN_DIM, p.width * f); if (nw >= p.width) return false; scaleAnchorsOn(g, p.id, nw / p.width, 1); p.width = nw; }
+      else { const nh = Math.max(MIN_DIM, p.height * f); if (nh >= p.height) return false; scaleAnchorsOn(g, p.id, 1, nh / p.height); p.height = nh; }
+      return true;
+    }
+    case 'weight': {
+      const nr = Math.max(MIN_DIM, p.radius * Math.sqrt(f));
+      if (nr >= p.radius) return false;
+      scaleAnchorsOn(g, p.id, nr / p.radius, nr / p.radius);
+      p.radius = nr;
+      return true;
+    }
+    case 'polygon': {
+      const k = Math.sqrt(f);
+      p.vertices = p.vertices.map((v) => ({ x: v.x * k, y: v.y * k }));
+      scaleAnchorsOn(g, p.id, k, k);
+      return true;
+    }
+    default:
+      return lightenPart(g, ctx, rng, s);
+  }
+};
+
+/** Lighter material: lower one part's density (chosen ∝ mass), never below the global minimum. */
+const lightenPart: RawOp = (g, _ctx, rng, s) => {
+  const p = pickByMass(rng, g.parts.filter((q) => q.density > L.minDensity * 1.001));
+  if (!p) return false;
+  const f = clamp(Math.exp(-Math.abs(rng.gauss(0, sigma(s, 0.4)))), 0.35, 0.95);
+  p.density = Math.max(L.minDensity, p.density * f);
+  return true;
+};
+
+/** For each mount site: the id of the machine assembly (joints, gears, rolling contact) it is attached to. */
+function siteAssemblies(g: Genome, ctx: GenomeContext): Map<string, number> {
+  const out = new Map<string, number>();
+  mountComponents(g, ctx).forEach((c, i) => { for (const s of c.sites) if (!out.has(s)) out.set(s, i); });
+  return out;
+}
+
+/**
+ * Remove one part (chosen ∝ mass) that the machine does not need to stay together: no fragment falls off and every
+ * pair of mount sites that one assembly connected (through joints, gear couplings or rolling contact) stays
+ * connected. Typical victims: a redundant truss diagonal, a duplicated brace, a dangling member. Unlike
+ * `removePart`, nothing has to be re-joined afterwards.
+ */
+const removeRedundantPart: RawOp = (g, ctx, rng) => {
+  if (g.parts.length < 2) return false;
+  const mounts = mountMap(ctx);
+  const before = partComponents(g, mounts).length;
+  const sites = siteAssemblies(g, ctx);
+  const siteList = [...sites.keys()];
+  const cands: PartGene[] = [];
+  for (const p of g.parts) {
+    const h = cloneGenome(g);
+    removePartById(h, p.id);
+    if (!h.parts.length) continue;
+    if (partComponents(h, mounts).length > before) continue;
+    const after = siteAssemblies(h, ctx);
+    let ok = true;
+    for (let i = 0; ok && i < siteList.length; i++) {
+      for (let k = i + 1; k < siteList.length; k++) {
+        const a = siteList[i], b = siteList[k];
+        if (sites.get(a) !== sites.get(b)) continue;
+        const ia = after.get(a), ib = after.get(b);
+        if (ia === undefined || ia !== ib) { ok = false; break; }
+      }
+    }
+    if (ok) cands.push(p);
+  }
+  const victim = pickByMass(rng, cands);
+  if (!victim) return false;
+  removePartById(g, victim.id);
+  return true;
+};
+
 // ───────────────────────── registry & wrappers ─────────────────────────
 
 export const PARAMETER_OPERATORS: Record<string, RawOp> = {
   perturbDimensions, perturbPose, perturbDensity, perturbMaterial, perturbJoint, perturbMotor, perturbController, perturbSensor, perturbGearRatio,
+  // directed mass reduction
+  slimPart, lightenPart,
 };
 export const TOPOLOGY_OPERATORS: Record<string, RawOp> = {
   addPart, addModule, removePart, splitBeam, addJoint, removeJoint, changeJointKind, toggleMotor, rewireJoint,
   duplicateSubassembly, mirror, addSensorController, changeLayer, swapPartKind: swapKind,
+  removeRedundantPart,
   // ── mount operators (owned by src/genome/mountOps.ts; registration hook only) ──
   ...MOUNT_OPERATORS,
 };

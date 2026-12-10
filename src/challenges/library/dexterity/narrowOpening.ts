@@ -109,6 +109,6 @@ export const narrowOpening: ChallengeSpec = {
   reference: {
     baselineFitness: 0.074,
     targetFitness: 0.254,
-    notes: 'challenge-lab GA 20 gen × 32 (seed 1): 0.074 -> 0.254 - the block is lifted onto the 0.12 m sill and pushed into the window (x 1.55), but not yet through. With the original 0.25 m sill (now the "High sill" level) the same budget stalled at 0.07 -> 0.14 with the block jammed against the sill face. Finishing the push through the 0.3 m deep wall needs a long-reach ram or linkage (open).',
+    notes: 'challenge-lab GA 20 gen × 32 (seed 1): 0.074 -> 0.254 - the block is lifted onto the 0.12 m sill and pushed into the window (x 1.55), but not yet through. With the original 0.25 m sill (now the "High sill" level) the same budget stalled at 0.07 -> 0.14 with the block jammed against the sill face. Finishing the push through the 0.3 m deep wall needs a long-reach ram or linkage (open). Seed 2: 0.155 -> 0.995, solved (robust 0.60).',
   },
 };

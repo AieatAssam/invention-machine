@@ -102,7 +102,7 @@ function quarteredArches(): Genome {
 describe('transmission reference solutions', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
-  it('trans-speed-up: a 3.25:1 friction-wheel pair (0.52 m / 0.16 m) on a carrier link solves it on every variation', () => {
+  it('trans-speed-up: a 3.25:1 friction-wheel pair (0.52 m / 0.16 m), one wheel welded to each hub, solves it on every variation', () => {
     const r = check(transSpeedUp, frictionDrive(0.34, 0, 0.68, 0.52, 0.16), 'all');
     expect(r.valid).toBe(true);
     expect(r.score.success).toBe(true);

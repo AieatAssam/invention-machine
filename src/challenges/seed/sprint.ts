@@ -13,6 +13,9 @@ const progress = {
   ],
 };
 
+/** Success distance (m) in the 20 s run. */
+const SUCCESS_DISTANCE = 25;
+
 export const sprint: ChallengeSpec = {
   formatVersion: 1,
   id: 'sprint',
@@ -22,7 +25,8 @@ export const sprint: ChallengeSpec = {
     'Build a self-propelled machine that crosses flat, firm ground. Score: how far the WHOLE machine advances — ' +
     'the smaller of the forward motion of its rearmost point and of its centre of mass — so throwing a part ahead or ' +
     'falling over forwards does not count. A small bonus rewards staying upright. Leaving the world or launching the ' +
-    'machine into the air disqualifies it. Solved when the machine advances at least 10 m.',
+    'machine into the air disqualifies it. Solved when the machine advances at least 25 m (1.25 m/s on average, what a ' +
+    'simple motorised cart manages).',
   category: 'locomotion',
   tags: ['walking', 'rolling', 'starter'],
   difficulty: 1,
@@ -41,6 +45,7 @@ export const sprint: ChallengeSpec = {
   regions: [
     { id: 'start', label: 'Start', role: 'start', shape: { type: 'box', width: 5, height: 3 }, pose: { x: 2.5, y: 1.5, angle: 0 } },
     { id: 'ten-metres', label: '10 m', role: 'checkpoint', shape: { type: 'box', width: 0.5, height: 6 }, pose: { x: 12.5, y: 3, angle: 0 } },
+    { id: 'finish', label: '25 m (solved)', role: 'checkpoint', shape: { type: 'box', width: 0.5, height: 6 }, pose: { x: 27.5, y: 3, angle: 0 } },
   ],
   mounts: [],
   build: {
@@ -79,7 +84,9 @@ export const sprint: ChallengeSpec = {
       goal: 'maximize', weight: 0.5, normalize: { worst: 0, best: 1 },
     },
   ],
-  success: { op: 'ge', args: [progress, 10] },
+  // 25 m: a one-motor cart's distance. Until 2026-12-10 it was 10 m, which almost any driven wheel met (the lab
+  // showed "Solved" at fitness 0.43), so it did not separate a working vehicle from a stumbling one.
+  success: { op: 'ge', args: [progress, SUCCESS_DISTANCE] },
   penalties: [],
   disqualify: [
     {
