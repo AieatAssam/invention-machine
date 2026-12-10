@@ -74,7 +74,6 @@ export const catchBall: ChallengeSpec = {
     params: [
       { path: 'events[1].impulse.x', distribution: { type: 'uniform', min: -2.8, max: -2.0 } },
       { path: 'events[1].impulse.y', distribution: { type: 'uniform', min: 2.6, max: 3.4 } },
-      { path: 'events[0].at', distribution: { type: 'uniform', min: 0.3, max: 1.5 } },
       { path: 'materials.rubber.restitution', distribution: { type: 'uniform', min: 0.3, max: 0.7 } },
     ],
   },

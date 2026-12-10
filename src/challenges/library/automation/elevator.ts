@@ -1,7 +1,7 @@
 import type { ChallengeSpec, Expr, ObjectSpec } from '../../../core';
 import {
   ALL_CONTROLLERS, ALL_JOINTS, AUTHOR, MAT, and, broken, ge, inRegion, integral, machineOutside, maxOver, not, outside, posY, tagAny,
-  tagCount, tagMean, min, iff, gt, posX,
+  tagCount, tagMean, tagMax, min, iff, gt, posX,
 } from './kit';
 
 const N = 6;
@@ -26,6 +26,8 @@ const THROUGHPUT: Expr = integral(DELIVERED);
 
 /** Height of each can, counted only once it is past the infeed (x > 1.1 m), so holding the queue up on the chute earns nothing. */
 const LIFT: Expr = tagMean('can', iff(gt(posX('$item'), 1.1), min(posY('$item'), 1.4), 0.1));
+/** Highest any intact can has been raised past the cradle at any moment (exploration gradient). */
+const PEAK_LIFT: Expr = maxOver(tagMax('can', iff(and(gt(posX('$item'), 1.1), not(broken('$item'))), min(posY('$item'), 1.4), 0.1)));
 
 /**
  * Repetitive material handling: an elevator cycle. Every 2.5 s a fragile can
@@ -108,8 +110,12 @@ export const elevator: ChallengeSpec = {
     { id: 'delivered', label: 'Cans delivered intact', goal: 'maximize', weight: 3, expr: DELIVERED, normalize: { worst: 0, best: N } },
     { id: 'throughput', label: 'Throughput (delivered can-seconds)', unit: 'can·s', goal: 'maximize', weight: 1, expr: THROUGHPUT, normalize: { worst: 0, best: 45 } },
     {
-      id: 'lift', label: 'Mean lift of cans past the cradle (capped at the shelf)', unit: 'm', goal: 'maximize', weight: 0.5,
+      id: 'lift', label: 'Mean final lift of cans past the cradle (capped at the shelf)', unit: 'm', goal: 'maximize', weight: 0.5,
       expr: LIFT, normalize: { worst: 0.1, best: 1.4 },
+    },
+    {
+      id: 'peak-lift', label: 'Highest lift of an intact can', unit: 'm', goal: 'maximize', weight: 0.5,
+      expr: PEAK_LIFT, normalize: { worst: 0.1, best: 1.4 },
     },
   ],
   success: ge(DELIVERED, N),
