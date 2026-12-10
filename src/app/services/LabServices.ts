@@ -57,7 +57,14 @@ export interface ChampionEvent {
 export type ExperimentEvent =
   | { type: 'status'; status: RunStatus; message?: string }
   /** One completed generation (init counts as generation 0). */
-  | { type: 'report'; report: GenerationReport };
+  | { type: 'report'; report: GenerationReport }
+  /**
+   * (optional) One candidate of the generation being evaluated finished (completion order), before the
+   * generation's report. Lets the UI show the first results within seconds of Start (review M5).
+   */
+  | { type: 'candidate'; generation: number; index: number; done: number; total: number; genome: Genome; result: EvalResult }
+  /** (optional) An evaluation failed for infrastructure reasons (e.g. the wall-clock safety limit after retries). */
+  | { type: 'infrastructure'; generation: number; genomeId: string; kind: 'safety-timeout'; message: string };
 
 export interface Throughput {
   /** Physics steps per wall-clock second across all workers. */
@@ -70,6 +77,12 @@ export interface Throughput {
   generationMs: number;
   /** (optional) Progress of the generation currently being evaluated. */
   generation?: GenerationProgress;
+  /** (optional) Evaluations that hit the wall-clock safety limit even after retries, since start. */
+  safetyTimeouts?: number;
+  /** (optional) Workers replaced to release memory, since start. */
+  recycled?: number;
+  /** (optional) WASM linear memory over all live workers, bytes. */
+  wasmBytes?: number;
 }
 
 /** Within-generation progress: evaluations done of those submitted for this generation. */
@@ -100,6 +113,8 @@ export interface ExperimentControl {
   setPerfMode(mode: PerfMode): void;
   status(): RunStatus;
   subscribe(listener: (e: ExperimentEvent) => void): () => void;
+  /** (optional) After Reset: release engine memory (recycle workers, close the live simulation). */
+  reset?(): void;
 }
 
 /** Options for recordings / live sims; seed defaults to the experiment seed. */
