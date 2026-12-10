@@ -14,9 +14,9 @@
 ## Wave 2 — integration + content (needs wave 1)
 - [x] Vertical slice integration (real engine in UI; e2e 33 pass)
 - [ ] Challenge library ×3 agents (≥100 challenges, each verified by headless simulation)
-- [ ] Challenge editor, invention workshop, gallery (`src/editor`)
+- [x] Challenge editor + invention workshop (src/editor; 50 unit tests, e2e editor+workshop pass). Gaps: difficulty-level editor, polygon vertex add, motion paths/compound shapes JSON-only
 - [ ] Algorithm comparison experiments + docs
-- [ ] Adversarial physics / import-security / resource-exhaustion testing
+- [x] Adversarial physics / import-security / resource-exhaustion testing
 - [ ] Independent reviews: security, architecture, accessibility, deployment
 
 ## Wave 3 — refinement loop

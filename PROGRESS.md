@@ -13,3 +13,4 @@
 - 04:36 UTC: all 8 wave-2 agents hit the 5-hour usage limit (~00:20–04:20 UTC idle); resumed via SendMessage after reset. Library on disk at resume: 72 challenge files (+3 seeds).
 - Milestone: real engine integrated in production build; architect verified via screenshots (desktop+mobile) that a Sprint experiment evolves live (gen 3, 48 candidates, solved). Launched W3 lab UX/viz refinement agent.
 - Adversarial suite landed (tests/adversarial: 169 pass + 21 expected-fail defects; docs/ADVERSARIAL_REPORT.md). 3 high (expr cost DoS, spring preload vs energy budget, trivial Gap Bridge), 7 medium, 6 low. Launched 2 fix agents (physics/runtime; challenge/persist/export) and notified library agents of 6 challenge loopholes + UX agent of D9.
+- Editor + Workshop landed; architect reviewed screenshots (scoring builder, expression tree, workshop validation gauges). App wiring of handoffs delegated to W3 UX agent.
