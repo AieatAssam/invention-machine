@@ -1,0 +1,117 @@
+import type { ChallengeSpec } from '../../../core';
+import { ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, and, distTo, inRegion, machineOutside, not, num, obj, outside, pick, slow, touching } from './shared';
+
+/** Box at rest on the drop-off table, inside the tray zone, released by the machine. */
+const placed = and(
+  inRegion('box', 'tray'),
+  touching(obj('box'), obj('dropoff')),
+  not(touching(obj('box'), 'machine')),
+  slow('box', 0.1),
+);
+
+/**
+ * Pick-and-place with a fixed-base arm. The machine may anchor on a pedestal
+ * mount between two tables; the box must be lifted from the right table into
+ * the tray on the left table and released there.
+ * Anti-exploit: placement requires rest AND release (no contact with the
+ * machine) AND contact with the drop-off table; progress is the FINAL
+ * distance; dropping on the floor is penalised; throwing it away disqualifies.
+ */
+export const pickPlace: ChallengeSpec = {
+  formatVersion: 1,
+  id: 'handling-pick-place',
+  title: 'Pick and Place',
+  summary: 'Move a box from the pick-up table into the tray on the drop-off table and let go of it there.',
+  description:
+    'A 3 kg box (0.3 m) sits on a pick-up table 1.4 m to the right of a pedestal. A tray on the drop-off table 1.4 m to ' +
+    'the left of the pedestal is the destination. Build a manipulator (it may anchor to the pedestal mount with pins, ' +
+    'welds or sliders) that carries the box over and sets it down. The box counts as placed only while it is inside the ' +
+    'tray zone, resting on the drop-off table, nearly still (< 0.1 m/s) and NOT touching the machine — the machine has to ' +
+    'let go. Scored on the final distance of the box from the tray (weight 2) and the time it spends placed (weight 3). ' +
+    'Dropping the box on the floor costs a penalty; flinging it out of the cell disqualifies. ' +
+    'Solved when the box stays placed for 2 continuous seconds.',
+  category: 'handling',
+  tags: ['pick-and-place', 'manipulator', 'arm', 'anchored'],
+  difficulty: 3,
+  author: 'Invention Machine',
+  license: 'CC0-1.0',
+  visual: {
+    description: 'A grey pedestal between two wooden tables; a yellow box on the right table and a shallow tray on the left one.',
+    camera: { center: { x: 0, y: 1 }, width: 6.5 },
+    accent: '#d9a441',
+  },
+  world: { bounds: { min: { x: -5, y: -2 }, max: { x: 5, y: 6 } }, gravity: { x: 0, y: -9.81 } },
+  materials: pick(['ground', 'concrete', 'wood', 'cargo']),
+  terrain: [
+    { id: 'floor', shape: { type: 'box', width: 10, height: 1 }, pose: { x: 0, y: -0.5, angle: 0 }, material: 'ground' },
+    { id: 'pedestal', shape: { type: 'box', width: 0.4, height: 0.6 }, pose: { x: 0, y: 0.3, angle: 0 }, material: 'concrete' },
+  ],
+  objects: [
+    { id: 'pickup', label: 'Pick-up table', body: 'static', material: 'wood', shapes: [{ type: 'box', width: 0.8, height: 0.5 }], pose: { x: 1.4, y: 0.25, angle: 0 } },
+    {
+      id: 'dropoff', label: 'Drop-off table with tray', body: 'static', material: 'wood',
+      shapes: [
+        { type: 'box', width: 0.9, height: 0.5 },
+        { type: 'box', width: 0.05, height: 0.15, offset: { x: -0.4, y: 0.325, angle: 0 } },
+        { type: 'box', width: 0.05, height: 0.15, offset: { x: 0.4, y: 0.325, angle: 0 } },
+      ],
+      pose: { x: -1.4, y: 0.25, angle: 0 },
+    },
+    {
+      id: 'box', label: 'Box (3 kg)', body: 'dynamic', material: 'cargo', mass: 3,
+      shapes: [{ type: 'box', width: 0.3, height: 0.3 }], pose: { x: 1.4, y: 0.65, angle: 0 }, tags: ['cargo'],
+    },
+  ],
+  joints: [],
+  regions: [
+    { id: 'tray', label: 'Tray', role: 'target', shape: { type: 'box', width: 0.75, height: 0.35 }, pose: { x: -1.4, y: 0.68, angle: 0 } },
+    { id: 'pick', label: 'Pick-up spot', role: 'start', shape: { type: 'box', width: 0.8, height: 0.4 }, pose: { x: 1.4, y: 0.7, angle: 0 } },
+  ],
+  mounts: [
+    { id: 'base', label: 'Pedestal mount', on: 'ground', position: { x: 0, y: 0.6 }, allowedJoints: ['revolute', 'weld', 'prismatic'], capacity: 2 },
+  ],
+  build: {
+    spawn: { x: 0, y: 1.2, angle: 0 },
+    envelope: { min: { x: -0.85, y: 0.6 }, max: { x: 0.85, y: 2.4 } },
+    allowedParts: ALL_PARTS,
+    allowedJoints: ALL_JOINTS,
+    allowedControllers: ALL_CONTROLLERS,
+    allowMotors: true,
+    allowSensors: true,
+    allowGears: true,
+    limits: { maxParts: 12, maxJoints: 16, maxMass: 60, maxMotors: 4, maxMotorTorque: 300, maxMotorSpeed: 4, maxPower: 800 },
+  },
+  simulation: { duration: 15, timestep: 1 / 120, settleTime: 0.5 },
+  events: [],
+  variations: {
+    count: 4,
+    params: [
+      { path: 'objects[box].pose.x', distribution: { type: 'uniform', min: -0.15, max: 0.15 }, relative: true },
+      { path: 'objects[box].mass', distribution: { type: 'uniform', min: 2, max: 5 } },
+      { path: 'materials.cargo.friction', distribution: { type: 'uniform', min: 0.4, max: 0.8 } },
+    ],
+  },
+  metrics: {
+    boxX: { label: 'Box final x', unit: 'm', expr: { op: 'posX', ref: obj('box') } },
+    gap: { label: 'Final distance to tray', unit: 'm', expr: distTo('box', 'tray') },
+    placedTime: { label: 'Time placed', unit: 's', expr: { op: 'timeWhere', args: [placed] } },
+    peakY: { label: 'Peak box height', unit: 'm', expr: { op: 'maxOver', args: [{ op: 'posY', ref: obj('box') }] } },
+  },
+  objectives: [
+    { id: 'proximity', label: 'Box ends near the tray', unit: 'm', goal: 'minimize', weight: 2, expr: distTo('box', 'tray'), normalize: { worst: 2.6, best: 0 } },
+    { id: 'placed', label: 'Time placed and released', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [placed] }, normalize: { worst: 0, best: 8 } },
+  ],
+  success: { op: 'heldFor', seconds: 2, args: [placed] },
+  penalties: [
+    { id: 'dropped', label: 'Box dropped on the floor', expr: num({ op: 'ever', args: [touching(obj('box'), 'terrain')] }), weight: 0.15 },
+  ],
+  disqualify: [
+    { id: 'box-lost', label: 'Box thrown out of the cell', when: outside('box', -3.5, 3.5, -0.5, 4) },
+    { id: 'machine-lost', label: 'Machine left the cell', when: machineOutside(-4.5, 4.5, -1, 5) },
+  ],
+  difficultyLevels: [
+    { id: 'two-axis', label: 'Two motors only', patch: { build: { limits: { maxMotors: 2 } } } },
+    { id: 'weak', label: 'Weak drives (120 N·m, 300 W)', patch: { build: { limits: { maxMotorTorque: 120, maxPower: 300 } } } },
+  ],
+  reference: { notes: '' },
+};

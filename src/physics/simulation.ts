@@ -511,7 +511,7 @@ export class PhysicsSimulation implements Simulation {
       const shapes = Array.isArray(o.shapes) ? o.shapes : [];
       const type = o.body === 'kinematic' ? 'kinematic' : o.body === 'static' ? 'static' : 'dynamic';
       let area = 0; for (const s of shapes) area += shapeArea(s);
-      const massOverride = type === 'dynamic' && finite(o.mass) && o.mass > 0 && area > 0 ? o.mass : null;
+      const massOverride = finite(o.mass) && o.mass > 0 && area > 0 ? o.mass : null;
       const density = massOverride !== null ? massOverride / area : mat.density;
       let motion: MotionState | null = null;
       let p0 = pose;
@@ -1901,6 +1901,7 @@ export class PhysicsSimulation implements Simulation {
         bodies.push({
           index: i, id: r.id, source: 'machine', partKind: r.part?.kind, shapes: geo ? geo.shapes : [],
           layer: clamp(Math.floor(num(r.part?.layer, 0)), 0, 3), dynamic: true, mass: this.m[i],
+          ...(r.part?.kind === 'gear' && finite(r.part.teeth) ? { teeth: r.part.teeth } : {}),
         });
       } else {
         const o = r.spec!;
@@ -1923,6 +1924,11 @@ export class PhysicsSimulation implements Simulation {
         index: i, id: j.id, source: j.source, kind: j.kind, bodyA: j.a >= 0 ? j.a : -1, bodyB: j.b >= 0 ? j.b : -1,
         anchorA: { x: j.ax, y: j.ay }, anchorB: { x: j.bx, y: j.by }, motorised: !!j.motor || !!j.drive,
         idealised: j.kind === 'spring' || j.kind === 'distance' || j.stiffness > 0,
+        ...(j.kind === 'prismatic' ? { axis: { x: j.axisX, y: j.axisY } } : {}),
+        ...(j.limited ? { limits: [j.lo, j.hi] as [number, number] } : {}),
+        ...(j.kind === 'spring' || j.kind === 'distance' ? { restLength: j.length } : {}),
+        ...(j.kind === 'distance' ? { rope: j.rope } : {}),
+        ...(j.motor ? { maxTorque: j.motor.tauMax } : j.drive ? { maxTorque: j.drive.maxTorque } : {}),
       };
     });
     const mounts = [...this.mountIndex.entries()].map(([id, mt]) => {

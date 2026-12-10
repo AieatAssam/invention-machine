@@ -1,7 +1,7 @@
 # Backlog (dependency-aware)
 
 ## Wave 1 — core modules (parallel, depend only on src/core contracts)
-- [ ] W1-A physics (`src/physics`)
+- [x] W1-A physics (`src/physics`)
 - [x] W1-B genome (`src/genome`)
 - [x] W1-C evolution (`src/evolution`)
 - [x] W1-D challenge schema + expression language + security (`src/challenge`, 3 seed challenges)

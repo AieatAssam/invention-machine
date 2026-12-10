@@ -159,3 +159,32 @@ describe('challenge mechanics', () => {
     sim.dispose();
   });
 });
+
+describe('scene conventions', () => {
+  it('ids, render hints, release honours mass, object mounts', () => {
+    const spec = challenge({
+      objects: [
+        { id: 'shelf', body: 'static', shapes: [{ type: 'box', width: 0.5, height: 0.5 }], pose: { x: 5, y: 3, angle: 0 }, material: 'box', mass: 7 },
+        { id: 'cart', body: 'dynamic', shapes: [{ type: 'box', width: 1, height: 0.3 }], pose: { x: -5, y: 0.15, angle: 0 }, material: 'box' },
+      ],
+      mounts: [{ id: 'm', on: 'ground', position: { x: 0, y: 3 } }, { id: 'om', on: 'cart', position: { x: 0, y: 0.15 } }],
+      events: [{ at: 0.1, type: 'releaseObject', object: 'shelf' }],
+    });
+    const g = genome([wheel('g1', 0, 3, 0.3, { kind: 'gear', teeth: 24 } as never), beam('arm', -5, 0.8, 1, 0.05, { angle: Math.PI / 2 })], [
+      revolute('j', 'mount:m', 'g1', 0, 0, 0, 0, { limits: [-1, 1], motor: { mode: 'velocity', maxTorque: 1e9, maxSpeed: 1, controller: 'c' } } as Partial<JointGene>),
+      revolute('k', 'mount:om', 'arm', 0, 0, -0.5, 0),
+    ], { controllers: [{ id: 'c', kind: 'constant', value: 0 }] });
+    const sim = createSimulation(spec, g, { seed: 1 });
+    expect(sim.integrity).toEqual([]);
+    expect(sim.scene.bodies[0]).toMatchObject({ id: 'g1', teeth: 24 });
+    expect(sim.scene.joints[0]).toMatchObject({ id: 'j', bodyA: -1, anchorA: { x: 0, y: 3 }, limits: [-1, 1], maxTorque: 5000 });
+    expect(sim.scene.joints[1]).toMatchObject({ id: 'k', bodyA: 3, anchorA: { x: 0, y: 0.15 } });
+    run(sim, 60);
+    expect(sim.probe.mass('object:shelf')).toBeCloseTo(7, 4);
+    expect(sim.probe.kinematics('object:shelf')!.vy).toBeLessThan(-1);
+    const arm = sim.probe.kinematics('part:arm')!;
+    expect(arm.x).toBeCloseTo(-5, 1); // pinned to the cart mount
+    expect(sim.integrity).toEqual([]);
+    sim.dispose();
+  });
+});

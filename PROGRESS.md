@@ -9,3 +9,4 @@
 - Integration seams: real engine = `src/app/services/realServices.ts` exporting `createLabServices()` (auto-discovered); renderers injected in `src/main.tsx` via `<App renderers={{main, mini}}/>`; editor = `src/editor/index.ts` exporting `Workshop`, `ChallengeEditor`.
 - Wave 2 launched: 4 challenge-library agents, integration agent, editor/workshop agent. Registry: `src/challenges/index.ts` (ALL_CHALLENGES).
 - W1-E viz done (LabViewport, Canvas2D fallback, MiniViewport, renderThumbnail, sceneFromGenome). Added optional render hints to SceneBody/SceneJoint (teeth, axis, limits, restLength, rope, maxTorque) — physics should emit them (follow-up).
+- W1-A physics done (54 tests; ~25k steps/s on 6-part car; custom servo motors with exact energy accounting; gear velocity coupling; integrity monitor). Wave 1 complete. Launched: adversarial testing agent, algorithm-comparison experiments agent.
