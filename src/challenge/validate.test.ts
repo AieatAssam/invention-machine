@@ -176,6 +176,9 @@ describe('semantic rejection', () => {
     ['part by id (ids are unknown to challenges)', 'part:wheel', /invalid format/],
     ['whitespace', 'part:# 1', /invalid format/],
     ['other ref kinds', 'tag:cargo', /invalid format/],
+    // The simulator also resolves these two, but they are not part of the documented format: the validator is the authority.
+    ['object: prefix (use the bare object id)', 'object:crate', /invalid format/],
+    ['"random" (only disableMotor.motor / breakJoint.joint take "random")', 'random', /unknown object "random"/],
     ['unknown object', 'nope', /unknown object "nope"/],
   ])('event target rejected: %s', (_name, target, msg) => {
     for (const ev of [{ at: 1, type: 'impulse', target, impulse: { x: 1, y: 0 } }, { at: 1, type: 'force', target, force: { x: 1, y: 0 }, duration: 1 }]) {

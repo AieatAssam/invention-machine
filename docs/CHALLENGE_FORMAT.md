@@ -117,6 +117,8 @@ Every id is checked: an unknown id is an error with the JSON path and a suggesti
 
 `{at, type, …}` with `at` in scored seconds: `impulse {target, impulse, jitter?}`, `force {target, force, duration}`, `disableMotor {motor: index|"random"}`, `breakJoint {joint: index|"random"}`, `setGravity {gravity}`, `setWind {wind}`, `removeObject {object}`, `releaseObject {object}` (static → dynamic), `setMotion {object (kinematic), motion|null}`. `target` is an object id, `"machine"` (applied to every part in proportion to its mass: pure translation, no torque) or `"part:#k"` — the k-th part of the evolved machine in genome order, `0 ≤ k < 40` (`GENOME_LIMITS.maxParts`; no leading zeros), applied at that part's centre of mass only, so an off-centre push rotates the machine through its joints. Challenges cannot know part ids, hence the index form; a machine with fewer than k + 1 parts is not affected, and the validator warns when `k ≥ build.limits.maxParts` (the event could never act).
 
+These three forms are the whole format for `target`; **the challenge validator is the authority**. The simulator's internal reference resolver is more lenient (it also resolves e.g. `"random"`, `"object:<id>"`, `"part:<id>"`, `"tag:<tag>"`), but those are implementation details, not part of the format: the validator rejects them, so a challenge that uses them will not load. Write a bare object id instead of `"object:<id>"`; `"random"` is accepted only by `disableMotor.motor` and `breakJoint.joint`.
+
 ## 9. Variations and difficulty levels
 
 **Variations** make evaluation robust: `variations.count` (0–8) sampled variants, each param `{path, distribution, relative?}`:
