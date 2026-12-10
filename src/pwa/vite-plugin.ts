@@ -52,6 +52,9 @@ export function serviceWorkerPlugin(opts: ServiceWorkerPluginOptions = {}): Plug
     configResolved(c) {
       config = c;
     },
+    buildStart() {
+      onDemandFiles.clear();
+    },
     // Runs for the main (app) build only — worker sub-builds do not use the app's plugins, so the
     // worker's own copy of a module is never matched here and stays precached.
     generateBundle(_options, bundle) {
