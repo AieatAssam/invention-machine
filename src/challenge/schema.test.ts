@@ -76,6 +76,9 @@ describe('schema ↔ validator agreement (ajv used only in tests)', () => {
     ['bad target path', (s) => { s.objectives[0].expr = { op: 'trackingError', ref: 'machine', path: { type: 'circle', radius: 1 } }; }],
     ['forbidden key in patch', (s) => { s.difficultyLevels = [{ id: 'x', label: 'x', patch: JSON.parse('{"a":{"__proto__":{}}}') }]; }],
     ['bad event motor', (s) => { s.events = [{ at: 0, type: 'disableMotor', motor: 'first' }]; }],
+    ['event target part index out of range', (s) => { s.events = [{ at: 0, type: 'impulse', target: 'part:#40', impulse: { x: 1, y: 0 } }]; }],
+    ['event target part index with leading zero', (s) => { s.events = [{ at: 0, type: 'force', target: 'part:#07', force: { x: 1, y: 0 }, duration: 1 }]; }],
+    ['event target part by id', (s) => { s.events = [{ at: 0, type: 'impulse', target: 'part:wheel', impulse: { x: 1, y: 0 } }]; }],
     ['too many objectives', (s) => { s.objectives = new Array(13).fill(s.objectives[0]); }],
     ['material key', (s) => { s.materials['bad key'] = s.materials[Object.keys(s.materials)[0]]; }],
   ];
@@ -85,6 +88,15 @@ describe('schema ↔ validator agreement (ajv used only in tests)', () => {
       fn(s);
       expect(structOk(s)).toBe(false);
       expect(validateSchema(s)).toBe(false);
+    }
+  });
+
+  it('event targets "part:#0" … "part:#39": both accept', () => {
+    for (const target of ['part:#0', 'part:#9', 'part:#10', 'part:#39', 'machine']) {
+      const s = clone(fixtureSpec()) as any;
+      s.events = [{ at: 0.5, type: 'impulse', target, impulse: { x: 1, y: 0 } }, { at: 1, type: 'force', target, force: { x: 1, y: 0 }, duration: 0.5 }];
+      expect(validateSchema(s), `${target}: ${JSON.stringify(validateSchema.errors?.slice(0, 2))}`).toBe(true);
+      expect(validateChallenge(s).ok, target).toBe(true);
     }
   });
 

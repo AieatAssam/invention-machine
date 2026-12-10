@@ -1,15 +1,18 @@
 import type { ChallengeSpec, Expr } from '../../../core';
 import {
-  ALL_CONTROLLERS, ALL_JOINTS, AUTHOR, MAT, abs, add, and, fractionWhere, ge, jointPos, lt, machineOutside, max, min, mul, omega, rms, sub, time,
+  ALL_CONTROLLERS, ALL_JOINTS, AUTHOR, MAT, abs, add, and, delta, fractionWhere, ge, gt, jointPos, lt, machineOutside, max, min, mul, omega, rms, sub, time,
 } from '../automation/kit';
 
-const QA: Expr = jointPos('axle-a');
-const QB: Expr = jointPos('axle-b');
+/** Wheel rotations since scoring began (running delta): whatever happens while the machine settles onto the rims does not count. */
+const QA: Expr = delta(jointPos('axle-a'));
+const QB: Expr = delta(jointPos('axle-b'));
 /** How far wheel A lags behind a conservative 1.5 rad/s stall line (penalises locking or overloading the driver). */
 const STALL: Expr = max(0, sub(mul(time, 1.5), abs(QA)));
 /** Phase error between the wheels, either direction of rotation, plus the stall deficit. */
 const ERR: Expr = add(min(abs(sub(QA, QB)), abs(add(QA, QB))), STALL);
 const SPEED_ERR: Expr = abs(sub(abs(omega('object:wheel-a')), abs(omega('object:wheel-b'))));
+/** Speeds match while A is actually turning (two jammed wheels "match" at zero speed — that earns nothing). */
+const SPEED_MATCH: Expr = and(lt(SPEED_ERR, 0.1), gt(abs(omega('object:wheel-a')), 0.3));
 
 const wheel = (id: string, label: string, x: number, color: string) => ({
   id, label, body: 'dynamic' as const, material: color, mass: 5,
@@ -40,8 +43,9 @@ export const sync: ChallengeSpec = {
   description:
     'Wheel A (left) is driven in bursts: 3 rad/s for 2 s, then it coasts for 1 s, repeatedly. Wheel B (right, 1.6 m away) carries a 1.5 N·m ' +
     'friction load. Build a coupling above them (the build zone starts just above the wheel tops) so that B turns exactly with A: an idler wheel pressed against both rims, a chain of ' +
-    'friction rollers or any other contact drive. Either direction of B counts. Scoring: coarse RMS phase error (20 → 0.5 rad), fine RMS phase ' +
-    'error (0.5 → 0.02 rad) and the fraction of time the two wheel speeds match within 0.1 rad/s. Wheel A must keep turning: any shortfall below an ' +
+    'friction rollers or any other contact drive. Either direction of B counts. Phase is measured from the start of the scored run, so ' +
+    'settling onto the rims is free. Scoring: coarse RMS phase error (20 → 0.5 rad), fine RMS phase ' +
+    'error (0.5 → 0.02 rad) and the fraction of time the two wheel speeds match within 0.1 rad/s while A turns (> 0.3 rad/s). Wheel A must keep turning: any shortfall below an ' +
     'average of 1.5 rad/s is added to the phase error, so braking A does not help. Solved when the RMS phase error is below 0.08 rad and the speeds ' +
     'match at least 80 % of the time.',
   category: 'precision',
@@ -93,15 +97,15 @@ export const sync: ChallengeSpec = {
     angleB: { label: 'Wheel B rotation', unit: 'rad', expr: QB },
     phaseError: { label: 'Phase error (incl. stall)', unit: 'rad', expr: ERR },
     rmsError: { label: 'RMS phase error', unit: 'rad', expr: rms(ERR) },
-    speedMatch: { label: 'Fraction of time speeds match', expr: fractionWhere(lt(SPEED_ERR, 0.1)) },
+    speedMatch: { label: 'Fraction of time speeds match', expr: fractionWhere(SPEED_MATCH) },
     stall: { label: 'Wheel A stall deficit (final)', unit: 'rad', expr: STALL },
   },
   objectives: [
     { id: 'coarse', label: 'RMS phase error (coarse)', unit: 'rad', goal: 'minimize', weight: 1, expr: rms(ERR), normalize: { worst: 20, best: 0.5 } },
     { id: 'fine', label: 'RMS phase error (fine)', unit: 'rad', goal: 'minimize', weight: 2, expr: rms(min(ERR, 0.5)), normalize: { worst: 0.5, best: 0.02 } },
-    { id: 'speed', label: 'Fraction of time speeds match (±0.1 rad/s)', goal: 'maximize', weight: 1, expr: fractionWhere(lt(SPEED_ERR, 0.1)), normalize: { worst: 0.1, best: 0.9 } },
+    { id: 'speed', label: 'Fraction of time speeds match (±0.1 rad/s)', goal: 'maximize', weight: 1, expr: fractionWhere(SPEED_MATCH), normalize: { worst: 0.1, best: 0.9 } },
   ],
-  success: and(lt(rms(ERR), 0.08), ge(fractionWhere(lt(SPEED_ERR, 0.1)), 0.8)),
+  success: and(lt(rms(ERR), 0.08), ge(fractionWhere(SPEED_MATCH), 0.8)),
   penalties: [],
   disqualify: [{ id: 'machine-lost', label: 'Machine left the cell', when: machineOutside(-2.5, -1, 3.5, 3.5) }],
   difficultyLevels: [

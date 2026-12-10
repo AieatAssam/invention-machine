@@ -16,7 +16,7 @@ import { buildCostEnv, challengeExprCost, describeCostDriver } from './expr/cost
 import { buildExprEnv } from './expr/compile';
 import { applyMergePatch } from './mergePatch';
 import { normalizeChallenge } from './normalize';
-import { CHALLENGE_PACK_HEAD_S, CHALLENGE_SPEC_S, DEFS } from './specSchema';
+import { CHALLENGE_PACK_HEAD_S, CHALLENGE_SPEC_S, DEFS, partIndexTarget } from './specSchema';
 import { getNumberAt, parseSpecPath } from './specPath';
 import { didYouMean, hasOwn, listPreview, utf8Length, type ValidationIssue } from './util';
 
@@ -283,7 +283,12 @@ function semantic(s: ChallengeSpec, issues: ValidationIssue[], checkLevels: bool
     const p = `$.events[${i}]`;
     if (e.at > s.simulation.duration) warn(`${p}.at`, `event at ${e.at}s is after the end of the run (${s.simulation.duration}s) and never fires`);
     switch (e.type) {
-      case 'impulse': case 'force': objRef(`${p}.target`, e.target, ['machine']); break;
+      case 'impulse': case 'force': {
+        const k = partIndexTarget(e.target);
+        if (k < 0) objRef(`${p}.target`, e.target, ['machine']);
+        else if (k >= s.build.limits.maxParts) warn(`${p}.target`, `"${e.target}" addresses part ${k}, but build.limits.maxParts is ${s.build.limits.maxParts}, so no machine has that part and the event never has an effect`, `Use an index below ${s.build.limits.maxParts} (parts are counted from 0 in genome order).`);
+        break;
+      }
       case 'removeObject': objRef(`${p}.object`, e.object); break;
       case 'releaseObject':
         if (objRef(`${p}.object`, e.object) && objects.get(e.object)!.body === 'dynamic') warn(`${p}.object`, `object "${e.object}" is already dynamic`);

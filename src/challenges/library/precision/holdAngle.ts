@@ -1,6 +1,6 @@
 import type { ChallengeSpec, Expr } from '../../../core';
 import {
-  ALL_CONTROLLERS, ALL_JOINTS, AUTHOR, MAT, abs, and, fractionWhere, ge, iff, jointPos, meanOver, clamp, lt, machineOutside, maxOver, min, rms, sub, time,
+  ALL_CONTROLLERS, ALL_JOINTS, AUTHOR, MAT, abs, and, between, fractionWhere, ge, iff, or, jointPos, meanOver, clamp, lt, machineOutside, maxOver, min, rms, sub, time,
 } from '../automation/kit';
 
 const Q: Expr = jointPos('vane-axle');
@@ -8,6 +8,10 @@ const Q: Expr = jointPos('vane-axle');
 const SP: Expr = iff(lt(time, 4), 0, iff(lt(time, 8), 0.7, 0.2));
 const ERR: Expr = min(abs(sub(Q, SP)), 1.5);
 const WITHIN: Expr = lt(ERR, 0.03);
+/** The second after each setpoint step (and after the start) is transition time: no machine can jump the vane 0.7 rad instantly. */
+const TRANSIENT: Expr = or(lt(time, 1), between(time, 4, 5), between(time, 8, 9));
+/** Steady-state error: the tracking error outside the transition windows (gusts included). */
+const SETTLED_ERR: Expr = iff(TRANSIENT, 0, ERR);
 
 const gusts = (down: number, up: number) => [
   { at: 2.5, type: 'force' as const, target: 'vane', force: { x: 0, y: -down }, duration: 0.4 },
@@ -33,7 +37,7 @@ export const holdAngle: ChallengeSpec = {
     '(0 rad) for t < 4 s, at +0.7 rad for 4–8 s and at +0.2 rad for 8–12 s. Gust forces press the vane down at 2.5 s and 10.5 s and lift it at 6.5 s. ' +
     'Push it, prop it, crank it: the machine has no grip on the vane, only contact. Scoring: coarse RMS angle error (from 1.4 rad, the vane left on its stop, down to 0.2), fine RMS ' +
     'error (0.3 rad down to 0.01) and the fraction of time within ±0.03 rad of the current setpoint. Angle sensors allow closed-loop control. ' +
-    'Solved when the RMS error is below 0.05 rad and the vane is within ±0.03 rad at least 75 % of the time.',
+    'Solved when the steady-state RMS error (excluding the first second after the start and after each setpoint step) is below 0.05 rad and the vane is within ±0.03 rad at least 75 % of the time.',
   category: 'precision',
   tags: ['orientation', 'setpoint-tracking', 'disturbance-rejection', 'closed-loop', 'lever'],
   difficulty: 4,
@@ -88,6 +92,7 @@ export const holdAngle: ChallengeSpec = {
     angle: { label: 'Vane angle', unit: 'rad', expr: Q },
     error: { label: 'Angle error', unit: 'rad', expr: ERR },
     rmsError: { label: 'RMS angle error', unit: 'rad', expr: rms(ERR) },
+    settledRms: { label: 'RMS steady-state error (transitions excluded)', unit: 'rad', expr: rms(SETTLED_ERR) },
     within: { label: 'Fraction within ±0.03 rad', expr: fractionWhere(WITHIN) },
     peakError: { label: 'Peak error after 1 s', unit: 'rad', expr: maxOver(iff(lt(time, 1), 0, ERR)) },
   },
@@ -97,7 +102,7 @@ export const holdAngle: ChallengeSpec = {
     { id: 'within', label: 'Fraction within ±0.03 rad', goal: 'maximize', weight: 2, expr: fractionWhere(WITHIN), normalize: { worst: 0.34, best: 0.9 } },
     { id: 'lift', label: 'Mean vane angle (clamped to the setpoint range)', unit: 'rad', goal: 'maximize', weight: 0.5, expr: meanOver(clamp(Q, -1.2, 0.7)), normalize: { worst: -1.2, best: 0.3 } },
   ],
-  success: and(lt(rms(ERR), 0.05), ge(fractionWhere(WITHIN), 0.75)),
+  success: and(lt(rms(SETTLED_ERR), 0.05), ge(fractionWhere(WITHIN), 0.75)),
   penalties: [],
   disqualify: [{ id: 'machine-lost', label: 'Machine left the cell', when: machineOutside(-2.5, -1, 4.5, 4.5) }],
   difficultyLevels: [

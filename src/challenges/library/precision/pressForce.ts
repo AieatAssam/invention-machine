@@ -26,8 +26,9 @@ export const pressForce: ChallengeSpec = {
   description:
     'A steel anvil on the right is a load cell: it measures the total contact force your machine applies to it. Follow the force schedule ' +
     '60 N for t < 4 s, 140 N for 4–8 s, 100 N for 8–12 s. Your machine is built in the bay to the left (a pivot bracket overhangs the anvil). ' +
-    'Weight alone gives a constant force, so you need an actuator whose push you can schedule: a lever driven by a torque-limited motor, a spring ' +
-    'compressed by a screw-like slider, or a closed loop on a contact-force sensor. Scoring: coarse RMS force error (105 → 35 N), fine RMS error ' +
+    'Weight alone gives a constant force, so you need an actuator whose push you can schedule. Note that a stalled servo always ends up at its ' +
+    'torque limit, so the push must go through compliance: a position servo that winds up a torsional spring (series-elastic actuator), a sliding ' +
+    'counterweight on a lever, or a closed loop on a joint-angle sensor across a spring. Scoring: coarse RMS force error (105 → 10 N), fine RMS error ' +
     '(35 → 2 N) and the fraction of time within ±8 N of the setpoint. A small shaping term rewards the fraction of time the press touches the anvil at all. Hammering is penalised: each newton of peak force above 400 N costs 0.0002 (capped at 0.2). ' +
     'Solved when the RMS error is below 10 N and the force is in band at least 70 % of the time.',
   category: 'precision',
@@ -83,7 +84,7 @@ export const pressForce: ChallengeSpec = {
     meanForce: { label: 'Mean force', unit: 'N', expr: meanOver(F) },
   },
   objectives: [
-    { id: 'coarse', label: 'RMS force error (coarse)', unit: 'N', goal: 'minimize', weight: 1, expr: rms(ERR), normalize: { worst: 105, best: 35 } },
+    { id: 'coarse', label: 'RMS force error (coarse)', unit: 'N', goal: 'minimize', weight: 1, expr: rms(ERR), normalize: { worst: 105, best: 10 } },
     { id: 'fine', label: 'RMS force error (fine)', unit: 'N', goal: 'minimize', weight: 2, expr: rms(min(ERR, 35)), normalize: { worst: 35, best: 2 } },
     { id: 'band', label: 'Fraction within ±8 N', goal: 'maximize', weight: 2, expr: fractionWhere(IN_BAND), normalize: { worst: 0.34, best: 0.9 } },
     { id: 'contact', label: 'Fraction of time pressing (> 5 N)', goal: 'maximize', weight: 0.3, expr: fractionWhere(gt(F, 5)), normalize: { worst: 0, best: 0.95 } },

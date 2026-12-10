@@ -1,13 +1,23 @@
 import {
-  abs, always, and, box, define, div, fractionWhere, gt, iff, jp, js, lt, m, machineOutside, mats, meanOver, min, or, pose, rig, shaft, std, time, v,
+  abs, always, and, box, define, div, fractionWhere, ge, gt, iff, integral, jp, js, lt, m, machineOutside, mats, meanOver, max, min, mul, num, or, pose, rig, shaft, sqrt, sub, time, v,
 } from '../transmission/kit';
 
 const w = js('shaft');
 const meanW = meanOver(abs(w));
-/** Coefficient of variation of shaft speed; a slow or stalled shaft counts as maximally unsteady. */
-const cv = iff(lt(meanW, 1.5), 3, div(std(w), meanW, 3));
-const stalled = fractionWhere(lt(abs(w), 0.5));
 const SETTLE_IN = 4;
+/**
+ * Speed statistics over the running phase only (t ≥ 4 s): the spin-up from rest is not "unsteadiness".
+ * (Before 2026-12-10 the CV used std over the whole run, so even a perfect flywheel scored CV ≈ 0.45 from
+ * its own spin-up transient and success was unreachable.)
+ */
+const running = num(ge(time(), SETTLE_IN));
+const window = max(integral(running), 0.1);
+const runMean = div(integral(mul(abs(w), running)), window);
+const runSq = div(integral(mul(w, w, running)), window);
+const runStd = sqrt(sub(runSq, mul(runMean, runMean)));
+/** Coefficient of variation of shaft speed while running; a slow or stalled shaft counts as maximally unsteady. */
+const cv = iff(lt(runMean, 1.5), 3, div(runStd, runMean, 3));
+const stalled = fractionWhere(lt(abs(w), 0.5));
 
 const shaftRig = shaft({ id: 'shaft', x: 0, y: 1.1, radius: 0.1, mass: 2, pin: 0.08, drive: { speed: 6, maxTorque: 25, onTime: 0.8, offTime: 1.4 }, load: { viscous: 0.4, coulomb: 1.5 }, label: 'Drive shaft', hubCapacity: 3 });
 
@@ -52,7 +62,9 @@ export const energyFlywheel = define({
   },
   metrics: {
     mean: { label: 'Mean shaft speed', unit: 'rad/s', expr: meanW },
-    cv: { label: 'Speed variation std/mean', expr: cv },
+    runMean: { label: 'Mean shaft speed after 4 s', unit: 'rad/s', expr: runMean },
+    runTime: { label: 'Running window', unit: 's', expr: window },
+    cv: { label: 'Speed variation std/mean (after 4 s)', expr: cv },
     stalled: { label: 'Fraction of time nearly stalled', expr: stalled },
     turns: { label: 'Total rotation', unit: 'rad', expr: jp('shaft') },
     mass: { label: 'Flywheel mass', unit: 'kg', expr: m('mass') },

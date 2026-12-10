@@ -22,7 +22,7 @@ export const civilUnevenGap = define({
     'lower) and one on top of the rock. Build a passive bridge (no motors). A 20 kg wheel rolls down from the high ' +
     'right bank and must reach the low left bank; at t = 5 s a 50 kg block drops onto mid-span. Scored on how far the ' +
     'wheel travels toward the left bank (nothing if it ever drops into the gap), on keeping the block up, and on low ' +
-    'bridge mass. Solved when the wheel reaches the left bank and the block is still above the gap edge.',
+    'bridge mass (counted only once the wheel is past mid-span). Solved when the wheel reaches the left bank and the block is still above the gap edge.',
   category: 'civil',
   tags: ['bridge', 'irregular', 'asymmetric', 'structure'],
   difficulty: 3,
@@ -75,7 +75,9 @@ export const civilUnevenGap = define({
   objectives: [
     { id: 'crossing', label: 'Wheel progress to the low bank', unit: 'm', goal: 'maximize', weight: 3, expr: progress, normalize: { worst: 0, best: 8 } },
     { id: 'block', label: 'Block held up', unit: 'm', goal: 'maximize', weight: 2, expr: posY('object:block'), normalize: { worst: -5, best: 0.2 } },
-    { id: 'economy', label: 'Bridge mass', unit: 'kg', goal: 'minimize', weight: 0.5, expr: m('mass'), normalize: { worst: 120, best: 15 } },
+    // mass only counts once the wheel got past mid-span without dropping (a flimsy build that carries nothing must not
+    // collect the economy term)
+    { id: 'economy', label: 'Bridge mass (once the wheel is past mid-span)', unit: 'kg', goal: 'minimize', weight: 0.5, expr: iff(gt(progress, 4.25), m('mass'), 120), normalize: { worst: 120, best: 15 } },
   ],
   success: and(inRegion('object:roller', 'left-bank'), gt(posY('object:block'), -0.5)),
   penalties: [

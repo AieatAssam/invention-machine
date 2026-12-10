@@ -1,5 +1,5 @@
 import {
-  and, box, define, gt, iff, lt, m, machineOutside, mats, min, or, pose, posX, posY, speed, timeWhere, v, abs,
+  and, box, define, gt, iff, lt, m, machineOutside, mats, min, or, pose, posX, posY, speed, timeWhere, v, abs, valueAt,
 } from '../transmission/kit';
 
 const capY = posY('object:cap');
@@ -18,7 +18,8 @@ export const civilLightTower = define({
   description:
     'Three anchor mounts sit on flat ground. At t = 1.5 s a 15 kg cap stone is released from 3.2 m above the middle ' +
     'anchor. Build a passive tower (beams, plates, polygons; pinned, welded or tied — no motors) that catches the cap ' +
-    'and holds it high. Scored on the cap\'s final height, the time it rests above 2.5 m, and the tower mass (counted ' +
+    'and holds it high. Scored on the cap\'s final height, the time it rests above 2.5 m, how tall the tower stands just ' +
+    'before the release (a small stepping-stone term), and the tower mass (counted ' +
     'only while the cap ends above 2.4 m, so stubby builds cannot win on economy). Joints overstressed beyond 20 kN ' +
     'cost a penalty. Solved when the cap ends above 2.7 m, at rest, on a tower of at most 12 kg.',
   category: 'civil',
@@ -60,6 +61,10 @@ export const civilLightTower = define({
   objectives: [
     { id: 'height', label: 'Cap final height', unit: 'm', goal: 'maximize', weight: 3, expr: min(capY, 3), normalize: { worst: 0.1, best: 2.9 } },
     { id: 'held', label: 'Time held above 2.5 m', unit: 's', goal: 'maximize', weight: 1, expr: timeWhere(capHeld), normalize: { worst: 0, best: 7 } },
+    // Shaping (stepping stone): how tall the structure stands just before the cap is released. Random builds are
+    // short and floppy, so "catch it high" alone gave almost no gradient (GA 20x32: 0.135 -> 0.219). Small weight: a
+    // tall stick that does not catch the cap scores far below any real catch.
+    { id: 'standing', label: 'Tower height standing at release', unit: 'm', goal: 'maximize', weight: 0.75, expr: min(valueAt(1.4, m('maxY')), 3.05), normalize: { worst: 0.6, best: 3 } },
     { id: 'mass', label: 'Tower mass (when holding)', unit: 'kg', goal: 'minimize', weight: 1.5, expr: iff(gt(capY, 2.4), m('mass'), 60), normalize: { worst: 40, best: 4 } },
   ],
   success: and(gt(capY, 2.7), lt(speed('object:cap'), 0.2), lt(m('mass'), 12)),

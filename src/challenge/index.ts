@@ -16,6 +16,7 @@ export {
   shapeAabb, polygonProblem, ALLOWED_TIMESTEPS, PACK_MAX_JSON_BYTES,
 } from './validate';
 export type { ChallengeValidationResult, PackValidationResult, ValidateOptions } from './validate';
+export { EVENT_TARGET_PATTERN, PART_INDEX_TARGET_PATTERN, partIndexTarget } from './specSchema';
 
 // defaults
 export { normalizeChallenge, createBlankChallenge, STANDARD_MATERIALS, DEFAULT_BUILD_LIMITS } from './normalize';

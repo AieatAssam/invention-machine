@@ -8,6 +8,26 @@ import { TARGET_PATH_S } from './expr/ops';
 import { FORBIDDEN_KEYS, ID_PATTERN, RESERVED_IDS } from './util';
 
 const L = CHALLENGE_LIMITS;
+
+/**
+ * Event targets (impulse / force) may also address the k-th part of the evolved machine as `part:#k`
+ * (challenges cannot know part ids). k is a plain decimal index 0 … GENOME_LIMITS.maxParts − 1.
+ */
+export const PART_INDEX_TARGET_PREFIX = 'part:#';
+/** Matches `part:#k` for 0 ≤ k ≤ 39 = GENOME_LIMITS.maxParts − 1 (no leading zeros, no sign); a literal on purpose
+ *  (no RegExp construction from data — see security.test.ts); validate.test.ts pins it to GENOME_LIMITS.maxParts. */
+export const PART_INDEX_TARGET_PATTERN = /^part:#(?:[0-9]|[1-3][0-9])$/;
+/** Event target: an id (object id or "machine") or `part:#k`. */
+export const EVENT_TARGET_PATTERN = /^(?:[A-Za-z0-9_][A-Za-z0-9_-]{0,63}|part:#(?:[0-9]|[1-3][0-9]))$/;
+/** Part index of a `part:#k` event target, or -1. */
+export function partIndexTarget(target: string): number {
+  return PART_INDEX_TARGET_PATTERN.test(target) ? Number(target.slice(PART_INDEX_TARGET_PREFIX.length)) : -1;
+}
+const eventTargetS = str(64, {
+  min: 1, pattern: EVENT_TARGET_PATTERN,
+  doc: `Object id, "machine" (every part, in proportion to its mass), or "part:#k" (the k-th part of the evolved machine, 0 ≤ k < ${GENOME_LIMITS.maxParts}).`,
+  patternHint: `Use an object id (e.g. "crate"), "machine", or "part:#k" with 0 ≤ k < ${GENOME_LIMITS.maxParts} (e.g. "part:#0").`,
+});
 /** Magnitude cap for coordinates (m). */
 export const COORD_MAX = 10000;
 
@@ -122,8 +142,8 @@ const buildS = obj({
 const at = num({ min: 0, max: L.maxDuration, doc: 'Scored time (s).' });
 const force = obj({ x: num({ min: -1e6, max: 1e6 }), y: num({ min: -1e6, max: 1e6 }) }, ['x', 'y']);
 const eventS = tagged('type', {
-  impulse: obj({ at, type: lit('impulse'), target: idRefS('Object id or "machine".'), impulse: force, jitter: num({ min: 0, max: Math.PI }) }, ['at', 'type', 'target', 'impulse']),
-  force: obj({ at, type: lit('force'), target: idRefS('Object id or "machine".'), force, duration: num({ gt: 0, max: L.maxDuration }) }, ['at', 'type', 'target', 'force', 'duration']),
+  impulse: obj({ at, type: lit('impulse'), target: eventTargetS, impulse: force, jitter: num({ min: 0, max: Math.PI }) }, ['at', 'type', 'target', 'impulse']),
+  force: obj({ at, type: lit('force'), target: eventTargetS, force, duration: num({ gt: 0, max: L.maxDuration }) }, ['at', 'type', 'target', 'force', 'duration']),
   disableMotor: obj({ at, type: lit('disableMotor'), motor: alt('a motor index or "random"', [int({ min: 0, max: 79 }), lit('random')]) }, ['at', 'type', 'motor']),
   breakJoint: obj({ at, type: lit('breakJoint'), joint: alt('a joint index or "random"', [int({ min: 0, max: 79 }), lit('random')]) }, ['at', 'type', 'joint']),
   setGravity: obj({ at, type: lit('setGravity'), gravity: obj({ x: num({ min: -100, max: 100 }), y: num({ min: -100, max: 100 }) }, ['x', 'y']) }, ['at', 'type', 'gravity']),

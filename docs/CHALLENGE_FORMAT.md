@@ -115,7 +115,7 @@ Every id is checked: an unknown id is an error with the JSON path and a suggesti
 
 ## 8. Events
 
-`{at, type, …}` with `at` in scored seconds: `impulse {target, impulse, jitter?}`, `force {target, force, duration}`, `disableMotor {motor: index|"random"}`, `breakJoint {joint: index|"random"}`, `setGravity {gravity}`, `setWind {wind}`, `removeObject {object}`, `releaseObject {object}` (static → dynamic), `setMotion {object (kinematic), motion|null}`. `target` is an object id or `"machine"`.
+`{at, type, …}` with `at` in scored seconds: `impulse {target, impulse, jitter?}`, `force {target, force, duration}`, `disableMotor {motor: index|"random"}`, `breakJoint {joint: index|"random"}`, `setGravity {gravity}`, `setWind {wind}`, `removeObject {object}`, `releaseObject {object}` (static → dynamic), `setMotion {object (kinematic), motion|null}`. `target` is an object id, `"machine"` (applied to every part in proportion to its mass: pure translation, no torque) or `"part:#k"` — the k-th part of the evolved machine in genome order, `0 ≤ k < 40` (`GENOME_LIMITS.maxParts`; no leading zeros), applied at that part's centre of mass only, so an off-centre push rotates the machine through its joints. Challenges cannot know part ids, hence the index form; a machine with fewer than k + 1 parts is not affected, and the validator warns when `k ≥ build.limits.maxParts` (the event could never act).
 
 ## 9. Variations and difficulty levels
 

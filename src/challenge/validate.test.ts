@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { CHALLENGE_LIMITS, type ChallengeSpec } from '../core';
+import { CHALLENGE_LIMITS, GENOME_LIMITS, type ChallengeSpec } from '../core';
 import { SEED_CHALLENGES } from '../challenges/seed';
 import {
-  createBlankChallenge, normalizeChallenge, parseChallengeJson, parsePackJson, validateChallenge, validatePack,
+  createBlankChallenge, normalizeChallenge, parseChallengeJson, parsePackJson, partIndexTarget, validateChallenge, validatePack,
   type ValidationIssue,
 } from './index';
 import { fixtureSpec } from './testkit';
@@ -142,6 +142,57 @@ describe('semantic rejection', () => {
   it('issues carry JSON paths into expressions', () => {
     const e = mutate((s) => { s.objectives[0].expr = { op: 'add', args: [1, { op: 'posX', ref: 'object:nope' }] }; });
     expect(e[0].path).toBe('$.objectives[0].expr.args[1].ref');
+  });
+
+  it('event targets: object id, "machine" and "part:#k" (0 ≤ k < GENOME_LIMITS.maxParts) are accepted', () => {
+    const last = GENOME_LIMITS.maxParts - 1;
+    for (const target of ['crate', 'machine', 'part:#0', 'part:#7', `part:#${last}`]) {
+      const s = clone(fixtureSpec()) as any;
+      s.build.limits.maxParts = GENOME_LIMITS.maxParts;
+      s.events = [
+        { at: 0.5, type: 'impulse', target, impulse: { x: 10, y: 0 } },
+        { at: 1, type: 'force', target, force: { x: 0, y: 50 }, duration: 0.5 },
+      ];
+      const r = validateChallenge(s);
+      expect(r.ok, `${target}: ${JSON.stringify(r.issues)}`).toBe(true);
+      expect(r.issues.filter((i) => i.path.startsWith('$.events')), target).toEqual([]);
+      expect(r.spec!.events.map((e: any) => e.target)).toEqual([target, target]);
+    }
+    // the literal pattern is pinned to the global part limit
+    for (let k = 0; k < GENOME_LIMITS.maxParts; k++) expect(partIndexTarget(`part:#${k}`)).toBe(k);
+    expect(partIndexTarget(`part:#${GENOME_LIMITS.maxParts}`)).toBe(-1);
+    expect(partIndexTarget('part:#12')).toBe(12);
+    expect(partIndexTarget('part:#012')).toBe(-1);
+    expect(partIndexTarget('crate')).toBe(-1);
+  });
+
+  it.each<[string, string, RegExp]>([
+    ['index at the global part limit', `part:#${GENOME_LIMITS.maxParts}`, /invalid format/],
+    ['huge index', 'part:#99999999', /invalid format/],
+    ['negative index', 'part:#-1', /invalid format/],
+    ['leading zero', 'part:#01', /invalid format/],
+    ['fractional index', 'part:#1.5', /invalid format/],
+    ['missing index', 'part:#', /invalid format/],
+    ['part by id (ids are unknown to challenges)', 'part:wheel', /invalid format/],
+    ['whitespace', 'part:# 1', /invalid format/],
+    ['other ref kinds', 'tag:cargo', /invalid format/],
+    ['unknown object', 'nope', /unknown object "nope"/],
+  ])('event target rejected: %s', (_name, target, msg) => {
+    for (const ev of [{ at: 1, type: 'impulse', target, impulse: { x: 1, y: 0 } }, { at: 1, type: 'force', target, force: { x: 1, y: 0 }, duration: 1 }]) {
+      const e = mutate((s) => { s.events = [ev]; });
+      expect(e.some((i) => msg.test(i.message) && i.path === '$.events[0].target'), JSON.stringify(e)).toBe(true);
+    }
+  });
+
+  it('warns when "part:#k" is beyond the challenge\'s own maxParts (the event could never act)', () => {
+    const s = clone(fixtureSpec()) as any;
+    s.build.limits.maxParts = 6;
+    s.events = [{ at: 1, type: 'impulse', target: 'part:#6', impulse: { x: 1, y: 0 } }];
+    const r = validateChallenge(s);
+    expect(r.ok).toBe(true);
+    expect(r.issues.some((i) => i.severity === 'warning' && i.path === '$.events[0].target' && /maxParts is 6/.test(i.message))).toBe(true);
+    s.events[0].target = 'part:#5';
+    expect(validateChallenge(s).issues.filter((i) => i.path.startsWith('$.events'))).toEqual([]);
   });
 
   it('warnings do not fail validation', () => {

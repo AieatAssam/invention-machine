@@ -19,8 +19,8 @@ export const civilOffCentreLoad = define({
   title: 'Off-Centre Load',
   summary: 'Keep a 3 m deck level and up while a 120 kg load lands near one end.',
   description:
-    'A 15 kg, 3 m deck rests 1.2 m above the ground with five attachment points underneath; three ground anchors are ' +
-    'available below. At t = 1 s a 120 kg block drops onto the deck 1 m right of centre. Build a passive support ' +
+    'A 15 kg, 3 m deck rests 1.2 m above the ground with five pinned lugs underneath; three pinned ground footings are ' +
+    'available below (pins carry no moment, so a lone post is a hinge: the support must be triangulated). At t = 1 s a 120 kg block drops onto the deck 1 m right of centre. Build a passive support ' +
     'structure (no motors) that keeps the deck high and level. Scored on deck tilt (time-averaged after the drop; a ' +
     'collapsed deck counts as 0.3 rad), on the time the deck stays above 0.95 m with the load on it, on mean deck height (partial credit for ' +
     'a sagging support), and on structure mass. Solved when the deck never tilts more than 2° after t = 2 s, stays above 1.1 m and still carries the load.',
@@ -38,8 +38,11 @@ export const civilOffCentreLoad = define({
   joints: [],
   regions: [],
   mounts: [
-    ...[-1.4, -0.7, 0, 0.7, 1.4].map((x, i) => ({ id: `deck-${i + 1}`, label: `Deck point ${i + 1}`, on: 'deck', position: v(x, -0.05), allowedJoints: ['revolute' as const, 'weld' as const], capacity: 2 })),
-    ...[-1.2, 0, 1.2].map((x, i) => ({ id: `ground-${i + 1}`, label: `Ground anchor ${i + 1}`, on: 'ground', position: v(x, 0.06), allowedJoints: ['revolute' as const, 'weld' as const], capacity: 2 })),
+    // Pinned connections only (deck lugs and footings carry no moment): a single welded column used to hold the deck
+    // perfectly level on its own (rigid bodies do not bend), which solved the brief trivially. With pins the support
+    // must be triangulated (e.g. an A-frame plus a prop, or two posts and a diagonal).
+    ...[-1.4, -0.7, 0, 0.7, 1.4].map((x, i) => ({ id: `deck-${i + 1}`, label: `Deck lug ${i + 1}`, on: 'deck', position: v(x, -0.05), allowedJoints: ['revolute' as const, 'distance' as const], capacity: 2 })),
+    ...[-1.2, 0, 1.2].map((x, i) => ({ id: `ground-${i + 1}`, label: `Ground footing ${i + 1}`, on: 'ground', position: v(x, 0.06), allowedJoints: ['revolute' as const, 'distance' as const], capacity: 3 })),
   ],
   build: {
     spawn: pose(0, 0.6), envelope: { min: v(-1.6, 0.03), max: v(1.6, 1.23) },

@@ -41,7 +41,18 @@ anything "behind" something else on another layer passes through it freely.
 | solver iterations | 6 per step (Rapier default is 4) |
 | sleeping | disabled — every body is simulated every step |
 | CCD | continuous collision detection on dynamic bodies with smallest dimension < 0.25 m |
+| speculative contacts | contacts are predicted between colliders closer than a per-step distance = 1.25 × (the two largest body surface sweeps (\|v\| + \|ω\|·bounding radius)·dt this step, pending impulses and gravity included), clamped to [0.02 m, 0.5 m] (Rapier's default is a fixed 0.02 m) |
 | settle phase | `settleTime` seconds before scoring: motors, controllers, drives, events and kinematic motions are inactive; `probe.time` is negative |
+
+The speculative-contact distance matters for fast, thick bodies (too thick for
+CCD): with Rapier's fixed 0.02 m, a 0.7 × 0.5 m plate swung at 3 m/s and 9 rad/s
+moved 6.7 cm per step at its corner and ended up to 6.5 cm inside a static wall
+before the solver saw the contact, and a machine landing at ≈ 4 m/s entered the
+floor by 2.4 cm, after which the depenetration of its jointed parts created
+≈ 700 J (flagged `energy-gain`). With the adaptive distance such impacts stay
+within ≈ 2 mm of the surface (pure translation, rotation and both at 1/60 and
+1/240 s are covered by `src/physics/integrity.test.ts`). Cost: ≈ 5–10 %
+evaluation time.
 
 Rapier is an impulse-based, iterative solver. Joints are therefore slightly
 compliant under large loads (rigid distance joints show ≈1–3 % transient length
@@ -92,7 +103,7 @@ the applied torque is known exactly every step:
   (unconditionally stable; the integral term removes steady-state droop under load).
 - position mode: an outer loop ω* = clamp(15 s⁻¹·(q* − q), ±maxSpeed) on top.
 - maxTorque / maxSpeed are the minimum of the gene, the challenge limit and the global genome limit.
-- **Power cap** (`maxPower`): all motor torques are scaled each step so the predicted Σ|τ·ω| ≤ maxPower, with a measured-power feedback backstop. Transient overshoot of a few percent is possible.
+- **Power cap** (`maxPower`): all motor torques are scaled each step so the predicted Σ|τ·ω| ≤ maxPower (gear-transmitted torque included), divided by a trust factor ≥ 1 that jumps to the last measured/predicted ratio and relaxes back, with a measured-power feedback backstop. The torque is fixed at the start of a step, so the cap is **predictive, not a hard per-step bound**: when a contact changes a motor joint's speed within the step (a wheel landing or slipping, an impact), the measured step power τ·Δq/dt can exceed maxPower on that step. Measured (deterministic test sets): random Sprint machines ≤ 1.06 × (200 genomes, settled 1 s); three-motor geared vehicles settled before actuation ≤ 1.13 × on every step; the same vehicles when the motors start *while the wheels are landing* up to ≈ 2.2 × on a single step (a step > 1.05 × occurs on < 0.5 % of steps, never more than 2 consecutive steps; the 0.1 s moving average stayed ≤ 1.0 × maxPower in these sets). There is no systematic overshoot, and energyBudget accounting is exact.
 - **Energy budget** (`energyBudget`): motors are throttled to the remaining budget and cut out permanently when it is spent (allowed spring pre-load energy counts against it).
 - Servos have finite bandwidth: driving very large reflected inertias they converge over several steps.
 
@@ -173,7 +184,16 @@ wind-up); the energy budget, power cap and pre-load rules close the
 measures progress as the *smaller* of the rearmost-point and COM advance so
 throwing a part forward or toppling over scores nothing).
 
-Known gaps: the thresholds are heuristics. A cleverly slow exploit that stays
+Known gaps: the thresholds are heuristics. Joints (welds included) are solved
+as slightly compliant constraints, so after a hard impact a jointed machine can
+regain part of the energy the impact removed within the next step (a spurious
+partial rebound: e.g. −201 J on the impact step, +29 J on the next; for about a
+quarter of random machines in a 1 m drop test some step gains > 20 J this way,
+always below the pre-impact level). The windowed energy check deliberately
+treats such a dip-and-partial-rebound within 0.1 s as legitimate; gains above
+the recent level are flagged. More solver iterations reduce the rebound (12
+iterations halve it) but make same-layer parts held overlapping by joints pump
+more energy, so the default stays 6. A cleverly slow exploit that stays
 within the 15 % energy tolerance would not be flagged; joint reaction forces are
 reconstructed, so `breakForce` and `peakJointForce` are approximate in closed
 kinematic loops.
