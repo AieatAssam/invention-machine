@@ -5,9 +5,9 @@ const DECK_SHAPES = [{ type: 'box' as const, width: 1.0, height: 0.12 }, { type:
 /** Machine COM inside the deck zone that rides on the platform, and its height above the deck plate's centre line. */
 const onDeck = inRegion('machine', 'deck-zone');
 const height = sub(M('comY'), posY('object:platform'));
-const balanced = and(onDeck, gt(height, 0.6), gt(M('uprightness'), 0.85));
-/** Stepping stone: on deck and roughly upright with the COM at least 40 cm up. */
-const steady = and(onDeck, gt(height, 0.4), gt(M('uprightness'), 0.7));
+const balanced = and(onDeck, gt(height, 0.5), gt(M('uprightness'), 0.85));
+/** Stepping stone: on deck and roughly upright with the COM at least 35 cm up. */
+const steady = and(onDeck, gt(height, 0.35), gt(M('uprightness'), 0.7));
 /** Seconds balanced during the last (diagonal) phase, t ≥ 12 s. */
 const lastPhase = timeWhere(and(balanced, ge(time, 12)));
 
@@ -18,12 +18,12 @@ export const roboBalancePlatform = spec({
   description:
     'A narrow 1.0 m kinematic deck hangs over a pit. It has a rubber-coated surface and a 12 cm coaming (lip) on each side. It sways sideways ' +
     '(±0.3 m, 0.6 Hz, peak ~0.45 g), at t = 6 s switches to heaving up and down (±0.12 m, 1.2 Hz, ~0.7 g), and at t = 12 s to a diagonal ' +
-    'sway (±0.25 m, 0.72 Hz, ~0.5 g). The machine must stay on the deck with its centre of mass held high (≥ 60 cm above the deck plate\'s centre ' +
+    'sway (±0.25 m, 0.72 Hz, ~0.5 g). The machine must stay on the deck with its centre of mass held high (≥ 50 cm above the deck plate\'s centre ' +
     'line) and its main (heaviest) body upright. A flat pancake is stable but scores nothing. A tall, narrow machine slides and tips over within seconds. ' +
     'Ways to survive: brace a foot against both lips, carry the height on a light mast rather than a heavy top, or balance actively ' +
     '(tilt, speed and joint-angle sensors feed neurons and servos). ' +
-    'Score: seconds balanced (on deck, COM ≥ 60 cm up, uprightness ≥ 0.85), seconds steady (on deck, uprightness ≥ 0.7, COM ' +
-    'only ≥ 40 cm up — a stepping stone) and mean COM height while on deck. Solved when the machine never leaves the deck, is balanced for at ' +
+    'Score: seconds balanced (on deck, COM ≥ 50 cm up, uprightness ≥ 0.85), seconds steady (on deck, uprightness ≥ 0.7, COM ' +
+    'only ≥ 35 cm up — a stepping stone) and mean COM height while on deck. Solved when the machine never leaves the deck, is balanced for at ' +
     'least 14 of the 18 s, and is balanced for at least 5 of the 6 s of the last (diagonal) phase. ' +
     'Variations change the three motion amplitudes and the deck grip. Falling off the deck into the pit ends the run with fitness for ' +
     'the time balanced so far; leaving the world disqualifies.',
@@ -74,7 +74,7 @@ export const roboBalancePlatform = spec({
   },
   objectives: [
     { id: 'balanced', label: 'Time balanced', unit: 's', goal: 'maximize', weight: 3, expr: timeWhere(balanced), normalize: { worst: 0, best: 18 } },
-    { id: 'steady', label: 'Time steady (COM ≥ 40 cm, uprightness ≥ 0.7)', unit: 's', goal: 'maximize', weight: 1, expr: timeWhere(steady), normalize: { worst: 0, best: 18 } },
+    { id: 'steady', label: 'Time steady (COM ≥ 35 cm, uprightness ≥ 0.7)', unit: 's', goal: 'maximize', weight: 1, expr: timeWhere(steady), normalize: { worst: 0, best: 18 } },
     { id: 'height', label: 'Mean COM height on deck', unit: 'm', goal: 'maximize', weight: 1, expr: meanOver(mul(height, num(onDeck))), normalize: { worst: 0, best: 1.0 } },
   ],
   success: and(always(onDeck), ge(timeWhere(balanced), 14), ge(lastPhase, 5)),

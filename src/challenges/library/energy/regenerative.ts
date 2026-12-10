@@ -2,7 +2,7 @@ import {
   add, and, box, define, delta, div, gt, iff, jp, lt, m, machineOutside, mats, max, maxOver, min, mul, neg, pose, speed, v,
 } from '../transmission/kit';
 
-const DROP = 60;
+const DROP = 40;
 const RISE = 20;
 const descent = neg(jp('drop'));
 const released = mul(DROP * 9.81, max(descent, 0));
@@ -11,17 +11,17 @@ const gained = mul(RISE * 9.81, max(jp('rise'), 0));
 const recovered = iff(lt(descent, 0.3), 0, div(gained, add(released, max(0, neg(delta(m('potentialEnergy')))))));
 
 /**
- * Recover energy from a descending load: a 60 kg weight is released and sinks
+ * Recover energy from a descending load: a 40 kg weight is released and sinks
  * up to 1.2 m; the invention should use it to raise a 20 kg riser, keeping
- * as much of the released energy as possible (a lever / balance ratio of
- * about 3:1 is ideal; slamming into the end stops wastes it).
+ * as much of the released energy as possible (the riser must rise about
+ * 1.2 times the dropper's fall for a good recovery; slamming into the end stops wastes it).
  */
 export const energyRegenerative = define({
   id: 'energy-regenerative',
   title: 'Regenerative Drop',
-  summary: 'Let a 60 kg weight sink and use it to raise a 20 kg weight, recovering as much energy as possible.',
+  summary: 'Let a 40 kg weight sink and use it to raise a 20 kg weight, recovering as much energy as possible.',
   description:
-    'Two vertical guides stand 1.6 m apart. At t = 1 s a 60 kg weight on the left is released and may sink up to ' +
+    'Two vertical guides stand 1.6 m apart. At t = 1 s a 40 kg weight on the left is released and may sink up to ' +
     '1.2 m; a 20 kg riser on the right (with a lifting lug on its left side) can rise up to 3 m. Build a passive mechanism (no motors) — a lever on one ' +
     'of the fulcrum mounts, a linkage, a seesaw — that lets the descent lift the riser. Recovered fraction = riser ' +
     'potential energy gained ÷ (dropper potential energy released + any potential energy your machine loses), counted ' +
@@ -36,7 +36,7 @@ export const energyRegenerative = define({
   materials: mats('ground', 'steel'),
   terrain: [{ id: 'floor', shape: box(8, 0.5), pose: pose(1, -0.25), material: 'ground' }],
   objects: [
-    { id: 'dropper', label: 'Dropper (60 kg)', body: 'static', material: 'steel', mass: DROP, shapes: [box(0.35, 0.3)], pose: pose(0, 1.55), tags: ['load'] },
+    { id: 'dropper', label: 'Dropper (40 kg)', body: 'static', material: 'steel', mass: DROP, shapes: [box(0.35, 0.3)], pose: pose(0, 1.55), tags: ['load'] },
     { id: 'riser', label: 'Riser (20 kg)', body: 'dynamic', material: 'steel', mass: RISE, shapes: [box(0.3, 0.25), { type: 'box', width: 0.35, height: 0.06, offset: { x: -0.3, y: 0.09, angle: 0 } }], pose: pose(1.6, 0.25), tags: ['load'] },
   ],
   joints: [
@@ -47,7 +47,7 @@ export const energyRegenerative = define({
   mounts: [
     { id: 'drop-pin', label: 'Dropper pin', on: 'dropper', position: v(0.2, 0), allowedJoints: ['revolute', 'distance'], capacity: 2 },
     { id: 'rise-pin', label: 'Riser pin', on: 'riser', position: v(-0.18, 0), allowedJoints: ['revolute', 'distance'], capacity: 2 },
-    { id: 'fulcrum-a', label: 'Fulcrum A', on: 'ground', position: v(0.4, 1.0), allowedJoints: ['revolute'], capacity: 2 },
+    { id: 'fulcrum-a', label: 'Fulcrum A', on: 'ground', position: v(0.55, 1.0), allowedJoints: ['revolute'], capacity: 2 },
     { id: 'fulcrum-b', label: 'Fulcrum B', on: 'ground', position: v(0.6, 0.6), allowedJoints: ['revolute'], capacity: 2 },
     { id: 'fulcrum-c', label: 'Fulcrum C', on: 'ground', position: v(0.8, 1.3), allowedJoints: ['revolute'], capacity: 2 },
   ],
@@ -64,7 +64,7 @@ export const energyRegenerative = define({
     count: 3,
     params: [
       { path: 'objects[riser].mass', distribution: { type: 'uniform', min: 16, max: 24 } },
-      { path: 'objects[dropper].mass', distribution: { type: 'uniform', min: 52, max: 68 } },
+      { path: 'objects[dropper].mass', distribution: { type: 'uniform', min: 34, max: 46 } },
     ],
   },
   metrics: {

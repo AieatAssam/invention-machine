@@ -9,7 +9,7 @@ const HOLE_X = 3.0; // socket centre
 const DEPTH = 0.3; // hole depth below the bench top
 const CH = 0.12; // chamfer: 12 cm wide, 8 cm deep on each side
 /** Angular error from vertical (a symmetric peg: period π). */
-const TILT = angleErr(angle(PEG), Math.PI / 2, Math.PI);
+const TILT = angleErr(angle(PEG), 0, Math.PI);
 const POS_ERR = dist(PEG, 'region:seat');
 const seated: Expr = and(inRegion(PEG, 'seat'), lt(TILT, 0.2), lt(speed(PEG), 0.1));
 
@@ -80,7 +80,7 @@ export const assemble: ChallengeSpec = {
   ],
   build: {
     spawn: { x: 2.0, y: 0.6, angle: 0 },
-    envelope: { min: { x: 0.9, y: 0 }, max: { x: 2.8, y: 1.3 } },
+    envelope: { min: { x: 0.9, y: 0 }, max: { x: 3.4, y: 1.3 } },
     allowedParts: ['beam', 'plate', 'wheel', 'polygon', 'weight'],
     allowedJoints: ALL_JOINTS,
     allowedControllers: ALL_CONTROLLERS,

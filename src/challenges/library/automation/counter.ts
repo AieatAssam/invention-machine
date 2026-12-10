@@ -84,7 +84,7 @@ export const counter: ChallengeSpec = {
     'a token or the machine out of the cell disqualifies.',
   category: 'automation',
   tags: ['counting', 'ratchet', 'indexing', 'passive', 'detent'],
-  difficulty: 3,
+  difficulty: 2,
   ...AUTHOR,
   visual: {
     description: 'Golden tokens drop from a hopper down a short wooden chute into a pit; a brass six-spoke counter wheel with a steel pawl on top stands beside the drop.',
