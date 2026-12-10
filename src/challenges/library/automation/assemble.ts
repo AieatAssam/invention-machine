@@ -8,8 +8,8 @@ const PEG = 'object:peg';
 const HOLE_X = 3.0; // socket centre
 const DEPTH = 0.3; // hole depth below the bench top
 const CH = 0.12; // chamfer: 12 cm wide, 8 cm deep on each side
-/** Angular error from vertical (a symmetric peg: period π). */
-const TILT = angleErr(angle(PEG), 0, Math.PI);
+/** Angular error from head-up vertical (the peg has a head, so upside down is wrong: period 2π). */
+const TILT = angleErr(angle(PEG), 0, 2 * Math.PI);
 const POS_ERR = dist(PEG, 'region:seat');
 const seated: Expr = and(inRegion(PEG, 'seat'), lt(TILT, 0.2), lt(speed(PEG), 0.1));
 
@@ -31,32 +31,34 @@ const TERRAIN = (width: number): TerrainSpec[] => {
 };
 
 /**
- * Peg-in-hole assembly. A 0.5 m peg stands upright on the bench, 1.1 m from a
- * socket: a vertical hole 0.17 m wide (2.5 cm clearance each side) and 0.3 m
- * deep sunk into the bench, with 45°-ish chamfered lips. The machine must move
+ * Peg-in-hole assembly. A 0.5 m headed peg stands upright on the bench, 1.1 m
+ * from a socket: a vertical hole 0.17 m wide (2.5 cm clearance each side) and
+ * 0.3 m deep sunk into the bench, with chamfered lips. The machine must move
  * the peg along the bench without toppling it and guide it down into the hole,
- * fully seated and upright. Scored on the FINAL pose error (peg centre vs the
- * seated position, tilt from vertical while near the socket) and time seated.
+ * shank first, fully seated and upright (the head keeps an upside-down peg out).
+ * Scored on the FINAL pose error (peg centre vs the seated position, tilt from
+ * head-up vertical while near the socket) and time seated.
  */
 export const assemble: ChallengeSpec = {
   formatVersion: 1,
   id: 'auto-peg-in-hole',
   title: 'Peg in Hole',
-  summary: 'Slide a standing 0.5 m peg along the bench without toppling it and guide it down into a chamfered socket with 2.5 cm clearance.',
+  summary: 'Slide a standing headed peg along the bench without toppling it and guide it shank-first into a chamfered socket with 2.5 cm clearance.',
   description:
-    'A 1 kg steel peg (0.12 × 0.5 m) stands upright on the assembly bench. 1.1 m to its right a socket is sunk into the bench: a ' +
-    'vertical hole 0.17 m wide and 0.3 m deep whose lips are chamfered (12 cm wide, 8 cm deep). Build a machine that carries or pushes ' +
-    'the peg to the socket without toppling it — a tall peg pushed high tips over, one pushed low slides — and guides it down the ' +
-    'chamfer into the hole until it is fully seated and upright. A mount at the foot of the peg and one above its path are provided. ' +
-    'Scoring uses the final relative pose: distance from the peg centre to its seated position, tilt from vertical (counted only when ' +
-    'the peg is within 0.4 m of the seat), and the time the peg rests seated (inside the seat, tilt below 11°, still). Solved when the ' +
-    'peg stays seated for 2 continuous seconds. Losing the peg or the machine out of the cell disqualifies.',
+    'A 1 kg steel peg (a 0.12 × 0.5 m shank with a 0.2 m wide head) stands upright on the assembly bench. 1.1 m to its right a socket ' +
+    'is sunk into the bench: a vertical hole 0.17 m wide and 0.3 m deep whose lips are chamfered (12 cm wide, 8 cm deep). Build a ' +
+    'machine that carries or pushes the peg to the socket without toppling it — a peg pushed over the chamfer tends to trip and fall ' +
+    'across the hole — and guides it down into the hole until it is fully seated, upright and head up (the head does not fit the ' +
+    'hole). A mount at bench level left of the peg and a pivot above its path are provided; the build envelope reaches over the ' +
+    'socket. Scoring uses the final relative pose: distance from the peg centre to its seated position, tilt from head-up vertical ' +
+    '(counted only when the peg is within 0.4 m of the seat), and the time the peg rests seated (inside the seat, tilt below 11°, ' +
+    'still). Solved when the peg stays seated for 2 continuous seconds. Losing the peg or the machine out of the cell disqualifies.',
   category: 'automation',
   tags: ['assembly', 'insertion', 'peg-in-hole', 'pose', 'manipulation'],
   difficulty: 3,
   ...AUTHOR,
   visual: {
-    description: 'A steel peg stands on a grey bench; to the right a dark socket fixture with a chamfered hole is sunk into the bench.',
+    description: 'A headed steel peg stands on a grey bench; to the right a dark socket fixture with a chamfered hole is sunk into the bench.',
     camera: { center: { x: 2.3, y: 0.3 }, width: 4.5 },
     accent: '#8d99a6',
   },
@@ -66,7 +68,8 @@ export const assemble: ChallengeSpec = {
   objects: [
     {
       id: 'peg', label: 'Peg (1 kg)', body: 'dynamic', material: 'steel', mass: 1,
-      shapes: [{ type: 'box', width: 0.12, height: 0.5 }], pose: { x: 1.9, y: 0.25, angle: 0 }, tags: ['part'],
+      shapes: [{ type: 'box', width: 0.12, height: 0.5 }, { type: 'box', width: 0.2, height: 0.05, offset: { x: 0, y: 0.275, angle: 0 } }],
+      pose: { x: 1.9, y: 0.25, angle: 0 }, tags: ['part'],
     },
   ],
   joints: [],
@@ -125,6 +128,6 @@ export const assemble: ChallengeSpec = {
     baselineFitness: 0,
     targetFitness: 0.9,
     notes:
-      'Redesigned (v2): v1 laid the peg flat 1.3 m from a socket standing on the bench with the envelope (min y 0.45) above the peg, so it had to be picked up and stood upright first (GA 0.12-0.27, no reference). Now the peg stands upright and the socket is sunk into the bench: the task is a guided slide-and-drop insertion. Hand-built reference (reference.test.ts): a tall pusher plate on a slow position-servo slider from the low mount keeps the peg upright while sliding it over the chamfer; it drops into the hole.',
+      'Redesigned (v2): v1 laid the peg flat 1.3 m from a socket standing on the bench with the envelope (min y 0.45) above the peg, so it had to be picked up and stood upright first (GA 0.12-0.27, no reference). Now the peg stands upright (with a head, so it must go in shank first) and the socket is sunk into the bench: a guided slide-and-drop insertion. Hand-built reference (reference.test.ts): a 0.45 m tall pusher plate on a 0.2 m/s position-servo slider from the bench mount, plus a stop wall hung from the overhead pivot just past the socket; the peg trips on the chamfer, leans on the stop and drops in upright (all five variations seated). Without the stop it falls across the hole. GA 20x32 seed 1 reached success on the nominal variation only, by flicking the peg end over end into the socket during the first second (fails the four variations).',
   },
 };

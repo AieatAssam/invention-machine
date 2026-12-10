@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { ChallengeSpec, ControllerGene, Genome, JointGene, PartGene } from '../../../core';
 import { evaluateGenome, genomeContextFor } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
-import { corner, counter, elevator, feeder, orient, spacing } from './index';
+import { assemble, corner, counter, elevator, feeder, orient, spacing } from './index';
 
 const MAT = { density: 20, friction: 0.9, restitution: 0.05, layer: 0 };
 
@@ -226,6 +226,26 @@ function counterRef(casing = true): Genome {
   return machine(counter, casing ? 'counter-ref' : 'counter-no-casing', parts, joints, []);
 }
 
+/**
+ * Pusher and stop. A 0.45 m tall plate on a slow (0.2 m/s) position-servo slider from the bench mount pushes the peg
+ * upright along the bench; a stop wall hung from the overhead pivot stands just past the socket (left face at
+ * x 3.12 m). When the peg's foot trips on the chamfer it leans on the stop instead of falling across the hole, and
+ * drops in shank first. With `stop = false` the peg falls over at the hole.
+ */
+function assembleRef(stop = true): Genome {
+  const W = 0.24, H = 0.45, px = 1.7 - W / 2, py = 0.015 + H / 2, SX = 3.14, SB = 0.1;
+  const arm = beam('arm', { x: 2.28, y: 1.1 }, { x: SX + 0.02, y: 1.1 });
+  const wall: PartGene = { id: 'stop', kind: 'plate', ...MAT, friction: 0.2, restitution: 0, x: SX, y: (SB + 1.12) / 2, angle: 0, width: 0.04, height: 1.12 - SB };
+  return machine(assemble, stop ? 'peg-ref' : 'peg-no-stop', [
+    { id: 'pusher', kind: 'plate', ...MAT, friction: 0.3, restitution: 0, x: px, y: py, angle: 0, width: W, height: H },
+    ...(stop ? [arm, wall] : []),
+  ], [
+    { id: 'slide', kind: 'prismatic', a: { mount: 'pusher' }, b: { part: 'pusher' }, anchorA: { x: 0, y: 0 }, anchorB: { x: 1.62 - px, y: 0.06 - py },
+      axis: { x: 1, y: 0 }, limits: [0, 1.28], motor: { mode: 'position', maxTorque: 80, maxSpeed: 0.2, controller: 'push' } },
+    ...(stop ? [weldToMount('fix-arm', 'overhead', { x: 2.3, y: 1.1 }, arm), weldAt('fix-stop', arm, wall, { x: SX, y: 1.1 })] : []),
+  ], [{ id: 'push', kind: 'sequence', loop: false, steps: [{ duration: 0.2, value: -1 }, { duration: 30, value: 1 }] }]);
+}
+
 describe('automation reference solutions (hand-built genomes)', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -296,5 +316,18 @@ describe('automation reference solutions (hand-built genomes)', () => {
     expect(r.valid).toBe(true);
     expect(r.score.success).toBe(false);
     expect(r.score.metrics.error as number).toBeGreaterThan(1);
+  }, 60_000);
+
+  it('auto-peg-in-hole: a slow pusher and a stop wall past the socket seat the peg upright (solved)', () => {
+    const r = run(assemble, assembleRef());
+    expect(r.score.metrics.seated as number).toBeGreaterThan(4);
+    expect(r.fitness).toBeGreaterThan(0.9);
+  }, 60_000);
+
+  it('auto-peg-in-hole: the pusher alone tips the peg over at the hole', () => {
+    const r = evaluateGenome(realRuntimeDeps, assemble, assembleRef(false), { seed: 1 });
+    expect(r.valid).toBe(true);
+    expect(r.score.success).toBe(false);
+    expect(r.score.metrics.seated).toBe(0);
   }, 60_000);
 });

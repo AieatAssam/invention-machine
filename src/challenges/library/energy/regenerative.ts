@@ -47,7 +47,7 @@ export const energyRegenerative = define({
   mounts: [
     { id: 'drop-pin', label: 'Dropper pin', on: 'dropper', position: v(0.2, 0), allowedJoints: ['revolute', 'distance'], capacity: 2 },
     { id: 'rise-pin', label: 'Riser pin', on: 'riser', position: v(-0.18, 0), allowedJoints: ['revolute', 'distance'], capacity: 2 },
-    { id: 'fulcrum-a', label: 'Fulcrum A', on: 'ground', position: v(0.55, 1.0), allowedJoints: ['revolute'], capacity: 2 },
+    { id: 'fulcrum-a', label: 'Fulcrum A', on: 'ground', position: v(0.65, 1.0), allowedJoints: ['revolute'], capacity: 2 },
     { id: 'fulcrum-b', label: 'Fulcrum B', on: 'ground', position: v(0.6, 0.6), allowedJoints: ['revolute'], capacity: 2 },
     { id: 'fulcrum-c', label: 'Fulcrum C', on: 'ground', position: v(0.8, 1.3), allowedJoints: ['revolute'], capacity: 2 },
   ],
