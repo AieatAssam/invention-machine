@@ -244,3 +244,50 @@ Findings:
   it holds, but the COM drops to 0.46 m. A 60 cm threshold was tried: the passive reference still passed, but evolution went flat
   (0.052 → 0.152), so the threshold went back to 50 cm.
 - Unverified: GA runs are luck-dependent here (seed 1 vs seed 2 differ by 2×). The rough-sea level has no reference.
+
+## Part 7 update 2: energy-regenerative redesigned and proven (2026-12-10)
+
+Files: `src/challenges/library/energy/regenerative.ts` (spec, id unchanged), `src/challenges/library/energy/references.test.ts`
+(+3 tests). Tests: `npx vitest run src/challenges/library/energy`: 3 files, **42 passed**. `npx tsc --noEmit -p .`: no errors.
+
+Why the old spec was unsolvable: pins on two vertical slides cannot share a rigid lever on a fixed fulcrum (the lever end moves on
+an arc). The steel feet also jammed a contact lever: the contact point has to slide along the tilted lever, and friction (combined
+μ ≈ 0.77 against a default machine part) wedged it at 8 cm of drop. That was found in the first probe of the new layout.
+
+| | old | new |
+|---|---|---|
+| layout | guides 1.6 m apart, pins on the blocks, fulcrums at (0.4, 1.0), (0.6, 0.6), (0.8, 1.3) | guides 2.1 m apart; each block sits on a stem with a frictionless roller foot (r 0.05 m); four fulcrum brackets 1 m up at x = 0.45 / 0.6 / 0.75 / 0.9 (ideal ratios 3.7 / 2.5 / 2.0 / 1.3 : 1); distance-only eyes on both feet |
+| drop | 1.2 m (≈ 706 J) | 0.5 m onto an end stop (≈ 294 J) |
+| riser | rests on its stop; slide 0–3 m | starts unsupported; sinks 0.3 m onto a low stop unless held; slide −0.3 to 1.8 m |
+| variations | riser 16–24 kg, dropper 52–68 kg (worst-case mass ratio 2.2, below any useful lever ratio) | riser 19–21 kg, dropper 57–63 kg |
+| energy metrics | hard-coded 60 / 20 kg | use the varied object masses |
+| hold at height | — | passive: a dropper resting on its stop outweighs the riser on the lever |
+| objectives | recovered (3, best 0.75), final height (1, 0–2.2), peak (0.5), still (0.5) | recovered (3, best 0.85), final height (1, −0.3 to 1.2 m), reach shaping (0.5: how far right the machine reaches, plus touching each block), still (0.5) |
+| success | recovered > 0.6, rise > 1.2 m, still | recovered > 0.7, rise > 1.0 m, still (< 0.1 m/s) |
+| duration / difficulty | 10 s / 3 | 8 s / 2 |
+
+Reference (rounded to 3 dp, real `evaluateGenome`): a 2.4 m × 0.06 m beam (density 20) pinned on fulcrum B at −0.395 rad,
+0.75 m to the dropper side. It touches both feet at the start.
+
+| variation | recovered | riser final rise | fitness | success |
+|---|---|---|---|---|
+| 0 (nominal) | 0.790 | 1.185 m | 0.955 | yes |
+| 1 | 0.791 | 1.187 m | 0.957 | yes |
+| 2 | 0.820 | 1.183 m | 0.976 | yes |
+| 3 | 0.855 | 1.183 m | 0.998 | yes |
+
+Margins: the success threshold (0.70) is 0.09 below the worst reference value. A 0.08 m-thick lever fails variation 3, and so
+does a 60 kg/m² lever (heavier long arm), so this reference is robust to rounding but is not insensitive to every design change.
+
+Baselines (all fail): empty genome (invalid, fitness −1e6); idle 0.3 m stub hanging from fulcrum D: fitness 0.001, recovered 0,
+riser sinks −0.3 m. Wrong ratio (straight lever on fulcrum A, 3.7:1): the dropper stalls after about 0.1 m, recovered 0,
+fitness 0.099 on all 4 variations.
+
+GA (`challenge-lab --gens 20 --pop 32 --seed 1`):
+- Before the shaping changes: 6e-8 → 9.5e-8 (flat).
+- With the reach term and the unsupported riser: 0.039 → 0.075 (still flat). Random levers are short, because the build scale
+  comes from the fulcrum spacing.
+- With the foot eyes added (they widen the mount spread): **0.086 → 0.651**, not solved. The champion is a rod linkage through
+  the eyes: 51 % recovered, riser 0.77 m.
+
+Unverified: whether a rod linkage on the foot eyes can beat the straight lever (no hand-built rod reference); GA on other seeds.

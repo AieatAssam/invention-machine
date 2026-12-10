@@ -8,8 +8,9 @@ import type { ChallengeSpec, Genome, JointGene, PartGene } from '../../../core';
 import { validateChallenge } from '../../../challenge';
 import { evaluateGenome, genomeContextFor } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
-import { beam, genome, plate, weld } from '../transmission/refkit';
+import { beam, genome, pin, plate, weld } from '../transmission/refkit';
 import { energyEfficientLift } from './efficientLift';
+import { energyRegenerative } from './regenerative';
 import { energyStoreSpring } from './storeSpring';
 import { energyVibration } from './vibration';
 
@@ -73,6 +74,23 @@ function twinJacks(): Genome {
   } as Partial<Genome>);
 }
 
+/** Fulcrum bracket x positions of energy-regenerative (all 1 m up); the build spawn is fulcrum B at (0.6, 1.0). */
+const REGEN_FULCRA: Record<string, number> = { 'fulcrum-a': 0.45, 'fulcrum-b': 0.6, 'fulcrum-c': 0.75, 'fulcrum-d': 0.9 };
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
+
+/**
+ * See-saw lever for energy-regenerative: one straight beam (0.06 m thick, density 20 kg/m²) pinned at its fulcrum
+ * bracket, at angle `phi` (rad, negative = dropper side up), reaching `left` m to the dropper side and `right` m to the
+ * riser side of the pin. Every genome number is rounded to 3 decimals.
+ */
+function seeSaw(mount: string, phi: number, left: number, right: number): Genome {
+  const P = { x: REGEN_FULCRA[mount], y: 1.0 }, SP = { x: 0.6, y: 1.0 };
+  const off = (right - left) / 2; // beam centre, measured from the pin along the beam
+  return genome([
+    beam('lever', r3(P.x + off * Math.cos(phi) - SP.x), r3(P.y + off * Math.sin(phi) - SP.y), r3(left + right), 0.06, { angle: r3(phi), density: 20 }),
+  ], [pin('fulcrum', `mount:${mount}`, 'lever', { x: 0, y: 0 }, { x: r3(-off), y: 0 })]);
+}
+
 describe('energy reference solutions', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -96,6 +114,46 @@ describe('energy reference solutions', () => {
     const r = check(energyStoreSpring, twinJacks(), 'all');
     expect(r.score.success).toBe(true);
     expect(r.score.metrics.stored as number).toBeGreaterThan(150);
+  }, 120_000);
+
+  it('energy-regenerative: a 2.5:1 see-saw on fulcrum B recovers > 70 % and holds the riser up on every variation', () => {
+    // Under both roller feet at the start: 0.75 m arm to the dropper, 1.65 m beyond the pin to the riser (2.4 m beam).
+    const g = seeSaw('fulcrum-b', -0.395, 0.75, 1.65);
+    const nominal = check(energyRegenerative, g, 0);
+    expect(nominal.score.success).toBe(true);
+    expect(nominal.score.metrics.recovered as number).toBeGreaterThan(0.75);
+    expect(nominal.fitness).toBeGreaterThan(0.9);
+    const robust = check(energyRegenerative, g, 'all');
+    expect(robust.score.success).toBe(true);
+    expect(robust.fitnessWorst).toBeGreaterThan(0.9);
+    for (let variation = 1; variation <= energyRegenerative.variations.count; variation++) {
+      const r = check(energyRegenerative, g, variation);
+      expect(r.score.success, `variation ${variation}`).toBe(true);
+      expect(r.score.metrics.recovered as number).toBeGreaterThan(0.75);
+      expect(r.score.objectives.height as number).toBeGreaterThan(1.1);
+    }
+  }, 120_000);
+
+  it('energy-regenerative: doing nothing does not solve it (no machine; an idle stub on fulcrum D)', () => {
+    const v = validateChallenge(energyRegenerative);
+    expect(v.ok).toBe(true);
+    const empty = evaluateGenome(realRuntimeDeps, v.spec!, genome([], []), { seed: 1, variation: 0 });
+    expect(empty.score.success).toBe(false);
+    // A 0.3 m beam hanging from fulcrum D touches neither block: the dropper falls freely and the riser sinks onto its stop.
+    const stub = genome([beam('stub', 0.3, -0.15, 0.3, 0.05, { angle: -1.571 })], [pin('hang', 'mount:fulcrum-d', 'stub', { x: 0, y: 0 }, { x: -0.15, y: 0 })]);
+    const r = check(energyRegenerative, stub, 0);
+    expect(r.score.success).toBe(false);
+    expect(r.score.metrics.recovered as number).toBe(0);
+    expect(r.fitness).toBeLessThan(0.1);
+  }, 120_000);
+
+  it('energy-regenerative: a see-saw with the wrong ratio (3.7:1 on fulcrum A) stalls and fails', () => {
+    // Above the 3:1 mass ratio the dropper cannot lift the riser: the lever kicks it up briefly, then jams.
+    const r = check(energyRegenerative, seeSaw('fulcrum-a', -0.507, 0.6, 1.85), 'all');
+    expect(r.score.success).toBe(false);
+    expect(r.fitnessWorst).toBeLessThan(0.3);
+    const nominal = check(energyRegenerative, seeSaw('fulcrum-a', -0.507, 0.6, 1.85), 0);
+    expect(nominal.score.metrics.recovered as number).toBeLessThan(0.1);
   }, 120_000);
 
   it('energy-store-spring: a do-nothing machine (no parts) does not solve it', () => {

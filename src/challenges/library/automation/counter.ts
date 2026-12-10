@@ -6,7 +6,7 @@ import {
 
 const N = 8;
 const STEP = Math.PI / 3; // one tooth pitch: 60°
-const DIAL = { x: 1.25, y: 1.0 };
+const DIAL = { x: 1.25, y: 1.35 };
 const R = 0.2; // ratchet-wheel (hexagon) circumradius
 const RI = R * Math.cos(Math.PI / 6); // inradius: height of the top flat above the axle
 /** Tokens wait in a hopper above the top of a short, gentle chute (held static) and are released bottom-first. */
@@ -17,8 +17,7 @@ const balls: ObjectSpec[] = Array.from({ length: N }, (_, i) => ({
   shapes: [{ type: 'circle', radius: 0.08 }], pose: { x: -0.9 + 0.003 * (i % 3), y: 2.05 + i * 0.19, angle: 0 }, tags: ['token'], color: '#d4a017',
 }));
 /** Hood over the wheel (terrain): left edge, roof height at its centre, bottom of the lip that closes the window top. */
-const HOOD = { left: 0.8, right: 1.75, y: 1.54, lip: 1.38 };
-const POST = { x: 0.75, y: 0.85 };
+const HOOD = { left: 0.8, right: 1.75, y: 1.89, lip: 1.73, sill: 1.37 };
 const SPOKE = 0.12; // spoke length beyond the hexagon corners
 /**
  * Star wheel: a hexagonal core (a flat on top for the detent) with six spokes on its corners, 60° apart. A token
@@ -111,9 +110,10 @@ export const counter: ChallengeSpec = {
     { id: 'hopper-front', shape: { type: 'box', width: 0.06, height: 1.45 }, pose: { x: -0.75, y: 2.85, angle: 0 }, material: 'wood' },
     { id: 'pit-left', shape: { type: 'box', width: 0.1, height: 0.6 }, pose: { x: -0.45, y: 0.3, angle: 0 }, material: 'wood' },
     { id: 'pit-right', shape: { type: 'box', width: 0.1, height: 0.6 }, pose: { x: 2.35, y: 0.3, angle: 0 }, material: 'wood' },
-    // Hood over the counter: tokens falling from above roll off it to the right; the only way in is the side window
-    // on the left, below the lip (y < 1.38 m).
+    // Hood and shroud around the counter: tokens falling from above roll off the hood to the right, tokens flung low
+    // hit the shroud; the only way in is the side window on the left, between the sill (y 1.02 m) and the lip (1.38 m).
     { id: 'hood', label: 'Counter hood', shape: { type: 'box', width: HOOD.right - HOOD.left, height: 0.06 }, pose: { x: (HOOD.left + HOOD.right) / 2, y: HOOD.y, angle: -0.1 }, material: 'wood' },
+    { id: 'shroud', label: 'Counter shroud', shape: { type: 'box', width: 0.04, height: HOOD.sill - 0.15 }, pose: { x: HOOD.left + 0.065, y: (HOOD.sill + 0.15) / 2, angle: 0 }, material: 'wood' },
     { id: 'hood-lip', shape: { type: 'box', width: 0.04, height: 0.16 }, pose: { x: HOOD.left, y: HOOD.lip + 0.08, angle: 0 }, material: 'wood' },
   ],
   objects: [
@@ -126,11 +126,10 @@ export const counter: ChallengeSpec = {
     GUIDE,
   ],
   regions: [
-    { id: 'pit', label: 'Collection pit', role: 'target', shape: { type: 'box', width: 2.7, height: 0.6 }, pose: { x: 0.95, y: 0.3, angle: 0 } },
+    { id: 'pit', label: 'Collection pit', role: 'target', shape: { type: 'box', width: 2.7, height: 1.1 }, pose: { x: 0.95, y: 0.55, angle: 0 } },
   ],
   mounts: [
     { id: 'chute-lip', label: 'Pivot below the chute lip', on: 'ground', position: { x: 0.12, y: 1.55 }, capacity: 2 },
-    { id: 'post', label: 'Post below the hood window', on: 'ground', position: { x: POST.x, y: POST.y }, capacity: 2 },
   ],
   build: {
     spawn: { x: 0.6, y: 1.3, angle: 0 },
