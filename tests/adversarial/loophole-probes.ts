@@ -170,5 +170,6 @@ export const KNOWN_LOOPHOLES: Record<string, string> = {
   'robo-passive-walker': 'a single 0.1 m plate scores 0.667: the fixed 20 N·s start impulse launches a ~1 kg machine 16 m down the slope',
   'auto-distributor': 'three static plates welded to the mounts score 0.667 (balls bounce into bins without any switching mechanism)',
   'robo-balance-platform': 'a passive 1.3 × 0.95 m block (heavy-block, fitness 0.916) reaches SUCCESS: wide + tall enough for COM ≥ 45 cm and upright without any active balancing',
+  'energy-vibration': 'a single loose 0.1 m plate scores 0.78 nominal / 0.67 robust: the unmodified frame only reaches RMS 0.13 m/s, far below the normalize.worst of 0.35 m/s',
   'civil-even-pads': 'a single rigid heavy block scores 0.665 (rigid bodies share load perfectly; no stiffness/strength model)',
 };

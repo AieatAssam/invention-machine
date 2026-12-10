@@ -121,8 +121,10 @@ function MachineOverview({ g }: { g: Genome }) {
         <div><dt>Parts</dt><dd>{g.parts.length}</dd></div><div><dt>Joints</dt><dd>{g.joints.length}</dd></div>
         <div><dt>Motors</dt><dd>{motorCount(g)}</dd></div><div><dt>Mass</dt><dd>{genomeMass(g).toFixed(1)}<small>kg</small></dd></div>
       </dl>
-      {(g.sensors.length > 0 || g.controllers.length > 0 || g.gears.length > 0) && (
-        <ul className="outline">
+      {(g.parts.length > 0 || g.joints.length > 0) && (
+        <ul className="outline" aria-label="Machine outline">
+          {g.parts.map((c) => <li key={c.id}><button type="button" onClick={() => sel({ kind: 'part', id: c.id })}><span className="outline__dot outline__dot--object" /><span className="outline__label">{c.id}</span><span className="outline__detail">{c.kind}</span></button></li>)}
+          {g.joints.map((c) => <li key={c.id}><button type="button" onClick={() => sel({ kind: 'joint', id: c.id })}><span className="outline__dot outline__dot--joint" /><span className="outline__label">{c.id}</span><span className="outline__detail">{c.kind} · {refLabel(c.a)} ↔ {refLabel(c.b)}</span></button></li>)}
           {g.controllers.map((c) => <li key={c.id}><button type="button" onClick={() => sel({ kind: 'controller', id: c.id })}><span className="outline__dot outline__dot--mount" /><span className="outline__label">controller {c.id}</span><span className="outline__detail">{c.kind}</span></button></li>)}
           {g.sensors.map((c) => <li key={c.id}><button type="button" onClick={() => sel({ kind: 'sensor', id: c.id })}><span className="outline__dot outline__dot--region" /><span className="outline__label">sensor {c.id}</span><span className="outline__detail">{c.kind}</span></button></li>)}
           {g.gears.map((c) => <li key={c.id}><button type="button" onClick={() => sel({ kind: 'gear', id: c.id })}><span className="outline__dot outline__dot--joint" /><span className="outline__label">gear {c.id}</span><span className="outline__detail">{c.jointA}↔{c.jointB}</span></button></li>)}

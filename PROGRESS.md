@@ -11,3 +11,4 @@
 - W1-E viz done (LabViewport, Canvas2D fallback, MiniViewport, renderThumbnail, sceneFromGenome). Added optional render hints to SceneBody/SceneJoint (teeth, axis, limits, restLength, rope, maxTorque) — physics should emit them (follow-up).
 - W1-A physics done (54 tests; ~25k steps/s on 6-part car; custom servo motors with exact energy accounting; gear velocity coupling; integrity monitor). Wave 1 complete. Launched: adversarial testing agent, algorithm-comparison experiments agent.
 - 04:36 UTC: all 8 wave-2 agents hit the 5-hour usage limit (~00:20–04:20 UTC idle); resumed via SendMessage after reset. Library on disk at resume: 72 challenge files (+3 seeds).
+- Milestone: real engine integrated in production build; architect verified via screenshots (desktop+mobile) that a Sprint experiment evolves live (gen 3, 48 candidates, solved). Launched W3 lab UX/viz refinement agent.

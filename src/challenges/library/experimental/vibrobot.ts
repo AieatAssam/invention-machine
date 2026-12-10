@@ -6,7 +6,7 @@ export const expVibrobot = spec({
   summary: 'No motors: turn the buzzing of a vibrating floor into directed travel with springs, hinges and slanted legs.',
   description:
     'The floor is a long steel shaker table that vibrates up and down at 8 Hz with ±1.2 cm amplitude (peak acceleration ' +
-    'about 3 g). The machine may not have any motors or controllers — only passive parts, hinges, sliders, springs and links. ' +
+    'about 3 g). The machine may not have any motors or controllers, and no round parts (nothing that can simply roll) — only beams, plates and polygons joined by hinges, sliders, welds, springs and links. ' +
     'Like a bristlebot or a vibratory parts feeder, it must rectify the vibration into motion to the right: slanted stiff ' +
     'legs, sprung masses that resonate, or asymmetric friction feet. Score: forward progress of the whole machine (smaller ' +
     'of the advance of the rearmost point and of the centre of mass) and staying upright. Solved after 3 m. Variations change ' +
@@ -30,7 +30,7 @@ export const expVibrobot = spec({
   build: {
     spawn: { x: 0, y: 0.5, angle: 0 },
     envelope: { min: { x: -1, y: 0.01 }, max: { x: 1, y: 1.0 } },
-    allowedParts: ['beam', 'plate', 'polygon', 'weight', 'wheel', 'cam'], allowedJoints: ALL_JOINTS, allowedControllers: [],
+    allowedParts: ['beam', 'plate', 'polygon'], allowedJoints: ALL_JOINTS, allowedControllers: [],
     allowMotors: false, allowSensors: false, allowGears: false,
     limits: { maxParts: 12, maxJoints: 16, maxMass: 20, maxMotors: 0, maxMotorTorque: 0, maxMotorSpeed: 0, maxSprings: 6, maxSpringStiffness: 20000 },
   },

@@ -1,5 +1,5 @@
 import {
-  and, box, define, gt, iff, lt, m, machineOutside, mats, pose, posX, posY, tagCount, tagSum, v, or, ever,
+  and, box, define, gt, iff, lt, m, machineOutside, mats, pose, posX, posY, tagCount, tagSum, v, or, ever, add, mul, fractionWhere, time,
 } from '../transmission/kit';
 
 const held = (ref: string) => and(gt(posY(ref), 0), lt(posX(ref), 4.5));
@@ -7,6 +7,9 @@ const held = (ref: string) => and(gt(posY(ref), 0), lt(posX(ref), 4.5));
 const propped = ever(lt(m('minY'), -3.6));
 const reachScore = iff(propped, 0, tagSum('load', iff(held('$item'), posX('$item'), 0)));
 const heldCount = tagCount('load', held('$item'));
+/** Partial credit: time-averaged reach (a block caught then dropped still counts for the time it was held). */
+const BLOCK_X = [0.8, 1.6, 2.4, 3.2];
+const catchScore = iff(propped, 0, add(...BLOCK_X.map((x, i) => mul(x / 0.7, fractionWhere(and(gt(time(), 2.7), held(`object:block-${i + 1}`)))))));
 
 /**
  * Stable cantilever: anchors exist only on a cliff face. Four 6 kg test blocks
@@ -35,7 +38,7 @@ export const civilCantilever = define({
     { id: 'cliff', shape: box(2, 8), pose: pose(-1, -1), material: 'ground' },
     { id: 'pit-floor', shape: box(8, 0.5), pose: pose(3, -4.25), material: 'ground' },
   ],
-  objects: [0.8, 1.6, 2.4, 3.2].map((x, i) => ({
+  objects: BLOCK_X.map((x, i) => ({
     id: `block-${i + 1}`, label: `Test block ${i + 1} (6 kg)`, body: 'static' as const, material: 'steel', mass: 6,
     shapes: [box(0.25, 0.2)], pose: pose(x, 1.6), tags: ['load'],
   })),
@@ -72,6 +75,7 @@ export const civilCantilever = define({
   objectives: [
     { id: 'reach', label: 'Reach-weighted capacity', unit: 'm', goal: 'maximize', weight: 3, expr: reachScore, normalize: { worst: 0, best: 8 } },
     { id: 'outreach', label: 'Structure outreach', unit: 'm', goal: 'maximize', weight: 0.5, expr: iff(propped, 0, { op: 'min', args: [m('maxX'), 3.4] }), normalize: { worst: 0.3, best: 3.3 } },
+    { id: 'catch', label: 'Time-averaged capacity', unit: 'm', goal: 'maximize', weight: 1, expr: catchScore, normalize: { worst: 0, best: 8 } },
     { id: 'mass', label: 'Cantilever mass (when holding ≥ 2)', unit: 'kg', goal: 'minimize', weight: 1, expr: iff({ op: 'ge', args: [heldCount, 2] }, m('mass'), 60), normalize: { worst: 50, best: 6 } },
   ],
   success: and({ op: 'ge', args: [heldCount, 4] }, lt(m('mass'), 25), { op: 'not', args: [propped] }),

@@ -22,8 +22,8 @@ export const civilOffCentreLoad = define({
     'A 15 kg, 3 m deck rests 1.2 m above the ground with five attachment points underneath; three ground anchors are ' +
     'available below. At t = 1 s a 120 kg block drops onto the deck 1 m right of centre. Build a passive support ' +
     'structure (no motors) that keeps the deck high and level. Scored on deck tilt (time-averaged after the drop; a ' +
-    'collapsed deck counts as 0.3 rad), on the time the deck stays above 0.95 m with the load on it, and on structure ' +
-    'mass. Solved when the deck never tilts more than 2° after t = 2 s, stays above 1.1 m and still carries the load.',
+    'collapsed deck counts as 0.3 rad), on the time the deck stays above 0.95 m with the load on it, on mean deck height (partial credit for ' +
+    'a sagging support), and on structure mass. Solved when the deck never tilts more than 2° after t = 2 s, stays above 1.1 m and still carries the load.',
   category: 'civil',
   tags: ['eccentric-load', 'levelling', 'structure', 'passive'],
   difficulty: 3,
@@ -65,6 +65,7 @@ export const civilOffCentreLoad = define({
   objectives: [
     { id: 'level', label: 'Deck tilt (time-averaged)', unit: 'rad', goal: 'minimize', weight: 3, expr: levelness, normalize: { worst: 0.3, best: 0.005 } },
     { id: 'carried', label: 'Time deck up with the load on it', unit: 's', goal: 'maximize', weight: 2, expr: timeWhere(and(deckUp, loadOn)), normalize: { worst: 0, best: 8.5 } },
+    { id: 'height', label: 'Mean deck height', unit: 'm', goal: 'maximize', weight: 1, expr: meanOver(deckY), normalize: { worst: 0.1, best: 1.2 } },
     { id: 'mass', label: 'Structure mass', unit: 'kg', goal: 'minimize', weight: 0.5, expr: iff(deckUp, m('mass'), 60), normalize: { worst: 60, best: 8 } },
   ],
   success: and(lt(maxOver(iff(gt(time(), 2), tilt, 0)), 0.035), gt(deckY, 1.1), loadOn),

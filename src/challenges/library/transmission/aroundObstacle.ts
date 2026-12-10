@@ -1,5 +1,5 @@
 import {
-  abs, add, and, box, clamp, define, div, fractionInRegion, gt, iff, jp, js, lt, machineOutside, mats, max, maxOver, meanOver, min, passiveBuild, pose, rig, shaft, sub, v,
+  abs, and, box, clamp, define, div, fractionInRegion, gt, iff, jp, js, lt, machineOutside, mats, maxOver, meanOver, min, passiveBuild, pose, rig, shaft, sub, v,
 } from './kit';
 
 const ratio = div(jp('output'), jp('input'));

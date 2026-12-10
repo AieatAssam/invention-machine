@@ -281,7 +281,7 @@ function Overlay({ c, g, ctx, spawn, selection, pending, showSnaps, hover, marqu
   if (showSnaps && ctx) {
     for (const p of g.parts) for (const a of attachmentPoints(p)) {
       const s = S(toWorld(p, a));
-      out.push(<circle key={`ap${p.id}${a.name}`} cx={s.x} cy={s.y} r={3.5} className="wsnap" />);
+      out.push(<circle key={`ap${p.id}${a.name}`} cx={s.x} cy={s.y} r={3.5} className="wsnap" data-snap={`${p.id}·${a.name}`} />);
     }
     if (hover) {
       const t = nearestSnap(snapTargets(g, ctx), hover, 14 / c.view.scale);

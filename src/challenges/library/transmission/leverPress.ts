@@ -1,5 +1,5 @@
 import {
-  box, define, div, ge, gt, heldFor, iff, jp, machineOutside, mats, maxOver, min, passiveBuild, pose, timeWhere, v, and, lt, initial, abs, mul, sub,
+  box, define, div, gt, heldFor, jp, machineOutside, mats, maxOver, min, passiveBuild, pose, timeWhere, v, mul,
 } from './kit';
 
 const lift = jp('press');

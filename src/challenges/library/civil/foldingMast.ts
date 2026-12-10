@@ -62,7 +62,7 @@ export const civilFoldingMast = define({
     broken: { label: 'Broken joints', expr: m('brokenJoints') },
   },
   objectives: [
-    { id: 'deploy', label: 'Peak height while deploying', unit: 'm', goal: 'maximize', weight: 2, expr: min(deployed, 2.6), normalize: { worst: 0.9, best: 2.5 } },
+    { id: 'deploy', label: 'Peak height while deploying', unit: 'm', goal: 'maximize', weight: 2, expr: min(deployed, 2.6), normalize: { worst: 0.4, best: 2.5 } },
     { id: 'pack', label: 'Packed away at the end', goal: 'maximize', weight: 1.5, expr: iff(gt(deployed, 1.5), stowed, 0), normalize: { worst: 0, best: 1 } },
     { id: 'low', label: 'Final top height', unit: 'm', goal: 'minimize', weight: 1, expr: iff(gt(deployed, 1.5), max(m('maxY'), 0.5), 3), normalize: { worst: 2.5, best: 0.95 } },
   ],

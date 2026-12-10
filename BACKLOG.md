@@ -12,7 +12,7 @@
 - [x] W1-I CI, Pages deploy, PWA/offline, e2e scaffold
 
 ## Wave 2 — integration + content (needs wave 1)
-- [ ] Vertical slice integration (architect)
+- [x] Vertical slice integration (real engine in UI; e2e 33 pass)
 - [ ] Challenge library ×3 agents (≥100 challenges, each verified by headless simulation)
 - [ ] Challenge editor, invention workshop, gallery (`src/editor`)
 - [ ] Algorithm comparison experiments + docs
@@ -21,3 +21,9 @@
 
 ## Wave 3 — refinement loop
 - [ ] Fix review findings; screenshot-driven UX polish; mobile; performance modes
+
+## Wave 3 — running
+- [ ] Lab UX + viz refinement (follow camera, HUD, runs/branches browser, lineage, gallery exports, docs route, a11y)
+- [ ] Fix adversarial findings (after report)
+- [ ] Independent reviews: security, architecture, accessibility, deployment
+- [ ] deploy.yml: repo default branch is the working branch (no `main`); Pages deploy needs user to enable Pages / create main

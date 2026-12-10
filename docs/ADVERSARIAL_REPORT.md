@@ -32,7 +32,7 @@ All randomness is seeded (fast-check seeds, `Rng` seeds); the suite is determini
 | D7 | medium | `maxPower` overshoot ×1.94 with gear-coupled motors | `physics-exploits` › maxPower holds … geared multi-motor |
 | D8 | medium | Over-constrained linkage keeps gaining energy after motor cut-out | `physics-exploits` › over-constrained linkage |
 | D9 | medium | Backup import stores custom challenges unvalidated; editor helpers use them as-is | `decoders` › importSnapshot (as called by the Settings screen) |
-| D10 | medium | Library loopholes (impact barrier, balance platform, passive walker, distributor, even pads) | `library-loopholes-*` (KNOWN_LOOPHOLES) |
+| D10 | medium | Library loopholes (impact barrier, balance platform, vibration, passive walker, distributor, even pads) | `library-loopholes-*` (KNOWN_LOOPHOLES) |
 | D11 | low | `energyBudget` overshoot up to +13.7 % | `physics-exploits` › energyUsed never exceeds energyBudget by more than 2 % |
 | D12 | low | Gap Bridge stiffness objective rewards blocking the roller | `physics-exploits` › blocking the roller |
 | D13 | low | Inconsistent gear loops accepted silently | `physics-exploits` › validator reports a kinematically inconsistent gear loop |
@@ -92,6 +92,7 @@ Two gears (0.45 m, 800 kg/m²) pinned to a free 1 m beam (350 kg/m²), gear rati
 |---|---|---|
 | `civil-impact-barrier` | one unanchored 60 kg block; a 3-block stack whose welds break at 1 N | **SUCCESS**, fitness 0.931 / 0.879 — the brief asks for a barrier "on the three ground anchors" but nothing requires anchoring or energy absorption |
 | `robo-balance-platform` | one passive 1.3 × 0.95 m block (max mass) | **SUCCESS**, fitness 0.916 — the brief says a tall machine "has to actively balance", but a wide block keeps its COM ≥ 45 cm above the deck and stays upright passively. Require a height/width aspect, a narrow footprint (envelope width / contact width), or COM height ≥ k × footprint |
+| `energy-vibration` | one loose 0.1 m plate (≈ doing nothing) | fitness **0.78** nominal / 0.67 over all variations: the untouched frame only shakes at RMS ≈ 0.13 m/s, while `normalize.worst` is 0.35 m/s (and spread worst 0.06 vs 0.014 baseline). Set `worst` to the measured do-nothing baseline |
 | `robo-passive-walker` | one 0.1 × 0.1 m plate | fitness **0.667**: the fixed 20 N·s start impulse launches a ~1 kg machine down the whole slope (distance objective maxed). Use a velocity kick or scale by mass / add `minMass` |
 | `auto-distributor` | three small static plates welded to the mounts | fitness **0.667** with no switching mechanism (balls bounce into bins) |
 | `civil-even-pads` | one heavy rigid block | fitness 0.665 (rigid-body load sharing, see D3) |

@@ -9,7 +9,7 @@ import { validateChallenge, type ValidationIssue } from '@/challenge';
 import { ALL_CHALLENGES } from '@/challenges';
 import type { EditorHostProps } from '@/app/screens/ExternalModule';
 import { fitView, MAX_SCALE, MIN_SCALE, type Size, type View } from '../shared/CadCanvas';
-import { aabbValid, clamp, emptyAabb, growAabb, toWorld } from '../shared/geom';
+import { clamp, emptyAabb, growAabb, toWorld } from '../shared/geom';
 import { Dialog, Icon, IssueList, Tabs } from '../shared/ui';
 import { db, findChallenge, loadLibrary } from '../shared/services';
 import { EditorCanvas } from './EditorCanvas';
@@ -53,18 +53,18 @@ const TOOLS: ToolDef[] = [
 ];
 const toolKey = (t: EdTool) => JSON.stringify(t);
 
+/** Area of interest: build envelope, spawn, objects, regions and mounts (+ margin); terrain is long, so only near that. */
 function contentBounds(spec: ChallengeSpec) {
   const b = emptyAabb();
   growAabb(b, spec.build.envelope.min); growAabb(b, spec.build.envelope.max);
-  for (const t of spec.terrain) {
-    const { pts } = shapePoints(t.shape, 8);
-    for (const p of pts.length > 200 ? pts.filter((_, i) => i % 4 === 0) : pts) growAabb(b, toWorld(t.pose, p));
-  }
+  growAabb(b, spec.build.spawn, 1);
   for (const o of spec.objects) for (const sh of o.shapes) for (const p of shapePoints(sh, 8).pts) growAabb(b, toWorld(o.pose, p));
   for (const r of spec.regions) growAabb(b, r.pose, r.shape.type === 'circle' ? r.shape.radius : Math.max(r.shape.width, r.shape.height) / 2);
+  for (const m of spec.mounts) if (m.on === 'ground') growAabb(b, m.position);
+  const w = b.maxX - b.minX, h = b.maxY - b.minY;
+  const mx = Math.max(1.5, w * 0.12), my = Math.max(1, h * 0.12);
   const wb = spec.world.bounds;
-  if (!aabbValid(b)) return { minX: wb.min.x, minY: wb.min.y, maxX: wb.max.x, maxY: wb.max.y };
-  return { minX: Math.max(b.minX, wb.min.x), minY: Math.max(b.minY, wb.min.y), maxX: Math.min(b.maxX, wb.max.x), maxY: Math.min(b.maxY, wb.max.y) };
+  return { minX: Math.max(b.minX - mx, wb.min.x), minY: Math.max(b.minY - my, wb.min.y), maxX: Math.min(b.maxX + mx, wb.max.x), maxY: Math.min(b.maxY + my, wb.max.y) };
 }
 
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -323,7 +323,7 @@ function Workspace({ tab, setTab, sim, toast }: { tab: TabId; setTab: (t: TabId)
   return (
     <div className="ed" data-sheet={sheet}>
       <header className="ed__bar">
-        <button type="button" className="btn btn--ghost btn--sm" onClick={() => useEditor.getState().close()} title="Back to the challenge list (your draft is kept)"><Icon name="menu" /><span className="hide-sm">Challenges</span></button>
+        <button type="button" className="btn btn--ghost btn--sm" aria-label="Back to challenge list" onClick={() => useEditor.getState().close()} title="Back to the challenge list (your draft is kept)"><Icon name="menu" /><span className="hide-sm">Challenges</span></button>
         <div className="ed__title">
           <strong title={spec.title}>{spec.title || 'Untitled'}</strong>
           <span className="faint mono hide-sm">{spec.id}</span>
@@ -342,7 +342,7 @@ function Workspace({ tab, setTab, sim, toast }: { tab: TabId; setTab: (t: TabId)
         <select className="select select--sm hide-sm" aria-label="Grid step" value={snapStep} onChange={(e) => useEditor.getState().setSnap({ snapStep: Number(e.target.value) })}>
           {[0.01, 0.05, 0.1, 0.25, 0.5, 1].map((s) => <option key={s} value={s}>{s} m</option>)}
         </select>
-        <button type="button" className="btn btn--sm btn--primary" disabled={!valid} onClick={() => void save()}><Icon name="save" /><span className="hide-sm">Save</span></button>
+        <button type="button" className="btn btn--sm btn--primary" aria-label="Save to My challenges" disabled={!valid} onClick={() => void save()}><Icon name="save" /><span className="hide-sm">Save</span></button>
       </header>
 
       <nav className="ed__tools" aria-label="Drawing tools">

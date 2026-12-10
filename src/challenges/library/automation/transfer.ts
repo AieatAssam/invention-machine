@@ -27,9 +27,9 @@ export const transfer: ChallengeSpec = {
   description:
     'Platform A shuttles left and right (±0.4 m, 0.25 Hz) carrying a 2 kg tote; platform B, 1.3 m beyond A\'s furthest reach, bobs up and ' +
     'down (±0.3 m, 0.2 Hz). Build a transfer machine in the gap between them (ground pivots are provided) that picks the tote off A and ' +
-    'sets it on B, where it must ride along. The tote is fragile (impact impulse above 12 N·s cracks it) and a cracked tote scores nothing. ' +
+    'sets it on B, where it must ride along. The tote is fragile (impact impulse above 25 N·s cracks it) and a cracked tote scores nothing. ' +
     'Scoring: final distance of the tote to B\'s deck zone, the time it rides B (in the deck zone, touching B and moving with it) and ' +
-    '(minor) how far towards B it was ever carried. Solved when the tote rides B for 3 continuous seconds. Losing the tote or the machine ' +
+    '(minor) how far towards B it was ever carried and how long the machine handled the tote. Solved when the tote rides B for 3 continuous seconds. Losing the tote or the machine ' +
     'out of the cell disqualifies.',
   category: 'automation',
   tags: ['transfer', 'moving-platform', 'synchronisation', 'kinematic', 'fragile'],
@@ -54,7 +54,7 @@ export const transfer: ChallengeSpec = {
     },
     {
       id: 'tote', label: 'Tote (2 kg, fragile)', body: 'dynamic', material: 'tote', mass: 2, shapes: [{ type: 'box', width: 0.3, height: 0.22 }],
-      pose: { x: 0.9, y: 1.06, angle: 0 }, tags: ['cargo'], fragile: { maxImpulse: 12 },
+      pose: { x: 0.9, y: 1.06, angle: 0 }, tags: ['cargo'], fragile: { maxImpulse: 25 },
     },
   ],
   joints: [],
@@ -67,8 +67,8 @@ export const transfer: ChallengeSpec = {
     { id: 'near-a', label: 'Pivot near A', on: 'ground', position: { x: 1.1, y: 1.8 }, capacity: 2 },
   ],
   build: {
-    spawn: { x: 1.6, y: 1.9, angle: 0 },
-    envelope: { min: { x: 0.6, y: 1.3 }, max: { x: 2.75, y: 2.7 } },
+    spawn: { x: 1.2, y: 1.9, angle: 0 },
+    envelope: { min: { x: 0.2, y: 1.3 }, max: { x: 2.5, y: 2.7 } },
     allowedParts: ['beam', 'plate', 'wheel', 'polygon', 'weight'],
     allowedJoints: ALL_JOINTS,
     allowedControllers: ALL_CONTROLLERS,
@@ -104,6 +104,10 @@ export const transfer: ChallengeSpec = {
       id: 'reach', label: 'Furthest the tote got towards B', unit: 'm', goal: 'maximize', weight: 0.5,
       expr: min(maxOver(posX(BOX)), 3.3), normalize: { worst: 1.3, best: 3.3 },
     },
+    {
+      id: 'handling', label: 'Time the machine handles the tote (capped)', unit: 's', goal: 'maximize', weight: 0.25,
+      expr: min(timeWhere(touching(BOX, 'machine')), 4), normalize: { worst: 0, best: 4 },
+    },
   ],
   success: heldFor(3, onB),
   penalties: [{ id: 'cracked', label: 'Tote cracked', expr: { op: 'num', args: [broken(BOX)] }, weight: 0.1 }],
@@ -115,7 +119,7 @@ export const transfer: ChallengeSpec = {
     { id: 'fast-platforms', label: 'Fast platforms (A 0.5 Hz, B 0.4 Hz)', patch: { objects: [
       { id: 'platform-a', label: 'Shuttle platform A', body: 'kinematic', material: 'steel', shapes: [{ type: 'box', width: 1.0, height: 0.1 }], pose: { x: 0.6, y: 0.9, angle: 0 }, motion: { type: 'oscillate', axis: { x: 1, y: 0 }, amplitude: 0.4, frequency: 0.5, phase: 0 } },
       { id: 'platform-b', label: 'Bobbing platform B', body: 'kinematic', material: 'steel', shapes: [{ type: 'box', width: 1.0, height: 0.1 }], pose: { x: 3.3, y: 1.0, angle: 0 }, motion: { type: 'oscillate', axis: { x: 0, y: 1 }, amplitude: 0.3, frequency: 0.4, phase: 1.0 } },
-      { id: 'tote', label: 'Tote (2 kg, fragile)', body: 'dynamic', material: 'tote', mass: 2, shapes: [{ type: 'box', width: 0.3, height: 0.22 }], pose: { x: 0.9, y: 1.06, angle: 0 }, tags: ['cargo'], fragile: { maxImpulse: 12 } },
+      { id: 'tote', label: 'Tote (2 kg, fragile)', body: 'dynamic', material: 'tote', mass: 2, shapes: [{ type: 'box', width: 0.3, height: 0.22 }], pose: { x: 0.9, y: 1.06, angle: 0 }, tags: ['cargo'], fragile: { maxImpulse: 25 } },
     ] } },
   ],
   reference: { notes: '' },
