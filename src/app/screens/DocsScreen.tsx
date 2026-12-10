@@ -1,20 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
+import { DOCS, MAX_DOC_BYTES, docPath } from '../docs/catalog';
 import { renderMarkdown, type LinkResolver } from '../docs/markdown';
 import { ALGORITHMS } from '../lab/algorithms';
 import { href, useRoute } from '../router';
 
-/** Bundled documents (raw Markdown, loaded lazily at build time — no network at runtime beyond the app's own chunks). */
-const RAW = import.meta.glob<string>(['/ARCHITECTURE.md', '/docs/CHALLENGE_FORMAT.md', '/docs/EVOLUTION.md', '/docs/PHYSICS.md', '/docs/FABRICATION.md', '/docs/DEPLOYMENT.md'], { query: '?raw', import: 'default' });
+export { DOCS };
 
-export const DOCS: { slug: string; file: string; title: string; blurb: string }[] = [
-  { slug: 'physics', file: '/docs/PHYSICS.md', title: 'Physics and its limits', blurb: 'The planar rigid-body model, idealised parts, the integrity monitor — and why a simulated design is not a validated one.' },
-  { slug: 'evolution', file: '/docs/EVOLUTION.md', title: 'Evolution', blurb: 'Genomes, mutation and crossover operators, the six search algorithms, robustness checks and throughput.' },
-  { slug: 'challenge-format', file: '/docs/CHALLENGE_FORMAT.md', title: 'Challenge format', blurb: 'Writing your own challenge: world, build rules, objectives, the expression language, variations and packs.' },
-  { slug: 'fabrication', file: '/docs/FABRICATION.md', title: 'Fabrication and exports', blurb: 'What the SVG / GLB / STL exports contain, and what would have to change before building anything.' },
-  { slug: 'architecture', file: '/ARCHITECTURE.md', title: 'Architecture', blurb: 'How the app is put together: modules, workers, determinism and storage.' },
-  { slug: 'deployment', file: '/docs/DEPLOYMENT.md', title: 'Deployment', blurb: 'Building and hosting the static site.' },
-];
-const BY_FILE = new Map(DOCS.map((d) => [d.file.split('/').pop()!.toLowerCase(), d.slug]));
+const BY_FILE = new Map(DOCS.map((d) => [d.file.toLowerCase(), d.slug]));
+
+/**
+ * Fetch a document shipped as a static asset (`docs/<FILE>.md`, copied there by the build).
+ * The URL is relative to the page, so it works under any sub-path; the service worker
+ * precaches the files, so the docs work offline too.
+ */
+async function loadDoc(file: string, signal: AbortSignal): Promise<string> {
+  const url = new URL(docPath({ file }), document.baseURI);
+  const res = await fetch(url, { signal, credentials: 'same-origin' });
+  if (!res.ok) throw new Error(res.status === 404 ? 'This document is not part of this build.' : `Could not load the document (HTTP ${res.status}).`);
+  const text = await res.text();
+  if (text.length > MAX_DOC_BYTES) throw new Error('This document is too large to display.');
+  return text;
+}
 
 function docLinks(current: string): LinkResolver {
   return (raw) => {
@@ -33,11 +39,12 @@ function DocPage({ slug, anchor }: { slug: string; anchor: string | null }) {
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     setText(null); setErr(null);
-    const load = doc ? RAW[doc.file] : undefined;
-    if (!load) { setErr('This document is not part of this build.'); return; }
-    let alive = true;
-    load().then((t) => alive && setText(t)).catch((e) => alive && setErr(String(e)));
-    return () => { alive = false; };
+    if (!doc) { setErr('This document is not part of this build.'); return; }
+    const ctl = new AbortController();
+    loadDoc(doc.file, ctl.signal)
+      .then((t) => { if (!ctl.signal.aborted) setText(t); })
+      .catch((e) => { if (!ctl.signal.aborted) setErr(e instanceof Error ? e.message : String(e)); });
+    return () => ctl.abort();
   }, [doc]);
   const md = useMemo(() => (text ? renderMarkdown(text, docLinks(slug)) : null), [text, slug]);
   useEffect(() => {
@@ -129,6 +136,8 @@ export function DocsScreen() {
         </ul>
         <h2>Your data</h2>
         <p>Experiments, checkpoints, saved inventions and custom challenges are stored in this browser (IndexedDB). Export everything as one JSON file from Settings; imported files are treated as data only and never executed.</p>
+        <h2 id="licences">Open-source licences</h2>
+        <p>Invention Machine is built on open-source software: React, Three.js, the Rapier physics engine (Apache-2.0), fflate, idb, zustand, and the IBM Plex Sans and JetBrains Mono fonts (SIL Open Font License 1.1). <a href="./THIRD_PARTY_LICENSES.txt" target="_blank" rel="noopener">Read the third-party licences</a> (plain text, shipped with the app).</p>
       </div>
     </div>
   );

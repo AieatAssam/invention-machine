@@ -1,19 +1,26 @@
 /* Invention Machine service worker — hand-written, no Workbox, no CDN.
  *
  * This file is a TEMPLATE. The build plugin (src/pwa/vite-plugin.ts) replaces the
- * two marked placeholders with the precache manifest (every file in dist, incl.
- * hashed JS/CSS/WASM/worker chunks) and a content-derived version string, then
- * writes the result to dist/sw.js. It is never imported by the app bundle.
+ * marked placeholders with the precache manifest (every file in dist, incl. hashed
+ * JS/CSS/WASM/worker chunks and the static docs), the on-demand list, the SHA-256 of
+ * every listed file and a content-derived version string, then writes the result to
+ * dist/sw.js. It is never imported by the app bundle.
  *
  * Strategy
- *  - install:   precache every listed file into `im-precache-<version>`.
- *               Does NOT skipWaiting by itself: a new version waits until the page
- *               asks (user confirmed "update"), so a running experiment is never
- *               swapped out from under the user.
- *  - activate:  delete caches from older versions, claim clients.
- *  - fetch:     navigations  -> network-first (timeout) -> cached index.html
- *               precached    -> cache-first (hashed names are immutable)
- *               other GET in scope -> network, falling back to cache
+ *  - install:   fetch every precache file (bypassing the HTTP cache), check its SHA-256
+ *               against the build manifest, store it in `im-precache-<version>`. A
+ *               mismatch (e.g. a half-finished deploy) fails the install; the browser
+ *               retries on the next update check. Does NOT skipWaiting by itself.
+ *  - activate:  keep this version's caches and the newest previous precache (so tabs
+ *               still running the previous version can load their lazy chunks until
+ *               they reload), delete the rest, enable navigation preload, claim clients.
+ *  - fetch:     navigations  -> network (preload or fetch, 4 s timeout) -> cached index.html
+ *               precached    -> cache-first, integrity-checked (hashed names are immutable)
+ *               on-demand    -> runtime cache, then network (rarely used chunks that are
+ *                               deliberately not precached, e.g. the main-thread physics
+ *                               fallback that only loads without module workers)
+ *               other GET in scope -> network; a 404/failure falls back to an older
+ *                               precache (previous version's chunks) or the runtime cache
  *  - message:   {type:'SKIP_WAITING'} -> skipWaiting()
  *
  * All URLs are resolved against the registration scope, so the same file works at
@@ -21,34 +28,75 @@
  */
 /* eslint-disable no-restricted-globals */
 const PRECACHE = /*__IM_PRECACHE__*/ [];
+const ON_DEMAND = /*__IM_ON_DEMAND__*/ [];
+const INTEGRITY = /*__IM_INTEGRITY__*/ {};
 const VERSION = /*__IM_VERSION__*/ 'dev';
 
 const PREFIX = 'im-precache-';
+const RUNTIME_PREFIX = 'im-runtime-';
 const CACHE = PREFIX + VERSION;
-const RUNTIME = 'im-runtime-' + VERSION;
+const RUNTIME = RUNTIME_PREFIX + VERSION;
 const NAV_TIMEOUT_MS = 4000;
+const PREVIOUS_KEY = 'im-meta';
 
 const scopeUrl = new URL(self.registration.scope);
 const abs = (p) => new URL(p, scopeUrl).href;
 const PRECACHE_URLS = new Set(PRECACHE.map(abs));
+const ON_DEMAND_URLS = new Set(ON_DEMAND.map(abs));
+const HASH_BY_URL = new Map(Object.keys(INTEGRITY).map((p) => [abs(p), INTEGRITY[p]]));
 const INDEX_URL = abs('index.html');
+
+// ── integrity (cheap: one SHA-256 per file per worker lifetime) ──
+const verified = new Set();
+async function sha256Hex(buf) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+  let s = '';
+  for (let i = 0; i < d.length; i++) s += d[i].toString(16).padStart(2, '0');
+  return s;
+}
+/** True if `res` has the content the build manifest lists for `url` (or no hash is known). */
+async function matchesManifest(url, res) {
+  const want = HASH_BY_URL.get(url);
+  if (!want || !self.crypto || !crypto.subtle) return true;
+  if (verified.has(url)) return true;
+  const ok = (await sha256Hex(await res.clone().arrayBuffer())) === want;
+  if (ok) verified.add(url);
+  return ok;
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) =>
-      // cache:'reload' bypasses the HTTP cache so we never precache a stale copy.
-      cache.addAll(PRECACHE.map((p) => new Request(abs(p), { cache: 'reload' }))),
-    ),
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await Promise.all(
+        PRECACHE.map(async (p) => {
+          const url = abs(p);
+          // cache:'reload' bypasses the HTTP cache so we never precache a stale copy.
+          const res = await fetch(new Request(url, { cache: 'reload' }));
+          if (!res.ok) throw new Error(`precache: ${p} -> HTTP ${res.status}`);
+          if (!(await matchesManifest(url, res))) throw new Error(`precache: ${p} does not match the build manifest`);
+          await cache.put(url, res);
+        }),
+      );
+    })(),
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
+      // Remember which precache was current before us: tabs still running that version need it
+      // for lazy chunks until they reload (the app prompts them on controllerchange).
+      const meta = await caches.open(PREVIOUS_KEY);
+      const prevRes = await meta.match('current');
+      const previous = prevRes ? await prevRes.text() : '';
+      const keep = new Set([CACHE, RUNTIME, PREVIOUS_KEY]);
+      if (previous && previous !== CACHE) keep.add(previous);
+      await meta.put('current', new Response(CACHE));
       const keys = await caches.keys();
       await Promise.all(
         keys
-          .filter((k) => (k.startsWith(PREFIX) || k.startsWith('im-runtime-')) && k !== CACHE && k !== RUNTIME)
+          .filter((k) => (k.startsWith(PREFIX) || k.startsWith(RUNTIME_PREFIX)) && !keep.has(k))
           .map((k) => caches.delete(k)),
       );
       if (self.registration.navigationPreload) {
@@ -87,46 +135,77 @@ function withTimeout(promise, ms) {
   });
 }
 
+async function cachedShell() {
+  const hit = await caches.match(INDEX_URL, { cacheName: CACHE });
+  if (hit && (await matchesManifest(INDEX_URL, hit))) return hit;
+  return Response.error();
+}
+
 async function handleNavigation(event) {
+  // The preload (if enabled) and the fallback fetch race the SAME timeout, so a stalled
+  // ("lie-fi") network falls back to the cached shell instead of hanging the navigation.
+  const preload = event.preloadResponse ? Promise.resolve(event.preloadResponse).catch(() => undefined) : Promise.resolve(undefined);
+  event.waitUntil(preload);
   try {
-    const preloaded = await event.preloadResponse;
-    if (preloaded) return preloaded;
-    const res = await withTimeout(fetch(event.request), NAV_TIMEOUT_MS);
     // A 404 for a deep path is fine online (Pages serves 404.html which redirects to the hash route).
-    return res;
+    return await withTimeout(
+      preload.then((r) => r || fetch(event.request)),
+      NAV_TIMEOUT_MS,
+    );
   } catch {
     // Offline (or very slow): serve the precached shell. We deliberately do not
     // overwrite the precached index.html with network copies, so the offline shell
     // always references assets that are in the same precache version.
-    const cached = (await caches.match(INDEX_URL, { cacheName: CACHE })) || (await caches.match(INDEX_URL));
-    return cached || Response.error();
+    return cachedShell();
   }
 }
 
 async function handlePrecached(request, url) {
-  const cached = await caches.match(url, { cacheName: CACHE, ignoreSearch: true });
-  if (cached) return cached;
-  const res = await fetch(request);
-  if (res.ok) {
-    const cache = await caches.open(CACHE);
-    cache.put(url, res.clone());
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(url, { ignoreSearch: true });
+  if (cached) {
+    if (await matchesManifest(url, cached)) return cached;
+    // Cache Storage is shared by every page of this origin (e.g. other *.github.io project
+    // sites): never serve a cached file whose bytes differ from the build manifest.
+    await cache.delete(url);
   }
+  const res = await fetch(request);
+  if (res.ok && (await matchesManifest(url, res))) await cache.put(url, res.clone());
+  return res;
+}
+
+async function handleOnDemand(request, url) {
+  const cache = await caches.open(RUNTIME);
+  const cached = await cache.match(url, { ignoreSearch: true });
+  if (cached && (await matchesManifest(url, cached))) return cached;
+  const res = await fetch(request);
+  if (res.ok && res.type === 'basic' && (await matchesManifest(url, res))) await cache.put(url, res.clone());
   return res;
 }
 
 async function handleRuntime(request) {
+  let res;
   try {
-    const res = await fetch(request);
-    if (res.ok && res.type === 'basic') {
+    res = await fetch(request);
+  } catch (err) {
+    const cached = await caches.match(request, { ignoreSearch: true });
+    if (cached) return cached;
+    throw err;
+  }
+  if (res.ok) {
+    if (res.type === 'basic') {
       const cache = await caches.open(RUNTIME);
       cache.put(request, res.clone());
     }
     return res;
-  } catch (err) {
-    const cached = await caches.match(request);
-    if (cached) return cached;
-    throw err;
   }
+  if (res.status === 404) {
+    // A tab still running the previous version asks for a hashed chunk that this deploy no
+    // longer has: serve it from the previous precache (kept for exactly this, see activate).
+    const old = await caches.match(request, { ignoreSearch: true });
+    if (old) return old;
+  }
+  return res;
 }
 
 self.addEventListener('fetch', (event) => {
@@ -143,6 +222,10 @@ self.addEventListener('fetch', (event) => {
   const key = url.origin + url.pathname;
   if (PRECACHE_URLS.has(key)) {
     event.respondWith(handlePrecached(request, key));
+    return;
+  }
+  if (ON_DEMAND_URLS.has(key)) {
+    event.respondWith(handleOnDemand(request, key));
     return;
   }
   event.respondWith(handleRuntime(request));

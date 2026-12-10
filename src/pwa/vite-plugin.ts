@@ -33,13 +33,33 @@ function templatePath(root: string): string {
   return resolve(root, 'src/pwa/sw-template.js');
 }
 
-export function serviceWorkerPlugin(): Plugin {
+export interface ServiceWorkerPluginOptions {
+  /**
+   * Module ids (absolute paths, tested with these regexes against a chunk's facade module) whose
+   * chunks are NOT precached: they ship in dist and are runtime-cached when actually requested.
+   * For rarely used heavy chunks only — e.g. the main-thread physics fallback, which is loaded
+   * only when module workers are unavailable (every supported browser has them).
+   */
+  onDemand?: RegExp[];
+}
+
+export function serviceWorkerPlugin(opts: ServiceWorkerPluginOptions = {}): Plugin {
   let config: ResolvedConfig;
+  const onDemandFiles = new Set<string>();
   return {
     name: 'invention-machine:service-worker',
     apply: 'build',
     configResolved(c) {
       config = c;
+    },
+    // Runs for the main (app) build only — worker sub-builds do not use the app's plugins, so the
+    // worker's own copy of a module is never matched here and stays precached.
+    generateBundle(_options, bundle) {
+      for (const out of Object.values(bundle)) {
+        if (out.type !== 'chunk' || !out.facadeModuleId) continue;
+        const id = out.facadeModuleId.split(sep).join('/');
+        if ((opts.onDemand ?? []).some((re) => re.test(id))) onDemandFiles.add(out.fileName);
+      }
     },
     closeBundle: {
       sequential: true,
@@ -48,18 +68,20 @@ export function serviceWorkerPlugin(): Plugin {
         const outDir = resolve(config.root, config.build.outDir);
         if (!existsSync(join(outDir, 'index.html'))) return; // not an app build (e.g. lib/worker sub-build)
         const entries: PrecacheEntry[] = [];
+        const onDemand: PrecacheEntry[] = [];
         for (const file of walk(outDir)) {
           const rel = relative(outDir, file).split(sep).join('/');
           if (!shouldPrecache(rel)) continue;
           const buf = readFileSync(file);
-          entries.push({ url: rel, hash: sha256(buf), size: buf.length });
+          (onDemandFiles.has(rel) ? onDemand : entries).push({ url: rel, hash: sha256(buf), size: buf.length });
         }
-        const version = computeVersion(entries, sha256);
+        const version = computeVersion([...entries, ...onDemand], sha256);
         const template = readFileSync(templatePath(config.root), 'utf8');
-        writeFileSync(join(outDir, SW_FILENAME), renderServiceWorker(template, entries, version));
-        const kb = entries.reduce((s, e) => s + e.size, 0) / 1024;
+        writeFileSync(join(outDir, SW_FILENAME), renderServiceWorker(template, entries, version, onDemand));
+        const kb = (list: PrecacheEntry[]) => (list.reduce((s, e) => s + e.size, 0) / 1024).toFixed(1);
         config.logger.info(
-          `\x1b[36m[sw]\x1b[0m ${SW_FILENAME} v${version}: precaching ${entries.length} files (${kb.toFixed(1)} kB)`,
+          `\x1b[36m[sw]\x1b[0m ${SW_FILENAME} v${version}: precaching ${entries.length} files (${kb(entries)} kB)` +
+            (onDemand.length ? `; on demand only: ${onDemand.map((e) => e.url).join(', ')} (${kb(onDemand)} kB)` : ''),
         );
       },
     },
