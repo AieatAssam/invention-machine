@@ -80,9 +80,9 @@ export const civilLightTower = define({
     { id: 'ultralight', label: 'Ultralight (≤ 1 m² of material)', patch: { build: { limits: { maxMaterialArea: 1 } } } },
   ],
   reference: {
-    baselineFitness: 0.106,
-    targetFitness: 0.151,
+    baselineFitness: 0.119,
+    targetFitness: 0.975,
     notes:
-      'challenge-lab 10x24: 0.106 -> 0.151 (height 0.67 of target). No success in 10 generations; heavy-block probe 0.32.',
+      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10), with the standing-height stepping stone: 0.119 -> 0.413 (cap held at 1.9 m), no success; without it 0.135 -> 0.219. Reference: a 2.9 m column welded to the middle anchor with a 0.6 m cap plate (7.3 kg) scores 0.975 on every variation (references.test.ts).',
   },
 });

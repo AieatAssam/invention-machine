@@ -12,6 +12,8 @@ const STALL: Expr = max(0, sub(mul(time, 1.5), abs(QA)));
 const ERR: Expr = add(min(abs(sub(QA, QB)), abs(add(QA, QB))), STALL);
 const SPEED_ERR: Expr = abs(sub(abs(omega('object:wheel-a')), abs(omega('object:wheel-b'))));
 /** Speeds match while A is actually turning (two jammed wheels "match" at zero speed — that earns nothing). */
+/** How far B was actually driven, capped by how far A turned (jamming both wheels earns nothing here). */
+const TURN_B: Expr = min(abs(QB), abs(QA));
 const SPEED_MATCH: Expr = and(lt(SPEED_ERR, 0.1), gt(abs(omega('object:wheel-a')), 0.3));
 
 const wheel = (id: string, label: string, x: number, color: string) => ({
@@ -45,7 +47,7 @@ export const sync: ChallengeSpec = {
     'friction load. Build a coupling above them (the build zone starts just above the wheel tops) so that B turns exactly with A: an idler wheel pressed against both rims, a chain of ' +
     'friction rollers or any other contact drive. Either direction of B counts. Phase is measured from the start of the scored run, so ' +
     'settling onto the rims is free. Scoring: coarse RMS phase error (20 → 0.5 rad), fine RMS phase ' +
-    'error (0.5 → 0.02 rad) and the fraction of time the two wheel speeds match within 0.1 rad/s while A turns (> 0.3 rad/s). Wheel A must keep turning: any shortfall below an ' +
+    'error (0.5 → 0.02 rad) and the fraction of time the two wheel speeds match within 0.1 rad/s while A turns (> 0.3 rad/s), plus a shaping term for how far B is driven (capped by how far A turned). Wheel A must keep turning: any shortfall below an ' +
     'average of 1.5 rad/s is added to the phase error, so braking A does not help. Solved when the RMS phase error is below 0.08 rad and the speeds ' +
     'match at least 80 % of the time.',
   category: 'precision',
@@ -98,12 +100,14 @@ export const sync: ChallengeSpec = {
     phaseError: { label: 'Phase error (incl. stall)', unit: 'rad', expr: ERR },
     rmsError: { label: 'RMS phase error', unit: 'rad', expr: rms(ERR) },
     speedMatch: { label: 'Fraction of time speeds match', expr: fractionWhere(SPEED_MATCH) },
+    transmitted: { label: 'Rotation transmitted to B (capped by A)', unit: 'rad', expr: TURN_B },
     stall: { label: 'Wheel A stall deficit (final)', unit: 'rad', expr: STALL },
   },
   objectives: [
     { id: 'coarse', label: 'RMS phase error (coarse)', unit: 'rad', goal: 'minimize', weight: 1, expr: rms(ERR), normalize: { worst: 20, best: 0.5 } },
     { id: 'fine', label: 'RMS phase error (fine)', unit: 'rad', goal: 'minimize', weight: 2, expr: rms(min(ERR, 0.5)), normalize: { worst: 0.5, best: 0.02 } },
     { id: 'speed', label: 'Fraction of time speeds match (±0.1 rad/s)', goal: 'maximize', weight: 1, expr: fractionWhere(SPEED_MATCH), normalize: { worst: 0.1, best: 0.9 } },
+    { id: 'drive', label: 'Rotation transmitted to B (capped by A)', unit: 'rad', goal: 'maximize', weight: 1, expr: TURN_B, normalize: { worst: 0, best: 25 } },
   ],
   success: and(lt(rms(ERR), 0.08), ge(fractionWhere(SPEED_MATCH), 0.8)),
   penalties: [],

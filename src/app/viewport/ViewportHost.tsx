@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SceneDescription } from '@/core';
 import { useRenderers } from '../services/context';
+import { createCanvas2DViewport } from './canvas2d';
 import type { CameraMode, ViewMode, ViewportOverlays, ViewportRenderer, ViewportRendererFactory, ViewportSelection } from './types';
 
 type Idle = (cb: () => void, o?: { timeout: number }) => number;
@@ -15,7 +16,7 @@ type Idle = (cb: () => void, o?: { timeout: number }) => number;
  * chance to paint — a drafting-sheet skeleton stands in meanwhile. Once created it
  * is kept for the lifetime of the host.
  */
-export function ViewportHost({ scene, overlays, selection, onSelect, onRenderer, factory, reducedMotion, label, onCamera, onViewMode }: {
+export function ViewportHost({ scene, overlays, selection, onSelect, onRenderer, factory, reducedMotion, label, onCamera, onViewMode, onFallback }: {
   scene: SceneDescription | null;
   overlays: ViewportOverlays;
   selection: ViewportSelection | null;
@@ -26,13 +27,15 @@ export function ViewportHost({ scene, overlays, selection, onSelect, onRenderer,
   label: string;
   onCamera?: (m: CameraMode) => void;
   onViewMode?: (m: ViewMode) => void;
+  /** (optional) The chosen renderer could not start and the basic 2D drawing is shown instead; receives a user-facing note. */
+  onFallback?: (note: string) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const rRef = useRef<ViewportRenderer | null>(null);
   const ctxFactory = useRenderers().main;
   const make = factory ?? ctxFactory;
-  const cbs = useRef({ onSelect, onCamera, onViewMode, onRenderer });
-  cbs.current = { onSelect, onCamera, onViewMode, onRenderer };
+  const cbs = useRef({ onSelect, onCamera, onViewMode, onRenderer, onFallback });
+  cbs.current = { onSelect, onCamera, onViewMode, onRenderer, onFallback };
   const [wanted, setWanted] = useState(false);
   const [ready, setReady] = useState(false);
   const latest = useRef({ scene, overlays, selection });
@@ -68,14 +71,18 @@ export function ViewportHost({ scene, overlays, selection, onSelect, onRenderer,
     const host = hostRef.current;
     if (!host || !wanted) return;
     let r: ViewportRenderer;
+    const opts = {
+      onSelect: (s: ViewportSelection | null) => cbs.current.onSelect(s), reducedMotion,
+      onCamera: (m: CameraMode) => cbs.current.onCamera?.(m), onViewMode: (m: ViewMode) => cbs.current.onViewMode?.(m),
+    };
     try {
-      r = make(host, {
-        onSelect: (s) => cbs.current.onSelect(s), reducedMotion,
-        onCamera: (m) => cbs.current.onCamera?.(m), onViewMode: (m) => cbs.current.onViewMode?.(m),
-      });
+      r = make(host, opts);
     } catch (err) {
-      console.error('Viewport renderer failed to start', err);
-      return;
+      // e.g. a pinned 3D renderer without WebGL: never leave the drawing blank — fall back to the basic 2D drawing
+      console.warn('Viewport renderer failed to start; using the basic 2D drawing', err);
+      host.querySelectorAll(':scope > canvas').forEach((c) => c.remove());
+      try { r = createCanvas2DViewport(host, opts); } catch (e2) { console.error('Viewport renderer failed to start', e2); return; }
+      cbs.current.onFallback?.(`The selected renderer could not start (${err instanceof Error ? err.message : String(err)}). Showing the basic 2D drawing.`);
     }
     rRef.current = r;
     const l = latest.current;

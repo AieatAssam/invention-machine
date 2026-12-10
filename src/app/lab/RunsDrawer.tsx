@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ExperimentRecord } from '@/persist';
 import { Icon } from '../components/Icon';
+import { useFocusTrap } from '../components/focusTrap';
 import { fmtFit } from '../format';
 import { useServices } from '../services/context';
 import { branchSavedExperiment, openExperiment, resumeExperiment } from '../state/labActions';
 import { useLab } from '../state/labStore';
 import { getDb } from '../state/persistence';
 import { downloadExperimentSnapshot, importExperimentSnapshot } from '../state/runs';
+import { openReplayFromInput } from '../state/replayFiles';
 import { useUi } from '../state/uiStore';
 
 interface Node { exp: ExperimentRecord; children: Node[]; depth: number }
@@ -50,6 +52,7 @@ export function RunsDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   const [renaming, setRenaming] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const replayRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   const reload = useCallback(async () => {
@@ -57,14 +60,8 @@ export function RunsDrawer({ open, onClose }: { open: boolean; onClose: () => vo
     setList(db ? await db.listExperiments().catch(() => []) : []);
   }, []);
   useEffect(() => { if (open) void reload(); }, [open, reload, currentId, status]);
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => { window.removeEventListener('keydown', onKey); prev?.focus?.(); };
-  }, [open, onClose]);
+  // modal: focus stays inside the drawer (Tab cycles), Escape closes, focus returns to the opener
+  useFocusTrap(panelRef, open, onClose);
 
   const tree = useMemo(() => buildTree(list ?? []), [list]);
   const title = (id: string) => challenges.find((c) => c.id === id)?.title ?? id;
@@ -80,7 +77,12 @@ export function RunsDrawer({ open, onClose }: { open: boolean; onClose: () => vo
         <header className="runs__head">
           <h2 id="runs-title">Runs</h2>
           <span className="faint">{list ? `${list.length} saved` : 'Loading…'}</span>
-          <button type="button" className="btn btn--sm" style={{ marginLeft: 'auto' }} onClick={() => fileRef.current?.click()} disabled={!services}><Icon name="upload" />Import .imsn</button>
+          <button type="button" className="btn btn--sm runs__first-action" onClick={() => fileRef.current?.click()} disabled={!services}><Icon name="upload" />Import .imsn</button>
+          <button type="button" className="btn btn--sm" onClick={() => replayRef.current?.click()} title="Play an exported replay recording (.imrp) in the viewport"><Icon name="replay" />Open replay…</button>
+          <input ref={replayRef} type="file" accept=".imrp,application/octet-stream" hidden aria-label="Replay file" onChange={(e) => {
+            const f = e.target.files?.[0]; e.target.value = '';
+            void openReplayFromInput(f).then((ok) => { if (ok) onClose(); });
+          }} />
           <input ref={fileRef} type="file" accept=".imsn,application/octet-stream" hidden onChange={async (e) => {
             const f = e.target.files?.[0]; e.target.value = '';
             if (!f || !services) return;

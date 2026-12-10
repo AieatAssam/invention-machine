@@ -5,12 +5,12 @@
  * UI stays responsive; set `sliceMs: Infinity` for maximum throughput headless.
  */
 import type { ChallengeSpec, EvalOptions, EvalResult, Genome } from '../core';
-import { type BoundEvaluator, type EvalBackend, ThroughputMeter, type ThroughputStats } from './backend';
+import { type BoundEvaluator, type EvalBackend, type ResultListener, ThroughputMeter, type ThroughputStats } from './backend';
 import { type DepsSource, type EvalDeps, loaderFor } from './deps';
 import { evaluateGenomeSteps, withResolveCache } from './evaluate';
 import { type PerfMode, type Throttle, throttleFor } from './perf';
 import { abortError } from './protocol';
-import { type Clock, Gate, realClock, sleep, yieldToEventLoop } from './schedule';
+import { BusyClock, type Clock, Gate, realClock, sleep, yieldToEventLoop } from './schedule';
 
 export interface MainThreadBackendOptions {
   perfMode?: PerfMode;
@@ -69,8 +69,22 @@ export class MainThreadBackend implements EvalBackend {
     return this.meter.snapshot(this.clock.now(), 1, { queued: this.queued, inFlight: this.inFlight, crashes: 0, since: this.createdAt });
   }
 
-  evaluate(spec: ChallengeSpec, genomes: Genome[], opts: EvalOptions, signal?: AbortSignal): Promise<EvalResult[]> {
-    return this.run(spec, genomes, opts, null, signal);
+  evaluate(spec: ChallengeSpec, genomes: Genome[], opts: EvalOptions, signal?: AbortSignal, onResult?: ResultListener): Promise<EvalResult[]> {
+    return this.run(spec, genomes, opts, null, signal, onResult);
+  }
+
+  /** Load and initialise the physics module now (idle warm-up). Never rejects. */
+  warmUp(): Promise<void> {
+    return this.ensureDeps().then(() => undefined, () => undefined);
+  }
+
+  private async ensureDeps(): Promise<EvalDeps> {
+    if (!this.deps) {
+      const d = await this.load();
+      await d.initPhysics();
+      this.deps ??= withResolveCache(d);
+    }
+    return this.deps;
   }
 
   bind(spec: ChallengeSpec, opts: EvalOptions): BoundEvaluator {
@@ -78,31 +92,28 @@ export class MainThreadBackend implements EvalBackend {
     const self = this as MainThreadBackend;
     return {
       evaluate: (g, s) => self.run(spec, g, opts, group, s),
-      evaluateWith: (g, o, s) => self.run(spec, g, { ...opts, ...o }, group, s),
+      evaluateWith: (g, o, s, cb) => self.run(spec, g, { ...opts, ...o }, group, s, cb),
       pause() { group.paused = true; group.gate.close(); },
       resume() { group.paused = false; group.gate.open(); },
       get paused() { return group.paused; },
     };
   }
 
-  private run(spec: ChallengeSpec, genomes: Genome[], opts: EvalOptions, group: Group | null, signal?: AbortSignal): Promise<EvalResult[]> {
+  private run(spec: ChallengeSpec, genomes: Genome[], opts: EvalOptions, group: Group | null, signal?: AbortSignal, onResult?: ResultListener): Promise<EvalResult[]> {
     if (this.disposed || signal?.aborted) return Promise.reject(abortError());
     this.queued += genomes.length;
     // Batches run one after another (FIFO), each genome time-sliced.
-    const p = this.chain.then(() => this.runBatch(spec, genomes, opts, group, signal));
+    const p = this.chain.then(() => this.runBatch(spec, genomes, opts, group, signal, onResult));
     this.chain = p.catch(() => undefined);
     return p;
   }
 
-  private async runBatch(spec: ChallengeSpec, genomes: Genome[], opts: EvalOptions, group: Group | null, signal?: AbortSignal): Promise<EvalResult[]> {
+  private async runBatch(
+    spec: ChallengeSpec, genomes: Genome[], opts: EvalOptions, group: Group | null, signal?: AbortSignal, onResult?: ResultListener,
+  ): Promise<EvalResult[]> {
     let remaining = genomes.length;
     try {
-      if (!this.deps) {
-        const d = await this.load();
-        await d.initPhysics();
-        this.deps = withResolveCache(d);
-      }
-      const deps = this.deps;
+      const deps = await this.ensureDeps();
       const out: EvalResult[] = [];
       const yieldFn = this.opts.yieldFn ?? yieldToEventLoop;
       let sliceStart = this.clock.now();
@@ -117,11 +128,13 @@ export class MainThreadBackend implements EvalBackend {
         await this.gate.wait();
         if (group) await group.gate.wait();
         this.queued--; remaining--; this.inFlight++;
-        const gen = evaluateGenomeSteps(deps, spec, genome, opts, { now: this.clock.now, yieldEvery: this.opts.yieldEvery });
+        // Busy time only: yields, throttle sleeps and pauses never count towards maxWallMs.
+        const busy = new BusyClock(this.clock.now);
+        const gen = evaluateGenomeSteps(deps, spec, genome, opts, { now: busy.now, yieldEvery: this.opts.yieldEvery });
         let result: EvalResult | null = null;
         try {
           for (;;) {
-            const r = gen.next();
+            const r = busy.run(() => gen.next());
             if (r.done) { result = r.value; break; }
             if (this.clock.now() - sliceStart >= this.throttle.sliceMs) {
               await breathe();
@@ -130,6 +143,7 @@ export class MainThreadBackend implements EvalBackend {
           }
         } finally { this.inFlight--; }
         this.meter.record(this.clock.now(), result.simSteps, 0, result.wallMs);
+        if (onResult) { try { onResult(out.length, result); } catch { /* listeners never break evaluation */ } }
         out.push(result);
         if (this.clock.now() - sliceStart >= this.throttle.sliceMs) await breathe();
       }

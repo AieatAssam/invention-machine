@@ -26,7 +26,8 @@ export const irregularLift: ChallengeSpec = {
   summary: 'Lift an L-shaped bracket with an off-centre knob into the air and hold it level.',
   description:
     'A 10 kg L-shaped bracket lies on the floor: a 1.2 m bar with an upright tab at one end and a heavy round knob at the ' +
-    'other, so its centre of mass sits well off its middle. Build a lifter (it may anchor to the pillar mount and may start above the bracket) that raises ' +
+    'other, so its centre of mass sits well off its middle. Build a lifter (it may anchor to the pillar mount, may start beside or above the bracket and may pin or sling onto the ' +
+    'two lifting eyes on top of the bar) that raises ' +
     'the bracket into the hold zone 1.1–1.7 m above the floor and keeps it level (tilt < 0.25 rad), steady (< 0.15 m/s) ' +
     'and off the floor. Scored on the final height of the bracket (weight 2), the time it spends lifted and level ' +
     '(weight 3), and small shaping terms for its peak height and for contact time with the machine. Throwing the bracket out of the cell or the machine ' +
@@ -64,10 +65,15 @@ export const irregularLift: ChallengeSpec = {
   ],
   mounts: [
     { id: 'anchor', label: 'Pillar anchor', on: 'ground', position: { x: 0, y: 0.63 }, allowedJoints: ['revolute', 'weld', 'prismatic'], capacity: 2 },
+    // Two lifting eyes on top of the bar (pins / slings only, so a single eye still lets the bracket swing and tip;
+    // a level lift needs both, e.g. a spreader or two hoist arms). Without any attachment point random lifters could
+    // only wedge under the bracket from above (GA 12 x 32: 0.053 -> 0.065, flat).
+    { id: 'eye-left', label: 'Lifting eye (left)', on: 'bracket', position: { x: -0.3, y: 0.06 }, allowedJoints: ['revolute', 'distance'], capacity: 1 },
+    { id: 'eye-right', label: 'Lifting eye (right)', on: 'bracket', position: { x: 0.3, y: 0.06 }, allowedJoints: ['revolute', 'distance'], capacity: 1 },
   ],
   build: {
     spawn: { x: 0.6, y: 1.2, angle: 0 },
-    envelope: { min: { x: -1.0, y: 0.6 }, max: { x: 2.3, y: 2.4 } },
+    envelope: { min: { x: -1.0, y: 0.03 }, max: { x: 2.3, y: 2.4 } }, // reaches the floor so the lifting eyes are usable
     allowedParts: ALL_PARTS,
     allowedJoints: ALL_JOINTS,
     allowedControllers: ALL_CONTROLLERS,
@@ -109,8 +115,9 @@ export const irregularLift: ChallengeSpec = {
     { id: 'strict', label: 'Strict level (tilt from a 2-motor budget)', patch: { build: { limits: { maxMotors: 2, maxPower: 700 } } } },
   ],
   reference: {
-    baselineFitness: 0.052,
-    targetFitness: 0.197,
-    notes: 'GA 20 gen × 32: levers wedge under the bracket and raise it to ~0.5 m, but it tilts (0.95 rad) because the knob end is heavier. A level hold needs two lift points or a cradle placed under the centre of mass.',
+    baselineFitness: 0.239,
+    targetFitness: 0.93,
+    notes:
+      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10), with the lifting eyes and full-height envelope: 0.239 -> 0.483 (bracket lifted to 1.8 m but upside down, so no level hold), no success. Without them (12 gens): 0.053 -> 0.065, flat (random lifters could only wedge under the bracket from above). Reference: a motorised arm on the pillar anchor with a counter-rotated spreader bar slung to both eyes holds it level, fitness 0.93 on every variation (references.test.ts); a single-point lift tips it.',
   },
 };

@@ -108,7 +108,9 @@ runs as the first stage of `deploy.yml` instead of a second time.)
 ## Browser support
 
 Current versions of Chrome/Edge, Firefox and Safari (desktop and mobile), i.e. browsers with
-ES2022, module Web Workers, WebAssembly and WebGL2. Service workers require HTTPS (or
+ES2022, module Web Workers and WebAssembly. WebGL2 is optional: with it the viewport draws the
+machine as extruded 3D parts (Three.js); without it (or with WebGL blocked) the app switches to
+a Canvas2D renderer and everything else works the same. Service workers require HTTPS (or
 `localhost`). No `SharedArrayBuffer`/cross-origin isolation is needed, so no special headers
 are required — which is why it runs on GitHub Pages.
 

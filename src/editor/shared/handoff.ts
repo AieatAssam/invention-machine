@@ -6,10 +6,10 @@
  */
 import { create } from 'zustand';
 import type { Genome } from '@/core';
+import type { LabHandoff, ReferenceHandoff, WorkshopHandoff } from '@/app';
 
-export interface WorkshopHandoff { genome: Genome; challengeId: string | null; origin: 'lab' | 'gallery' | 'editor'; inventionId?: string; label?: string; experiment?: string }
-export interface LabHandoff { challengeId: string; seeds: Genome[]; mode: 'seed' | 'inject'; at: number }
-export interface ReferenceHandoff { challengeId: string; genome: Genome; at: number }
+// the hand-off shapes are defined app-side (the app must not import the code-split editor)
+export type { LabHandoff, ReferenceHandoff, WorkshopHandoff };
 
 interface HandoffState {
   workshop: WorkshopHandoff | null;

@@ -38,13 +38,49 @@ export function createLiveWorker(): WorkerLike {
 
 const loadRealEvalDeps = (): Promise<EvalDeps> => import('./deps.real').then((m) => m.realEvalDeps);
 
+/**
+ * Run `fn` when the page is idle (requestIdleCallback with a deadline, else a timer), after
+ * `delayMs`. Returns a cancel function.
+ */
+export function whenIdle(fn: () => void, delayMs = 1500, timeoutMs = 4000): () => void {
+  let cancelled = false;
+  let idleHandle: number | null = null;
+  const g = globalThis as unknown as {
+    requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
+    cancelIdleCallback?: (h: number) => void;
+  };
+  const timer = setTimeout(() => {
+    if (cancelled) return;
+    if (g.requestIdleCallback) idleHandle = g.requestIdleCallback(() => { if (!cancelled) fn(); }, { timeout: timeoutMs });
+    else fn();
+  }, delayMs);
+  return () => {
+    cancelled = true;
+    clearTimeout(timer);
+    if (idleHandle != null) g.cancelIdleCallback?.(idleHandle);
+  };
+}
+
+export interface DefaultBackendOptions extends Partial<Omit<WorkerPoolOptions, 'createWorker' | 'perfMode'>> {
+  hardware?: HardwareInfo;
+  /**
+   * Warm the evaluation workers up (spawn + compile the physics WASM) when the page is first idle,
+   * so pressing Start does not pay for it (M5). Default true in browsers.
+   */
+  warmUpWhenIdle?: boolean;
+}
+
 /** Worker pool when module workers exist, otherwise the time-sliced main-thread backend. */
-export function createDefaultBackend(
-  perfMode: PerfMode = 'balanced',
-  opts: Partial<Omit<WorkerPoolOptions, 'createWorker' | 'perfMode'>> & { hardware?: HardwareInfo } = {},
-): EvalBackend {
-  if (supportsModuleWorkers()) return new WorkerPool({ ...opts, perfMode, createWorker: createEvalWorker });
-  return new MainThreadBackend(loadRealEvalDeps, { perfMode });
+export function createDefaultBackend(perfMode: PerfMode = 'balanced', opts: DefaultBackendOptions = {}): EvalBackend {
+  const { warmUpWhenIdle = true, ...poolOpts } = opts;
+  const backend: EvalBackend = supportsModuleWorkers()
+    ? new WorkerPool({ ...poolOpts, perfMode, createWorker: createEvalWorker })
+    // The main-thread fallback is not warmed: loading physics there would block the UI thread.
+    : new MainThreadBackend(loadRealEvalDeps, { perfMode });
+  if (warmUpWhenIdle && backend.kind === 'workers' && typeof window !== 'undefined') {
+    whenIdle(() => { void backend.warmUp?.(); });
+  }
+  return backend;
 }
 
 /** Live simulation in a worker (or in-process when module workers are unavailable). */

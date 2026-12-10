@@ -1,7 +1,7 @@
 import type { ChallengeSpec, Expr, ObjectSpec } from '../../../core';
 import {
   ALL_CONTROLLERS, ALL_JOINTS, AUTHOR, MAT, and, broken, ge, inRegion, integral, machineOutside, maxOver, not, outside, posY, tagAny,
-  tagCount, tagMean, tagMax, min, iff, gt, posX,
+  tagCount, tagMean, tagMax, min, iff, gt, posX, clamp,
 } from './kit';
 
 const N = 6;
@@ -30,6 +30,12 @@ const LIFT: Expr = tagMean('can', iff(gt(posX('$item'), 1.1), min(posY('$item'),
 const PEAK_LIFT: Expr = maxOver(tagMax('can', iff(and(gt(posX('$item'), 1.1), not(broken('$item'))), min(posY('$item'), 1.4), 0.1)));
 
 /**
+ * Furthest right an intact can has been carried while above shelf level (y > 1.15 m): the rung between
+ * "lifted high" and "set on the shelf" (the shelf edge is at x 2.1 m, the outfeed zone starts at 2.15 m).
+ */
+const REACH: Expr = maxOver(tagMax('can', iff(and(gt(posY('$item'), 1.15), not(broken('$item'))), clamp(posX('$item'), 1.5, 2.6), 1.5)));
+
+/**
  * Repetitive material handling: an elevator cycle. Every 2.5 s a fragile can
  * rolls into the pick-up cradle at floor level; the machine must lift each one
  * 1.3 m and set it on the outfeed shelf, which carries it away. Throwing breaks
@@ -46,7 +52,8 @@ export const elevator: ChallengeSpec = {
     'starts 1.3 m higher, to the right, and slopes gently away so delivered cans roll clear. Build a cyclic handler — bucket elevator, ' +
     'rotary lift arm, paddle wheel, scissor lift — that delivers every can. Cans are fragile: an impact impulse above 6 N·s (roughly a ' +
     '1.5 m free drop, or a hard knock) breaks one, and broken cans never count. Scoring: cans delivered intact onto the outfeed (main) and throughput, ' +
-    'measured as delivered-can-seconds (∫ delivered dt), which rewards delivering each can soon after it arrives. Solved when all six cans ' +
+    'measured as delivered-can-seconds (∫ delivered dt), which rewards delivering each can soon after it arrives. Two small shaping terms reward the highest lift of an intact can past the cradle ' +
+    'and how far right an intact can was carried while above shelf level. Solved when all six cans ' +
     'are on the outfeed intact. Losing a can or the machine out of the cell disqualifies.',
   category: 'automation',
   tags: ['cycle', 'throughput', 'elevator', 'fragile', 'pick-and-place'],
@@ -105,13 +112,14 @@ export const elevator: ChallengeSpec = {
     throughput: { label: 'Delivered can-seconds', unit: 'can·s', expr: THROUGHPUT },
     broken: { label: 'Broken cans', expr: tagCount('can', broken('$item')) },
     lift: { label: 'Best mean lift past the cradle', unit: 'm', expr: maxOver(LIFT) },
+    reach: { label: 'Furthest x of an intact can above shelf level', unit: 'm', expr: REACH },
   },
   objectives: [
     { id: 'delivered', label: 'Cans delivered intact', goal: 'maximize', weight: 3, expr: DELIVERED, normalize: { worst: 0, best: N } },
     { id: 'throughput', label: 'Throughput (delivered can-seconds)', unit: 'can·s', goal: 'maximize', weight: 1, expr: THROUGHPUT, normalize: { worst: 0, best: 45 } },
     {
-      id: 'lift', label: 'Mean final lift of cans past the cradle (capped at the shelf)', unit: 'm', goal: 'maximize', weight: 0.5,
-      expr: LIFT, normalize: { worst: 0.1, best: 1.4 },
+      id: 'reach', label: 'Furthest an intact can was carried towards the shelf at shelf height', unit: 'm', goal: 'maximize', weight: 0.5,
+      expr: REACH, normalize: { worst: 1.5, best: 2.6 },
     },
     {
       id: 'peak-lift', label: 'Highest lift of an intact can', unit: 'm', goal: 'maximize', weight: 0.5,

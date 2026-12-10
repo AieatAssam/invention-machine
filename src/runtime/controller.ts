@@ -11,11 +11,15 @@
  * - Auto-checkpoints EngineState every N generations / T seconds through an
  *   injected CheckpointStore; `resume(checkpoint)` recovers, `fork()` branches.
  * - Visibility-aware: hidden tab → backend throttled + delay between generations.
+ * - Streams every candidate result of the running generation ('candidate') so the UI can show
+ *   and feature finished candidates before the generation completes (M5).
+ * - Wall-clock safety timeouts (after the pool's retries) are reported as 'infrastructure'
+ *   events: they are device problems, not physics verdicts (see WorkerPool).
  */
 import {
   hashString,
   type ChallengeSpec, type EngineState, type EvalOptions, type EvalResult, type EvolutionConfig,
-  type EvolutionEngine, type GenerationReport, type Genome, type Individual,
+  type Evaluator, type EvolutionEngine, type GenerationReport, type Genome, type Individual,
 } from '../core';
 import type { BoundEvaluator, EvalBackend, ThroughputStats } from './backend';
 import type { RuntimeDeps } from './deps';
@@ -82,6 +86,14 @@ export interface ControllerEventMap {
   champion: { generation: number; individual: Individual; result: EvalResult };
   checkpoint: ExperimentCheckpoint;
   error: { phase: 'engine' | 'champion' | 'checkpoint'; error: unknown };
+  /**
+   * One candidate of the generation being evaluated finished (completion order). `done`/`total`
+   * count the evaluations submitted so far in this generation. `result.replay` (if recorded) is
+   * present now; keep a reference if needed — backend wrappers may strip it from the batch later.
+   */
+  candidate: { generation: number; index: number; done: number; total: number; genome: Genome; result: EvalResult };
+  /** An evaluation failed for infrastructure reasons (e.g. the wall-clock safety limit even after retries). */
+  infrastructure: { generation: number; genomeId: string; kind: 'safety-timeout'; message: string };
 }
 
 export interface ControllerOptions {
@@ -150,6 +162,10 @@ export class ExperimentController {
   private unsubVisibility: (() => void) | null = null;
   private hidden = false;
   private visibility: VisibilitySource | null;
+  /** Generation being evaluated (0 = initial population) and its streamed-progress counters. */
+  private genIndex = 0;
+  private genDone = 0;
+  private genTotal = 0;
   experimentId = '';
   parentExperimentId?: string;
   forkedAtGeneration?: number;
@@ -345,8 +361,17 @@ export class ExperimentController {
     backend.setPerfMode(options.perfMode);
     const nominal = deps.resolveChallenge(spec, { seed: options.evalSeed, variationIndex: 0, difficulty: options.difficulty });
     const evalOpts: EvalOptions = { seed: options.evalSeed, variation: options.robust ? 'all' : 0, difficulty: options.difficulty };
-    this.binding = backend.bind(spec, evalOpts);
-    this.engine = deps.createEngine(config, deps.genomeOps, genomeContextFor(nominal), this.binding, restore);
+    const binding = backend.bind(spec, evalOpts);
+    this.binding = binding;
+    // The engine's evaluator streams each finished candidate (same options as binding.evaluate).
+    const engineEvaluator: Evaluator = {
+      evaluate: (genomes, signal) => {
+        const generation = this.genIndex;
+        this.genTotal += genomes.length;
+        return binding.evaluateWith(genomes, {}, signal, (index, result) => this.onCandidate(generation, genomes[index], index, result));
+      },
+    };
+    this.engine = deps.createEngine(config, deps.genomeOps, genomeContextFor(nominal), engineEvaluator, restore);
     this.initialised = !!restore;
     this.lastState = restore ?? null;
     this.lastReportData = null;
@@ -404,6 +429,9 @@ export class ExperimentController {
         } else break;
 
         this.inGeneration = true;
+        this.genIndex = this.initialised ? (this.lastState?.generation ?? 0) + 1 : 0;
+        this.genDone = 0;
+        this.genTotal = 0;
         let report: GenerationReport;
         try {
           report = this.initialised ? await engine.step(signal) : await engine.init(this.seeds, signal);
@@ -426,6 +454,18 @@ export class ExperimentController {
 
   private rejectStepWaiters(e: unknown): void {
     for (const w of this.stepWaiters.splice(0)) w.reject(e);
+  }
+
+  private onCandidate(generation: number, genome: Genome | undefined, index: number, result: EvalResult): void {
+    if (!genome || generation !== this.genIndex || this.abort?.signal.aborted) return;
+    this.genDone++;
+    this.events.emit('candidate', { generation, index, done: this.genDone, total: this.genTotal, genome, result });
+    if (result.integrity.includes('timeout')) {
+      this.events.emit('infrastructure', {
+        generation, genomeId: genome.id, kind: 'safety-timeout',
+        message: result.score.disqualified?.label ?? 'Evaluation exceeded the wall-clock safety limit',
+      });
+    }
   }
 
   private onReport(report: GenerationReport): void {

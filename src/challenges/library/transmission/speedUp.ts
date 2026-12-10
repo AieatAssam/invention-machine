@@ -62,9 +62,9 @@ export const transSpeedUp = define({
     { id: 'five-to-one', label: 'Heavier output load', patch: { joints: [...input.joints, { ...output.joints[0], load: { viscous: 1, coulomb: 1.5 } }] } },
   ],
   reference: {
-    baselineFitness: 0.059,
-    targetFitness: 0.067,
+    baselineFitness: 0.035,
+    targetFitness: 0.81,
     notes:
-      'challenge-lab 10x24 (final scoring): 0.059 -> 0.067 (ratio 0.36 of the 3:1 target). Ratio only counts once the input has turned 2 rad. Weak gradient: the step-up needs a linkage/friction drive that bridges the two shafts.',
+      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10): 0.035 -> 0.092, 100% valid, no success. A hand-built 3:1 friction-wheel pair (0.51 / 0.17 m, 1 cm interference) on a carrier link pinned to both wheel centres scores 0.81 and succeeds on every variation (references.test.ts). Evolution rarely finds it: genome validation treats wheels welded to two different shaft discs as disconnected, and repair joins them directly (disabling their rolling contact).',
   },
 });

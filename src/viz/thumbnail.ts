@@ -4,7 +4,8 @@
  * When WebGL is unavailable — or `mode: '2d'` — the Canvas2D schematic is used.
  */
 import type { Frame, SceneDescription } from '../core';
-import { LabViewport } from './three/viewport';
+import type { LabViewport } from './three/viewport';
+import { webglSupported } from './webgl';
 import { contentBounds, drawSchematic, fitView } from './canvas/schematic';
 import type { OverlayOptions } from './types';
 
@@ -24,10 +25,14 @@ let sharedCanvas: HTMLCanvasElement | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
-function getShared(): LabViewport {
+async function getShared(): Promise<LabViewport> {
   if (!shared) {
-    sharedCanvas = document.createElement('canvas');
-    shared = new LabViewport(sharedCanvas, { interactive: false, quality: 'medium', preserveDrawingBuffer: true });
+    // three.js lives in its own chunk; it is only fetched for a 3D thumbnail.
+    const { LabViewport: Vp } = await import('./three/viewport');
+    if (!shared) {
+      sharedCanvas = document.createElement('canvas');
+      shared = new Vp(sharedCanvas, { interactive: false, quality: 'medium', preserveDrawingBuffer: true });
+    }
   }
   if (idleTimer) clearTimeout(idleTimer);
   // free the context when thumbnails have not been requested for a while
@@ -51,11 +56,11 @@ async function output(canvas: HTMLCanvasElement | OffscreenCanvas, format: 'data
 
 export function renderThumbnail(scene: SceneDescription, frame: Frame, opts: ThumbnailOptions): Promise<ImageBitmap | string> {
   const mode = opts.mode ?? 'auto';
-  const use3d = mode === '3d' || (mode === 'auto' && LabViewport.isSupported());
+  const use3d = mode === '3d' || (mode === 'auto' && webglSupported());
   const format = opts.format ?? 'dataURL';
   const job = async () => {
     if (use3d) {
-      const vp = getShared();
+      const vp = await getShared();
       vp.setSize(opts.width, opts.height);
       vp.setOverlays({ labels: false, contacts: false, velocities: false, forces: false, trails: false, ...opts.overlays });
       vp.setMode(opts.view ?? '3d');

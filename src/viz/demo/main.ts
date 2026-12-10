@@ -5,7 +5,7 @@
  * ?select=arm · ?minis=24
  */
 import {
-  Canvas2DViewport, LabViewport, MiniViewport, createViewport, renderThumbnail,
+  Canvas2DViewport, MiniViewport, createViewport, loadLabViewport, renderThumbnail, type LabViewport,
   type HudData, type OverlayOptions, type PickResult, type Quality,
 } from '../index';
 import { FIXTURE_SCENE, createFixtureFrame, demoReplay, fixtureFrame, fixtureReplay } from './fixture';
@@ -13,11 +13,12 @@ import { createFrame, sampleReplay } from '../frameMath';
 import type { Replay } from '../../core';
 
 const q = new URLSearchParams(location.search);
+const LabViewportClass = await loadLabViewport();
 const stage = document.getElementById('stage')!;
 const forced2d = q.get('renderer') === '2d';
 const vp: LabViewport | Canvas2DViewport = forced2d
   ? new Canvas2DViewport(stage)
-  : createViewport(stage, { quality: (q.get('quality') as Quality) ?? 'high', mode: q.get('view') === '2d' ? '2d' : '3d' });
+  : await createViewport(stage, { quality: (q.get('quality') as Quality) ?? 'high', mode: q.get('view') === '2d' ? '2d' : '3d' });
 stage.appendChild(document.getElementById('hudOverlay')!);
 
 const ov: Partial<OverlayOptions> = { velocities: false, forces: false };
@@ -35,7 +36,7 @@ let playing = freezeT === null;
 for (let s = Math.max(0, t - 4); s < t; s += 1 / 30) { fixtureFrame(s, frame); vp.setFrame(frame); }
 fixtureFrame(t, frame);
 vp.setFrame(frame);
-if (vp instanceof LabViewport) vp.fitScene(false, 'machine'); else vp.fitScene();
+if (vp instanceof LabViewportClass) vp.fitScene(false, 'machine'); else vp.fitScene();
 
 // ── selection ───────────────────────────────────────────
 const selEl = document.getElementById('sel')!;
@@ -95,10 +96,10 @@ function btn(parent: HTMLElement, label: string, pressed: boolean | null, on: (b
   return b;
 }
 const viewEl = document.getElementById('view')!;
-const isLab = vp instanceof LabViewport;
+const isLab = vp instanceof LabViewportClass;
 btn(viewEl, playing ? 'pause' : 'play', null, (b) => { playing = !playing; b.textContent = playing ? 'pause' : 'play'; if (playing) loop(); });
 btn(viewEl, 'fit', null, () => vp.fitScene());
-if (vp instanceof LabViewport) btn(viewEl, 'fit machine', null, () => (vp as LabViewport).fitScene(true, 'machine'));
+if (vp instanceof LabViewportClass) btn(viewEl, 'fit machine', null, () => (vp as LabViewport).fitScene(true, 'machine'));
 btn(viewEl, 'follow', false, (b) => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); vp.setFollow(on); });
 if (isLab) {
   const lab = vp as LabViewport;

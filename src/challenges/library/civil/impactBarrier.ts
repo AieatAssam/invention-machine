@@ -1,5 +1,5 @@
 import {
-  abs, and, box, broken, define, delta, iff, lt, m, machineOutside, mats, maxOver, min, not, num, pose, posX, sub, v, or, gt,
+  abs, and, box, broken, contactForce, define, delta, iff, lt, m, machineOutside, mats, maxOver, min, not, num, pose, posX, sub, v, or, gt,
 } from '../transmission/kit';
 
 const VASE_X = 1.9;
@@ -33,7 +33,8 @@ export const civilImpactBarrier = define({
     'impulse, so a rigid stop or a heavy loose block will not do: the energy must be absorbed over ~0.2–0.4 m. A fragile glass ' +
     'vase stands at x = 1.9 m, beyond the three anchors; it breaks above 60 m/s² or a 12 N·s impulse. Build a passive barrier between them on ' +
     'the three ground anchors (no motors; springs and dampers allowed as shock absorbers). Scored on the vase ' +
-    'and the instruments surviving with the barrier staying anchored (< 0.35 m net shift; most important), on how far the boulder intrudes (its furthest x), on the vase not being pushed, and ' +
+    'and the instruments surviving with the barrier staying anchored (< 0.35 m net shift; most important), on how far the boulder intrudes (its furthest x), on the peak impact force on the boulder (a soft stroke ' +
+    'beats a rigid stop; counted only if it stops short of the vase), and ' +
     'on barrier mass (at most 30 kg). A barrier that is shoved into the vase breaks it just like the boulder would. ' +
     'Solved when both survive, the barrier stays put, the vase is unmoved (< 3 cm), the boulder never gets past x = 1.4 m and the barrier weighs ' +
     'at most 15 kg.',
@@ -84,7 +85,10 @@ export const civilImpactBarrier = define({
   objectives: [
     { id: 'intact', label: 'Vase and boulder instruments survive, barrier anchored', goal: 'maximize', weight: 4, expr: num(and(bothIntact, anchored)), normalize: { worst: 0, best: 1 } },
     { id: 'intrusion', label: 'Boulder intrusion (furthest x)', unit: 'm', goal: 'minimize', weight: 1.5, expr: min(intrusion, 2.5), normalize: { worst: 1.8, best: -0.5 } },
-    { id: 'shift', label: 'Vase displacement', unit: 'm', goal: 'minimize', weight: 1, expr: min(vaseShift, 1), normalize: { worst: 0.5, best: 0 } },
+    // Shaping towards a cushion (replaces a vase-displacement term that the success test still checks): the peak
+    // boulder-barrier contact force, counted only if the boulder is stopped short of x = 1.4 m. "Survives / breaks" alone
+    // is all-or-nothing, so every rigid stop scored the same (GA 20 x 32: flat at 0.357); a softer stroke now scores more.
+    { id: 'cushion', label: 'Peak impact force on the boulder', unit: 'N', goal: 'minimize', weight: 1, expr: iff(lt(intrusion, 1.4), maxOver(contactForce('object:boulder', 'machine')), 40000), normalize: { worst: 40000, best: 3000 } },
     { id: 'mass', label: 'Barrier mass', unit: 'kg', goal: 'minimize', weight: 0.5, expr: iff(and(bothIntact, anchored), m('mass'), 30), normalize: { worst: 30, best: 4 } },
   ],
   success: and(bothIntact, anchored, lt(vaseShift, 0.03), lt(intrusion, 1.4), lt(m('mass'), 15)),

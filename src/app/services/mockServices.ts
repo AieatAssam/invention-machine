@@ -481,6 +481,7 @@ export function createMockServices(): LabServices {
         async step() { playing = false; cancelAnimationFrame(raf); t = Math.min(s.simulation.duration, t + s.simulation.timestep * 4); return push(); },
         setSpeed(sp) { speed = sp; },
         reset() { t = 0; push(); },
+        seek(time) { t = Math.max(-s.simulation.settleTime, Math.min(s.simulation.duration, time)); push(); if (t >= s.simulation.duration) endCbs.forEach((cb) => cb(fakeEval(s, g, fitnessOf.get(g.id) ?? 0.5, new Rng(3)))); },
         onFrame(cb) { frameCbs.add(cb); return () => frameCbs.delete(cb); },
         onEnd(cb) { endCbs.add(cb); return () => endCbs.delete(cb); },
         dispose() { playing = false; cancelAnimationFrame(raf); frameCbs.clear(); endCbs.clear(); },

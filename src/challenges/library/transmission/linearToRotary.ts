@@ -67,9 +67,9 @@ export const transLinearToRotary = define({
   penalties: [],
   disqualify: [{ id: 'out-of-rig', label: 'Mechanism left the rig', when: machineOutside(-2.5, -0.5, 3.5, 3.5) }],
   reference: {
-    baselineFitness: 0.056,
-    targetFitness: 0.2,
+    baselineFitness: 0.036,
+    targetFitness: 1.0,
     notes:
-      'challenge-lab 10x24: 0.056 -> 0.075 (earlier design iterations reached ~0.20). The piston only gives contact-based pushes, so evolution must discover a crank/ratchet that converts them into continuous rotation; slow gradient, no success seen.',
+      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10): 0.036 -> 0.975, solved at generation 8 (72% valid at gen 0). A hand-built slider-crank (0.22 m crank welded to the hub = half the piston stroke, 0.95 m rod to the wrist pin) scores 1.0 on every variation (references.test.ts).',
   },
 });

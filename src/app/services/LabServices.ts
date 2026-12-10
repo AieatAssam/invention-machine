@@ -115,7 +115,7 @@ export interface PlaybackOptions {
  */
 export interface LiveSession {
   readonly scene: SceneDescription;
-  /** Run in real time × speed (0.1–1). */
+  /** Run in real time × speed (0.1–2). */
   play(speed: number): void;
   pause(): void;
   /** Advance exactly one fixed timestep; resolves with the new frame. */
@@ -123,6 +123,12 @@ export interface LiveSession {
   setSpeed(speed: number): void;
   /** Restart from t = 0. */
   reset(): void;
+  /**
+   * (optional) Jump to simulation time t (s): forward seeks step the difference, backward
+   * seeks re-simulate from the start. One frame follows (via onFrame). Used to re-simulate a replay
+   * on demand for the physics overlays (contacts, velocities) that replays do not record.
+   */
+  seek?(time: number): void;
   /**
    * Called for each rendered frame. `signals` (when present) is ordered as
    * genome.sensors followed by genome.controllers.

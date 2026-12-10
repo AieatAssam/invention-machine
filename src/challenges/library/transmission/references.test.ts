@@ -7,8 +7,8 @@ import type { ChallengeSpec, Genome } from '../../../core';
 import { validateChallenge } from '../../../challenge';
 import { evaluateGenome, genomeContextFor } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
-import { beam, frictionDrive, genome, rod, weld } from './refkit';
-import { transCrankLift, transLinearToRotary, transReduction, transSpeedUp } from './index';
+import { beam, frictionDrive, genome, pin, rod, weld } from './refkit';
+import { transAroundObstacle, transCrankLift, transLinearToRotary, transReduction, transSpeedUp } from './index';
 
 function check(spec: ChallengeSpec, g: Genome, variation: number | 'all' = 0) {
   const v = validateChallenge(spec);
@@ -28,11 +28,82 @@ function sliderCrank(r: number, th: number): Genome {
   ]);
 }
 
+/**
+ * Walking beam for the crank lift: a crank of radius r on the input hub (0, 0.9) drives, through a coupler rod of length
+ * c, the left end E of a beam pivoted overhead at P (arms a left, b right); a rod hangs from the right end R to the
+ * platform pin (0.75, 0.5). Built at the crank angle where R is lowest, so the platform starts on its lower stop.
+ */
+function walkingBeam(r = 0.28, c = 0.6, a = 0.45, b = 0.53): Genome {
+  const P = { x: 0.45, y: 1.5 }, H = { x: 0, y: 0.9 }, Q = { x: 0.75, y: 0.5 }, sp = { x: 0.2, y: 0.9 };
+  const pose = (th: number) => {
+    const T = { x: H.x + r * Math.cos(th), y: H.y + r * Math.sin(th) };
+    const dx = T.x - P.x, dy = T.y - P.y, d = Math.hypot(dx, dy);
+    const l = (a * a - c * c + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - l * l));
+    const mx = P.x + (l * dx) / d, my = P.y + (l * dy) / d;
+    const E1 = { x: mx + (h * dy) / d, y: my - (h * dx) / d }, E2 = { x: mx - (h * dy) / d, y: my + (h * dx) / d };
+    const E = E1.x < E2.x ? E1 : E2;
+    const psi = Math.atan2(E.y - P.y, E.x - P.x);
+    return { th, T, E, R: { x: P.x - b * Math.cos(psi), y: P.y - b * Math.sin(psi) } };
+  };
+  let low = pose(0);
+  for (let i = 1; i < 720; i++) { const s = pose((i / 720) * 2 * Math.PI); if (s.R.y < low.R.y) low = s; }
+  const { th, T, E, R } = low;
+  const wAng = Math.atan2(R.y - E.y, R.x - E.x), wc = { x: (E.x + R.x) / 2, y: (E.y + R.y) / 2 };
+  const loc = (p: { x: number; y: number }) => {
+    const ddx = p.x - wc.x, ddy = p.y - wc.y;
+    return { x: ddx * Math.cos(wAng) + ddy * Math.sin(wAng), y: -ddx * Math.sin(wAng) + ddy * Math.cos(wAng) };
+  };
+  return genome([
+    beam('crank', (H.x + T.x) / 2 - sp.x, (H.y + T.y) / 2 - sp.y, r + 0.04, 0.05, { angle: th, density: 100 }),
+    beam('walk', wc.x - sp.x, wc.y - sp.y, a + b + 0.04, 0.06, { angle: wAng, density: 100, layer: 1 }),
+  ], [
+    weld('hub', 'mount:hub', 'crank', { x: 0, y: 0 }, { x: -r / 2, y: 0 }),
+    rod('coupler', 'crank', 'walk', { x: r / 2, y: 0 }, loc(E), c),
+    pin('pivot', 'mount:beam-pivot', 'walk', { x: 0, y: 0 }, loc(P)),
+    rod('lifter', 'walk', 'mount:lift-pin', loc(R), { x: 0, y: 0 }, Math.hypot(R.x - Q.x, R.y - Q.y)),
+  ]);
+}
+
+/**
+ * Quartered side rods over the wall (as on a steam locomotive): two rigid arched coupling frames, each pinned to a crank
+ * of radius 0.15 on both shafts, the second pair of cranks (welded to the hubs) 90° out of phase so the frames never pass
+ * a dead centre together. Each frame translates on a 0.15 m circle, so its top bar must clear the 1.2 m wall by 0.3 m.
+ */
+function quarteredArches(): Genome {
+  const sp = { x: 0.8, y: 1.2 }, t = 0.05, density = 40;
+  const frame = (k: string, xL: number, xR: number, y0: number, top: number, layer: number) => {
+    const leg = top - y0, w = xR - xL;
+    return {
+      leg,
+      parts: [
+        beam(`${k}L`, xL - sp.x, (y0 + top) / 2 - sp.y, leg + 0.04, t, { angle: Math.PI / 2, density, layer }),
+        beam(`${k}T`, (xL + xR) / 2 - sp.x, top - sp.y, w + 0.04, t, { density, layer }),
+        beam(`${k}R`, xR - sp.x, (y0 + top) / 2 - sp.y, leg + 0.04, t, { angle: Math.PI / 2, density, layer }),
+      ],
+      joints: [weld(`${k}lt`, `${k}L`, `${k}T`, { x: leg / 2, y: 0 }, { x: -w / 2, y: 0 }), weld(`${k}rt`, `${k}R`, `${k}T`, { x: leg / 2, y: 0 }, { x: w / 2, y: 0 })],
+    };
+  };
+  // frame a on the challenge crank pins (0, 0.75) / (1.6, 0.75); frame b on welded cranks pointing along +x
+  const a = frame('a', 0, 1.6, 0.75, 1.65, 0), b = frame('b', 0.15, 1.75, 0.6, 1.9, 1);
+  return genome([
+    ...a.parts, ...b.parts,
+    beam('ci', 0.075 - sp.x, 0.6 - sp.y, 0.19, 0.05, { density, layer: 2 }), beam('co', 1.675 - sp.x, 0.6 - sp.y, 0.19, 0.05, { density, layer: 2 }),
+  ], [
+    ...a.joints, ...b.joints,
+    pin('pi', 'mount:input-pin', 'aL', { x: 0, y: 0 }, { x: -a.leg / 2, y: 0 }),
+    pin('po', 'mount:output-pin', 'aR', { x: 0, y: 0 }, { x: -a.leg / 2, y: 0 }),
+    weld('wi', 'mount:input-hub', 'ci', { x: 0, y: 0 }, { x: -0.075, y: 0 }),
+    weld('wo', 'mount:output-hub', 'co', { x: 0, y: 0 }, { x: -0.075, y: 0 }),
+    pin('qi', 'ci', 'bL', { x: 0.075, y: 0 }, { x: -b.leg / 2, y: 0 }),
+    pin('qo', 'co', 'bR', { x: 0.075, y: 0 }, { x: -b.leg / 2, y: 0 }),
+  ]);
+}
+
 describe('transmission reference solutions', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
-  it('trans-speed-up: a 3:1 friction-wheel pair (0.51 m / 0.17 m) on a carrier link solves it on every variation', () => {
-    const r = check(transSpeedUp, frictionDrive(0.34, 0, 0.68, 0.51, 0.17), 'all');
+  it('trans-speed-up: a 3.25:1 friction-wheel pair (0.52 m / 0.16 m) on a carrier link solves it on every variation', () => {
+    const r = check(transSpeedUp, frictionDrive(0.34, 0, 0.68, 0.52, 0.16), 'all');
     expect(r.valid).toBe(true);
     expect(r.score.success).toBe(true);
     expect(r.fitness).toBeGreaterThan(0.75);
@@ -51,7 +122,16 @@ describe('transmission reference solutions', () => {
     expect(r.fitness).toBeGreaterThan(0.95);
   }, 120_000);
 
-  it('trans-crank-lift: reference placeholder', () => {
-    expect(transCrankLift.id).toBe('trans-crank-lift');
-  });
+  it('trans-around-obstacle: two quartered arched side-rod frames transmit 1:1 over the wall on every variation', () => {
+    const r = check(transAroundObstacle, quarteredArches(), 'all');
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.95);
+  }, 120_000);
+
+  it('trans-crank-lift: a crank + coupler + overhead walking beam lifts the platform above 0.6 m three times', () => {
+    const r = check(transCrankLift, walkingBeam());
+    expect(r.score.success).toBe(true);
+    expect(r.score.metrics.peak as number).toBeGreaterThan(0.65);
+    expect(r.fitness).toBeGreaterThan(0.65);
+  }, 120_000);
 });

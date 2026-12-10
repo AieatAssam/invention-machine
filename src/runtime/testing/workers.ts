@@ -25,6 +25,8 @@ export interface FarmOptions {
   hangOnMode?: boolean;
   /** Never acknowledge cancels (simulates a worker stuck in one long step). */
   ignoreCancel?: boolean;
+  /** Per-worker WASM memory probe (worker index → bytes), reported with results. */
+  memoryProbe?: (workerIndex: number) => number;
 }
 
 export function createFarm(deps: EvalDeps, o: FarmOptions = {}): FakeWorkerFarm {
@@ -32,9 +34,10 @@ export function createFarm(deps: EvalDeps, o: FarmOptions = {}): FakeWorkerFarm 
   const farm: FakeWorkerFarm = {
     spawned: 0, terminated: 0, sent: {}, workers: [],
     createWorker: () => {
-      farm.spawned++;
+      const workerIndex = farm.spawned++;
+      const memoryProbe = o.memoryProbe ? () => o.memoryProbe!(workerIndex) : undefined;
       const lb = createLoopbackWorker(
-        (scope) => createEvalWorkerHost(scope, deps, { throttle: { sliceMs: o.sliceMs ?? 1, sleepMs: 0 }, yieldEvery: 8 }),
+        (scope) => createEvalWorkerHost(scope, deps, { throttle: { sliceMs: o.sliceMs ?? 1, sleepMs: 0 }, yieldEvery: 8, memoryProbe }),
         { latency: o.latencySeed != null ? () => rng.range(0, o.maxLatency ?? 3) : undefined },
       );
       farm.workers.push(lb);

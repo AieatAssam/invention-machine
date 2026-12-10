@@ -70,5 +70,7 @@ export const ENERGY_DIP_TIME = 0.1;        // s (≥ 2 steps)
 /** Initial overlap deeper than max(INITIAL_OVERLAP_MIN, INITIAL_OVERLAP_FRAC·minDim) with terrain/objects → invalid-genome. */
 export const INITIAL_OVERLAP_MIN = 0.01;
 export const INITIAL_OVERLAP_FRAC = 0.2;
+/** Same-layer parts of directly jointed rigid bodies (one a weld cluster) overlapping deeper than this (m) at build never collide. */
+export const BUILT_OVERLAP_TOL = 1e-3;
 /** Tolerance (m) on the build envelope. */
 export const ENVELOPE_TOL = 1e-3;

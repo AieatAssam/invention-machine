@@ -1,4 +1,15 @@
-import type { AlgorithmId } from '@/core';
+import type { AlgorithmId, EvolutionConfig } from '@/core';
+import { CONFIG_FIELDS } from '@/evolution';
+
+/**
+ * Does `key` have any effect for `algorithm`? From the engine's own field metadata
+ * (CONFIG_FIELDS[].algorithms), so the Setup panel only shows controls the algorithm reads.
+ * Unknown keys are shown (never hide a control by accident).
+ */
+export function fieldApplies(key: keyof EvolutionConfig, algorithm: AlgorithmId): boolean {
+  const f = CONFIG_FIELDS.find((x) => x.key === key);
+  return !f || f.algorithms.includes(algorithm);
+}
 
 export const ALGORITHMS: { id: AlgorithmId; name: string; desc: string }[] = [
   { id: 'ga', name: 'Genetic algorithm', desc: 'Tournament selection, crossover and mutation with elites kept. A solid default for most challenges.' },

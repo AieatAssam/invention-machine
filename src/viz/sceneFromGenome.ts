@@ -5,7 +5,8 @@
  */
 import type { Frame, Genome, JointGene, PartGene, Pose, ShapeSpec, Vec2 } from '../core';
 import type { SceneDescription } from '../core';
-import { bodyOutline, convexHull, circle, shapeArea, signedArea } from './geometry/outline';
+import { partArea as genomePartArea, partMass as genomePartMass } from '../genome';
+import { bodyOutline } from './geometry/outline';
 import type { VizBody, VizJoint } from './types';
 
 export interface SceneFromGenomeOptions {
@@ -30,15 +31,13 @@ export function partShapes(p: PartGene): ShapeSpec[] {
   }
 }
 
+/**
+ * Planar area (m²) — the single shared implementation from src/genome (L15). Physics masses,
+ * exports and the scene's displayed masses all derive from it; tests/infra/geometry-agreement
+ * keeps the remaining polygonised outlines (viz, export) and the physics colliders in agreement.
+ */
 export function partArea(p: PartGene): number {
-  if (p.kind === 'cam') {
-    const pts: number[] = [];
-    const a = circle(0, 0, p.baseRadius, 48), b = circle(p.eccentricity, 0, p.lobeRadius, 48);
-    for (const v of a) pts.push(v);
-    for (const v of b) pts.push(v);
-    return Math.abs(signedArea(convexHull(pts)));
-  }
-  return partShapes(p).reduce((s, sh) => s + shapeArea(sh), 0);
+  return genomePartArea(p);
 }
 
 function composePose(spawn: Pose, x: number, y: number, angle: number): Pose {
@@ -63,7 +62,7 @@ export function sceneFromGenome(
       shapes: partShapes(p),
       layer: Math.max(0, Math.min(3, Math.round(p.layer ?? 0))),
       dynamic: true,
-      mass: Math.max(0, p.density * partArea(p)),
+      mass: Math.max(0, genomePartMass(p)),
     };
     if (p.kind === 'gear') b.teeth = p.teeth;
     return b;

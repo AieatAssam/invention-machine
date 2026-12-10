@@ -8,9 +8,10 @@ export {
   withResolveCache, resultTransferables, DEFAULT_RECORD_FPS, type EvalEnv,
 } from './evaluate';
 export { type PerfMode, PERF_MODES, type HardwareInfo, type Throttle, detectHardware, poolSizeFor, throttleFor, interGenerationDelayFor } from './perf';
-export type { EvalBackend, BoundEvaluator, ThroughputStats } from './backend';
+export type { EvalBackend, BoundEvaluator, ThroughputStats, ResultListener } from './backend';
 export { ThroughputMeter } from './backend';
-export { WorkerPool, type WorkerPoolOptions } from './pool';
+export { WorkerPool, EvaluationTimeoutError, isSafetyTimeout, type WorkerPoolOptions } from './pool';
+export { installWasmMemoryProbe, wasmMemoryBytes } from './wasmMemory';
 export { MainThreadBackend, type MainThreadBackendOptions } from './mainThread';
 export * from './protocol';
 export { createLoopbackWorker, type LoopbackWorker, type LoopbackOptions } from './loopback';
@@ -25,7 +26,8 @@ export {
 export { genomeContextFor } from './context';
 export { runHeadless, type HeadlessOptions, type HeadlessResult } from './headless';
 export { Emitter } from './emitter';
-export { type Clock, realClock, Gate, sleep, yieldToEventLoop } from './schedule';
+export { type Clock, realClock, Gate, BusyClock, sleep, yieldToEventLoop } from './schedule';
 export {
   supportsModuleWorkers, createEvalWorker, createLiveWorker, createDefaultBackend, createDefaultLiveSimulation, loadRealDeps,
+  whenIdle, type DefaultBackendOptions,
 } from './browser';

@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { serviceWorkerPlugin } from './src/pwa/vite-plugin';
+import { rapierWasmPlugin } from './src/pwa/rapier-wasm-plugin';
 import { staticDocsPlugin, thirdPartyLicensesPlugin } from './src/app/docs/vite-plugin';
 
 // base './' makes every asset URL relative, so the build works unchanged at
@@ -9,6 +10,9 @@ import { staticDocsPlugin, thirdPartyLicensesPlugin } from './src/app/docs/vite-
 export default defineConfig({
   base: './',
   plugins: [
+    // Rapier's WASM as ONE separate .wasm asset shared by the worker and the main-thread fallback,
+    // instead of a 3.2 MB base64 string inlined into each bundle (see the plugin header).
+    rapierWasmPlugin(),
     react(),
     // Docs route content: /docs/*.md + ARCHITECTURE.md copied verbatim to dist/docs/ and fetched at
     // runtime (never bundled into JS), so check-dist can audit code and prose under separate rules.
@@ -22,7 +26,8 @@ export default defineConfig({
     serviceWorkerPlugin({ onDemand: [/\/src\/runtime\/deps\.real\.ts$/] }),
   ],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  worker: { format: 'es' },
+  // Worker bundles do not inherit `plugins`; the simulation worker needs the WASM rewrite too.
+  worker: { format: 'es', plugins: () => [rapierWasmPlugin()] },
   // assetsInlineLimit 0: never inline assets as data: URLs (fonts would violate the strict CSP font-src 'self').
   build: { target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 4000, assetsInlineLimit: 0 },
   test: {

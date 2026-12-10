@@ -19,6 +19,10 @@
 //      embed remote images or javascript: links, and documentation text must never be
 //      bundled into a code chunk (that is what made the docs route trip rules 1–3).
 //      Rules 1–3 never apply to documentation files; rule 3 applies to every code chunk.
+//   8. lean shipping (M6): a code chunk inlines a WebAssembly binary as base64 (Rapier must ship
+//      once, as a separate precached .wasm — see src/pwa/rapier-wasm-plugin.ts); the same .wasm
+//      content ships under two names; the entry chunk (index.html's module script) bundles
+//      three.js (the 3D viewport is a lazy chunk) or exceeds DIST_ENTRY_BUDGET_KB (default 1024 kB).
 // Always prints a size table (raw + gzip).
 //
 // Usage: node scripts/check-dist.mjs [distDir] [--json]
@@ -186,9 +190,32 @@ export function docFingerprints(src, max = 3) {
 
 const fmtKb = (n) => (n / 1024).toFixed(1).padStart(9);
 
+/** Base64 WASM binaries ("\0asm" = AGFzbQ) longer than 64 kB of text inlined in a code file. */
+export function findInlineWasm(src) {
+  const hits = [];
+  const re = /AGFzbQ[A-Za-z0-9+/]{65536}/g;
+  let m;
+  while ((m = re.exec(src))) {
+    let end = re.lastIndex;
+    while (end < src.length && /[A-Za-z0-9+/=]/.test(src[end])) end++;
+    hits.push(end - m.index);
+    re.lastIndex = end;
+  }
+  return hits;
+}
+
+/** Module script(s) of an HTML page (relative src). */
+export function entryScripts(html) {
+  return [...html.matchAll(/<script\b[^>]*\btype=["']module["'][^>]*\bsrc=["']\.?\/?([^"']+)["']/g)].map((m) => m[1]);
+}
+
+/** Markers of three.js's renderer (kept by minifiers: they are in its log/error strings). */
+const THREE_MARKERS = [/THREE\.WebGLRenderer/, /WebGLRenderer: /];
+
 export function auditDist(distDir, opts = {}) {
   const budgetKb = Number(opts.budgetKb ?? process.env.DIST_BUDGET_KB ?? 12288);
   const fileBudgetKb = Number(opts.fileBudgetKb ?? process.env.DIST_FILE_BUDGET_KB ?? 6144);
+  const entryBudgetKb = Number(opts.entryBudgetKb ?? process.env.DIST_ENTRY_BUDGET_KB ?? 1024);
   const errors = [];
   const warnings = [];
   const rows = [];
@@ -228,6 +255,10 @@ export function auditDist(distDir, opts = {}) {
       }
     }
 
+    if (CODE_EXT.has(ext)) {
+      for (const len of findInlineWasm(src)) errors.push(`[wasm] ${rel} inlines a ${fmtKb(len).trim()} kB base64 WebAssembly binary — ship it as a separate .wasm asset (src/pwa/rapier-wasm-plugin.ts)`);
+    }
+
     if (CODE_EXT.has(ext) && rel !== 'sw.js') {
       const hits = findDynamicCode(src);
       if (hits.length) {
@@ -236,6 +267,23 @@ export function auditDist(distDir, opts = {}) {
         else for (const h of hits) errors.push(`[eval] ${rel}: …${h}…`);
       }
     }
+  }
+
+  // Rule 8: one copy of each WASM binary; a lean entry chunk without three.js.
+  const wasmByHash = new Map();
+  for (const { file } of rows) {
+    if (!file.endsWith('.wasm')) continue;
+    const h = createHash('sha256').update(readFileSync(join(distDir, file))).digest('hex');
+    if (wasmByHash.has(h)) errors.push(`[wasm] ${file} duplicates ${wasmByHash.get(h)} (same WebAssembly binary shipped twice)`);
+    else wasmByHash.set(h, file);
+  }
+  const indexHtml = readFileSync(join(distDir, 'index.html'), 'utf8');
+  for (const entry of entryScripts(indexHtml)) {
+    const row = rows.find((r) => r.file === entry);
+    if (!row) continue;
+    if (row.bytes > entryBudgetKb * 1024) errors.push(`[entry] ${entry} is ${fmtKb(row.bytes).trim()} kB > entry budget ${entryBudgetKb} kB (DIST_ENTRY_BUDGET_KB) — lazy-load heavy modules`);
+    const src = code.find((c) => c.rel === entry)?.src ?? '';
+    if (THREE_MARKERS.some((re) => re.test(src))) errors.push(`[entry] ${entry} bundles three.js — the 3D viewport must stay a lazy chunk (loadLabViewport)`);
   }
 
   // Documentation must stay out of code chunks (it is fetched as static .md at runtime).

@@ -19,7 +19,7 @@ export const transCrankLift = define({
     'A challenge-owned input shaft (left) turns counter-clockwise at 1.6 rad/s with at most 90 N·m. A 12 kg platform ' +
     'rides in a vertical guide on the right (0 to 1.0 m of travel) and rests on its lower stop. Build a passive ' +
     'linkage — motors are not allowed — that turns the shaft rotation into lift: attach to the shaft hub or its crank ' +
-    'pin, and to the pin under the platform. Scored on the peak height reached (half), on the time the platform spends ' +
+    'pin, to the pin under the platform, and to the frame pivots (low, or overhead for a walking beam). Scored on the peak height reached (half), on the time the platform spends ' +
     'above 0.35 m, and on the number of full lift strokes (rising through 0.45 m). Solved when the platform has been ' +
     'lifted above 0.6 m at least three times. Parts leaving the rig area disqualify.',
   category: 'transmission',
@@ -50,10 +50,13 @@ export const transCrankLift = define({
     { id: 'crank-pin', label: 'Crank pin', on: 'in-disc', position: v(0.13, 0), allowedJoints: ['revolute', 'distance'], capacity: 2 },
     { id: 'lift-pin', label: 'Platform pin', on: 'platform', position: v(0, -0.05), allowedJoints: ['revolute', 'distance'], capacity: 2 },
     { id: 'frame-pivot', label: 'Frame pivot', on: 'ground', position: v(0.4, 0.25), allowedJoints: ['revolute'], capacity: 2 },
+    // Overhead pivot for a walking beam / lever. With only the low frame pivot no lever could raise the platform
+    // 0.6 m, and a direct crank -> platform rod jams (the platform pin is 0.75 m to the side of the shaft).
+    { id: 'beam-pivot', label: 'Overhead beam pivot', on: 'ground', position: v(0.45, 1.5), allowedJoints: ['revolute'], capacity: 2 },
   ],
   build: {
     spawn: pose(0.2, 0.9),
-    envelope: { min: v(-0.7, 0.15), max: v(1.0, 1.7) },
+    envelope: { min: v(-0.7, 0.15), max: v(1.0, 2.0) },
     allowedParts: ['beam', 'plate', 'wheel', 'cam', 'polygon'],
     allowedJoints: ['revolute', 'weld', 'distance'],
     allowedControllers: [],
@@ -89,9 +92,9 @@ export const transCrankLift = define({
     { id: 'lean', label: 'Lean mechanism (≤ 4 parts, ≤ 8 kg)', patch: { build: { limits: { maxParts: 4, maxMass: 8 } } } },
   ],
   reference: {
-    baselineFitness: 0.0012,
-    targetFitness: 0.6,
+    baselineFitness: 0.074,
+    targetFitness: 0.938,
     notes:
-      'challenge-lab 10 gens x 24 (GA): gen-0 best 0.001 -> 0.60 (peak lift reached, not yet the held/stroke counts); 83% of random genomes valid; no success yet. Empty machine is invalid. Intended solution: a crank on the input hub with a connecting rod (distance joint) to the lift pin.',
+      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10, with the overhead beam pivot): 0.074 -> 0.938, solved at generation 10; 100% valid. Before the overhead pivot: 0.002 -> 0.805, no success (a direct crank -> platform rod jams because the platform pin is 0.75 m to the side, and the low frame pivot cannot raise it 0.6 m). Reference: crank 0.28 m on the hub, 0.6 m coupler, walking beam on the overhead pivot (arms 0.45 / 0.53 m), rod to the platform pin: 3 strokes above 0.6 m, fitness ~0.73 (references.test.ts).',
   },
 });

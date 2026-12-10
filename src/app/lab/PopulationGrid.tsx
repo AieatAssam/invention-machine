@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Individual, Replay } from '@/core';
 import { Icon } from '../components/Icon';
 import { Segmented } from '../components/controls';
@@ -62,6 +62,40 @@ export function PopulationGrid({ compact }: { compact?: boolean }) {
     return [...pinnedInds, ...rest];
   }, [report, individuals, pinned, filter]);
 
+  // One tab stop for the whole grid (roving tabindex): arrow keys move, Enter / Space feature, P pins.
+  const [active, setActive] = useState(0);
+  const listRef = useRef<HTMLUListElement>(null);
+  const shownCount = Math.min(list.length, limit);
+  const current = Math.min(active, Math.max(0, shownCount - 1));
+  const focusTile = (i: number) => {
+    setActive(i);
+    listRef.current?.querySelectorAll<HTMLButtonElement>('.pop__main')[i]?.focus();
+  };
+  const onGridKey = (e: KeyboardEvent<HTMLUListElement>) => {
+    const tiles = [...(listRef.current?.querySelectorAll<HTMLButtonElement>('.pop__main') ?? [])];
+    const i = tiles.indexOf(document.activeElement as HTMLButtonElement);
+    if (i < 0 || !tiles.length) return;
+    const top = tiles[0].getBoundingClientRect().top;
+    const cols = Math.max(1, tiles.filter((t) => Math.abs(t.getBoundingClientRect().top - top) < 2).length);
+    let n = -1;
+    switch (e.key) {
+      case 'ArrowRight': n = Math.min(tiles.length - 1, i + 1); break;
+      case 'ArrowLeft': n = Math.max(0, i - 1); break;
+      case 'ArrowDown': n = Math.min(tiles.length - 1, i + cols); break;
+      case 'ArrowUp': n = Math.max(0, i - cols); break;
+      case 'Home': n = 0; break;
+      case 'End': n = tiles.length - 1; break;
+      case 'p': case 'P': {
+        const id = list[i]?.genome.id;
+        if (id && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); useLab.getState().togglePin(id); }
+        return;
+      }
+      default: return;
+    }
+    e.preventDefault();
+    focusTile(n);
+  };
+
   const best = report?.population[0]?.result.fitness ?? 1;
   const worstValid = useMemo(() => {
     const v = (report?.population ?? []).map((i) => i.result.fitness).filter((f) => !isDisqualified(f));
@@ -79,11 +113,12 @@ export function PopulationGrid({ compact }: { compact?: boolean }) {
         ]} />
         <button type="button" className="btn btn--sm" aria-pressed={followBest} onClick={() => setFollowBest(!followBest)} title="Feature the best candidate automatically">Follow best</button>
       </div>
-      <ul className="pop" role="list" aria-label="Population candidates" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      <p id="pop-keys" className="sr-only">Arrow keys move between candidates. Enter shows one in the viewport. P pins or unpins it.</p>
+      <ul ref={listRef} className="pop" role="list" aria-label="Population candidates" aria-describedby="pop-keys" onKeyDown={onGridKey}>
         {list.slice(0, limit).map((ind, i) => (
           <li key={ind.genome.id}>
             <PopTile ind={ind} rank={report.population.indexOf(ind)} featured={ind.genome.id === featuredId} pinned={pinned.includes(ind.genome.id)}
-              norm={(ind.result.fitness - worstValid) / Math.max(1e-9, best - worstValid)} index={i} />
+              norm={(ind.result.fitness - worstValid) / Math.max(1e-9, best - worstValid)} index={i} tabbable={i === current} onFocusTile={setActive} />
           </li>
         ))}
       </ul>
@@ -94,7 +129,9 @@ export function PopulationGrid({ compact }: { compact?: boolean }) {
   );
 }
 
-const PopTile = memo(function PopTile({ ind, rank, featured, pinned, norm }: { ind: Individual; rank: number; featured: boolean; pinned: boolean; norm: number; index: number }) {
+const PopTile = memo(function PopTile({ ind, rank, featured, pinned, norm, index, tabbable, onFocusTile }: {
+  ind: Individual; rank: number; featured: boolean; pinned: boolean; norm: number; index: number; tabbable: boolean; onFocusTile: (i: number) => void;
+}) {
   const services = useServices();
   const { mini } = useRenderers();
   const challengeId = useLab((s) => s.challengeId);
@@ -106,6 +143,12 @@ const PopTile = memo(function PopTile({ ind, rank, featured, pinned, norm }: { i
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const color = speciesColor(slot);
   const invalid = !ind.result.valid || isDisqualified(ind.result.fitness);
+  // The engine hands out a fresh Individual object every generation even for surviving
+  // elites; key the preview on the genome id so a survivor's canvas is not torn down,
+  // re-placeholdered and re-observed each generation (review M12).
+  const indRef = useRef(ind);
+  indRef.current = ind;
+  const genomeId = ind.genome.id;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -116,21 +159,21 @@ const PopTile = memo(function PopTile({ ind, rank, featured, pinned, norm }: { i
       const idx = animate ? ph % replay.frameCount : Math.floor(replay.frameCount * 0.6);
       drawMini(mini, canvas, replay, idx, color);
     };
-    drawPlaceholder(canvas);
+    if (canvas.dataset.drawn !== genomeId) drawPlaceholder(canvas);
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
       if (visible && !replay) {
-        loadPreview(services, ind, challengeId).then((r) => { if (cancelled) return; replay = r; draw(0); if (animate) off = addTile({ draw }); }).catch(() => undefined);
+        loadPreview(services, indRef.current, challengeId).then((r) => { if (cancelled) return; replay = r; canvas.dataset.drawn = genomeId; draw(0); if (animate) off = addTile({ draw }); }).catch(() => undefined);
       } else if (visible) draw(0);
     }, { rootMargin: '100px' });
     io.observe(canvas);
     return () => { cancelled = true; io.disconnect(); off?.(); };
-  }, [services, challengeId, ind, mini, animate, color]);
+  }, [services, challengeId, genomeId, mini, animate, color]);
 
   const name = ind.genome.name ?? `Candidate ${shortId(ind.genome.id)}`;
   return (
     <div className="pop__tile" data-invalid={invalid}>
-      <button type="button" className="pop__main" aria-pressed={featured} onClick={() => feature(ind.genome.id)}
+      <button type="button" className="pop__main" aria-pressed={featured} onClick={() => feature(ind.genome.id)} tabIndex={tabbable ? 0 : -1} onFocus={() => onFocusTile(index)}
         aria-label={`${name}, rank ${rank + 1}, fitness ${fmtFit(ind.result.fitness)}${ind.result.score.success ? ', solved' : ''}${invalid ? ', invalid' : ''}${ind.species !== undefined ? `, species ${ind.species}` : ''}. Show in viewport.`}>
         <canvas ref={canvasRef} aria-hidden="true" />
         <span className="pop__meta">
@@ -142,7 +185,7 @@ const PopTile = memo(function PopTile({ ind, rank, featured, pinned, norm }: { i
         {rank >= 0 && <span className="pop__rank" aria-hidden="true">#{rank + 1}</span>}
         {!invalid && <span className="pop__bar" style={{ width: `${Math.max(2, Math.min(100, norm * 100))}%` }} aria-hidden="true" />}
       </button>
-      <button type="button" className="pop__pin" aria-pressed={pinned} aria-label={pinned ? `Unpin ${name}` : `Pin ${name}`} onClick={() => togglePin(ind.genome.id)}>
+      <button type="button" className="pop__pin" aria-pressed={pinned} aria-label={pinned ? `Unpin ${name}` : `Pin ${name}`} onClick={() => togglePin(ind.genome.id)} tabIndex={-1} title="Pin (P)">
         <Icon name="pin" />
       </button>
     </div>
@@ -164,5 +207,5 @@ function drawPlaceholder(canvas: HTMLCanvasElement) {
 
 let warned = false;
 function drawMini(mini: MiniPreviewRenderer, canvas: HTMLCanvasElement, replay: Replay, idx: number, accent: string) {
-  try { mini.draw(canvas, replay.scene, replayFrame(replay, idx), { accent }); } catch (e) { if (!warned) { warned = true; console.warn('Preview renderer failed', e); } }
+  try { mini.draw(canvas, replay.scene, replayFrame(replay, idx, { velocities: false }), { accent }); } catch (e) { if (!warned) { warned = true; console.warn('Preview renderer failed', e); } }
 }

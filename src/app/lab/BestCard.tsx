@@ -87,10 +87,11 @@ export function BestCard() {
             </div>
           ))}
           <div className="score-sum num">
+            <span className="score-sum__k">Total</span>
             <span>{a.objectivePoints.toFixed(3)}</span>{a.penaltyPoints > 0 && <><span className="faint"> − </span><span style={{ color: 'var(--amber)' }}>{a.penaltyPoints.toFixed(3)}</span></>}
             <span className="faint"> = </span><strong>{a.disqualified ? 'DQ' : fmtFit(r.fitness)}</strong>
-            {a.contributions.some((c) => c.popMedian !== undefined) && <span className="faint score-sum__legend"><i aria-hidden="true" />population median</span>}
           </div>
+          {a.contributions.some((c) => c.popMedian !== undefined) && <p className="faint score-sum__legend"><i aria-hidden="true" />Tick on each bar: population median this generation</p>}
           {a.limitingText && <p className="limiting"><strong>Limiting factor.</strong> {a.limitingText}</p>}
         </div>
       )}

@@ -437,6 +437,7 @@ export async function createLabServices(): Promise<LabServices> {
     }
     setSpeed(speed: number) { const l = this.mine; if (l) l.setSpeed(speed); }
     reset() { const l = this.mine; if (l) l.restart(); }
+    seek(time: number) { const l = this.mine; if (l) l.seek(time); }
     onFrame(cb: (f: Frame) => void) {
       this.frameCbs.add(cb);
       if (this.last) { const f = this.last; queueMicrotask(() => { if (this.frameCbs.has(cb)) cb(f); }); }

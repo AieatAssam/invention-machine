@@ -42,3 +42,17 @@ export function frictionDrive(spawnX: number, inX: number, outX: number, rIn: nu
     pin('c-out', 'carrier', 'out', { x: D / 2, y: 0 }),
   ]);
 }
+
+/**
+ * A straight beam between world points A and B (e.g. two mounts), trimmed by `trim` at both ends so it does not dig
+ * into what it is pinned to. Returns the part plus the part-local anchors (`a`, `b`) and the offsets from the mount
+ * points to those anchors (`ma`, `mb`, ≤ 0.05 m along the member — within the mount anchor tolerance).
+ */
+export function member(id: string, A: Vec2, B: Vec2, spawn: Vec2, thickness = 0.05, o: Extra = {}, trim = 0.04) {
+  const D = Math.hypot(B.x - A.x, B.y - A.y), ang = Math.atan2(B.y - A.y, B.x - A.x), L = D - 2 * trim;
+  const c = Math.cos(ang), s = Math.sin(ang), h = L / 2 - 0.005, k = trim + 0.005;
+  return {
+    part: beam(id, (A.x + B.x) / 2 - spawn.x, (A.y + B.y) / 2 - spawn.y, L, thickness, { angle: ang, ...o }),
+    a: { x: -h, y: 0 }, b: { x: h, y: 0 }, ma: { x: k * c, y: k * s }, mb: { x: -k * c, y: -k * s },
+  };
+}

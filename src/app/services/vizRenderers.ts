@@ -1,9 +1,13 @@
 /**
  * Adapters from src/viz (Three.js LabViewport + Canvas2D schematic) to the app's
  * renderer seams (src/app/viewport/types.ts). Injected in src/main.tsx.
+ *
+ * three.js is NOT part of the entry chunk (M6): the 3D viewport class is fetched with
+ * `loadLabViewport()` only when a 3D level is wanted. Until it arrives the Canvas2D drawing is
+ * shown, then it is swapped for the 3D view with scene, frame, overlays and selection carried over.
  */
 import type { Frame, SceneDescription } from '@/core';
-import { Canvas2DViewport, contentBounds, drawSchematic, fitView, isSupported, LabViewport, type Quality, type View2D } from '@/viz';
+import { Canvas2DViewport, contentBounds, drawSchematic, fitView, isSupported, loadLabViewport, type LabViewport, type Quality, type View2D } from '@/viz';
 import type {
   CameraMode, MiniPreviewRenderer, ViewportOverlays, ViewportRenderer, ViewportRendererFactory, ViewportSelection,
 } from '../viewport/types';
@@ -74,6 +78,15 @@ function initialLevel(): { level: Level; pinned: boolean } {
 
 type Vp = LabViewport | Canvas2DViewport;
 
+/** The lazily loaded 3D viewport class (null until its chunk has been fetched). */
+let LabVp: typeof LabViewport | null = null;
+let labLoad: Promise<typeof LabViewport> | null = null;
+function ensureLab(): Promise<typeof LabViewport> {
+  labLoad ??= loadLabViewport().then((C) => (LabVp = C)).catch((e) => { labLoad = null; throw e; });
+  return labLoad;
+}
+const isLab = (v: Vp): v is LabViewport => LabVp != null && v instanceof LabVp;
+
 /**
  * Main viewport: WebGL LabViewport (Canvas2D on software GL / without WebGL).
  * Adaptive: if the 3D view renders below ~15 fps for 3 s while animating, it steps
@@ -85,23 +98,42 @@ export const vizViewportFactory: ViewportRendererFactory = (host, opts) => {
   const init = initialLevel();
   let level = init.level;
   let pinned = init.pinned;
+  // L10: an explicit 3D preference on a device without WebGL would give a blank viewport.
+  if (level !== '2d' && !isSupported()) {
+    console.info('[viewport] WebGL is unavailable; showing the 2D drawing');
+    level = '2d';
+  }
   let scene: SceneDescription | null = null;
   let frame: Frame | null = null;
   let overlays: ViewportOverlays | null = null;
   let selection: ViewportSelection | null = null;
   let camera: CameraMode = 'follow';
   let renders = 0, frames = 0, windowStart = performance.now(), badWindows = 0;
+  let disposed = false;
+
+  /** 3D wanted but its chunk is not loaded yet: show 2D now, swap when the chunk arrives. */
+  const loadThenSwap = () => {
+    ensureLab().then(
+      () => { if (!disposed && level !== '2d' && !isLab(vp)) swap(level); },
+      (e) => {
+        if (disposed) return;
+        console.warn('[viewport] the 3D view could not be loaded; showing the 2D drawing', e);
+        if (level !== '2d') { level = '2d'; opts.onViewMode?.('2d'); }
+      },
+    );
+  };
 
   const make = (): Vp => {
     let v: Vp;
     if (level === '2d') v = new Canvas2DViewport(host, { interactive: true });
+    else if (!LabVp) { v = new Canvas2DViewport(host, { interactive: true }); loadThenSwap(); }
     else {
-      try { v = new LabViewport(host, { quality: level, interactive: true }); } catch {
+      try { v = new LabVp(host, { quality: level, interactive: true }); } catch {
         level = '2d'; v = new Canvas2DViewport(host, { interactive: true });
       }
     }
     v.onSelect = (p) => opts.onSelect(p ? ({ kind: p.kind, index: p.index, id: p.id } as ViewportSelection) : null);
-    if (v instanceof LabViewport) v.onRender = () => { renders++; };
+    if (isLab(v)) v.onRender = () => { renders++; };
     v.onViewChange = (m) => { camera = m; opts.onCamera?.(m); };
     v.setFollow(camera === 'follow');
     return v;
@@ -127,12 +159,12 @@ export const vizViewportFactory: ViewportRendererFactory = (host, opts) => {
     if (!next) return;
     console.info(`[viewport] 3D view too slow on this device; switching to ${next === '2d' ? 'the 2D drawing' : 'low quality'}`);
     sessionLevel = next;
-    if (next !== '2d' && vp instanceof LabViewport) { level = next; vp.setQuality(next); return; }
+    if (next !== '2d' && isLab(vp)) { level = next; vp.setQuality(next); return; }
     swap(next);
   };
 
   const monitor = () => {
-    if (pinned || level === '2d') return;
+    if (pinned || level === '2d' || !isLab(vp)) return;
     frames++;
     const now = performance.now(), el = now - windowStart;
     if (el < 1500) return;
@@ -160,7 +192,7 @@ export const vizViewportFactory: ViewportRendererFactory = (host, opts) => {
     setOverlays(o: ViewportOverlays) { overlays = o; vp.setOverlays({ ...o }); },
     setSelection(sel) { selection = sel; vp.select(sel ? { kind: sel.kind, index: sel.index, id: sel.id } : null); },
     resize() { vp.resize(); },
-    dispose() { vp.dispose(); },
+    dispose() { disposed = true; vp.dispose(); },
     setCamera(mode) {
       camera = mode;
       if (mode === 'scene') vp.fitScene(); else vp.setFollow(true);

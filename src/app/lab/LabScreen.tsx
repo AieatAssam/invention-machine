@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 import { Tabs, TabPanel } from '../components/controls';
 import { Panel, Splitter } from '../components/Panel';
@@ -15,6 +15,7 @@ import { Inspector } from './Inspector';
 import { LabBar } from './LabBar';
 import { PopulationGrid } from './PopulationGrid';
 import { ResumeBanner } from './ResumeBanner';
+import { EngineErrorBanner } from './EngineErrorBanner';
 import { useIsMobile } from './useIsMobile';
 import { LabLanding } from './LabLanding';
 import { LabExportMenu } from './LabExportMenu';
@@ -65,6 +66,7 @@ export function LabScreen() {
     <div className="lab">
       <h1 className="sr-only">Lab</h1>
       <LabBar />
+      <EngineErrorBanner />
       <ResumeBanner />
       {mobile ? <MobileLab /> : <DesktopLab />}
     </div>
@@ -90,6 +92,7 @@ function DesktopLab() {
   return (
     <div ref={gridRef} className="lab__grid" data-side={ui.sideCollapsed ? 'collapsed' : 'open'} data-bottom={ui.bottomCollapsed ? 'collapsed' : 'open'}
       style={{ ['--side-w' as string]: `${ui.sideW}px`, ['--top-h' as string]: `${ui.topH}%` }}>
+      <a className="skip-link" href="#lab-side" onClick={(e) => { e.preventDefault(); document.getElementById('lab-side')?.focus(); }}>Skip to candidate panel</a>
       <section className="lab__view" aria-label="Featured candidate viewport"><FeaturedViewport /></section>
       <Splitter orientation="vertical" className="lab__vs" label="Resize side panel" value={ui.sideW} min={300} max={640} invert onChange={(v) => ui.setLayout({ sideW: v })} />
       <Splitter orientation="horizontal" className="lab__hs" label="Resize viewport height" value={ui.topH} min={30} max={80} step={16}
@@ -117,7 +120,7 @@ function DesktopLab() {
           </>
         )}
       </div>
-      <aside className="lab__side" aria-label="Candidate details and setup">
+      <aside className="lab__side" id="lab-side" tabIndex={-1} aria-label="Candidate details and setup">
         {ui.sideCollapsed ? (
           <div className="side-collapsed">
             <button type="button" className="btn btn--ghost btn--icon" aria-label="Expand side panel" aria-expanded="false" onClick={() => ui.setLayout({ sideCollapsed: false })}><Icon name="collapseLeft" /></button>
@@ -149,6 +152,9 @@ function AnalyticsBody({ tab }: { tab: AnalyticsTab }) {
   }
 }
 
+/** Matches the CSS short-screen block (lab.css): the lab scrolls as one page there. */
+const SHORT_Q = '(max-width: 760px) and (max-height: 560px)';
+
 const MOBILE_TABS: { id: MobileTab; label: string; icon: IconName }[] = [
   { id: 'population', label: 'Population', icon: 'population' },
   { id: 'best', label: 'Candidate', icon: 'trophy' },
@@ -174,13 +180,31 @@ function MobileLab() {
   }
   if (landing && tab !== 'setup') body = <LabLanding compact />;
   void alg;
+  const panelRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const open = (id: MobileTab) => {
+    setTab(id);
+    // short screens scroll the whole lab: bring the chosen panel into view under the drawing
+    if (typeof matchMedia === 'function' && matchMedia(SHORT_Q).matches) {
+      requestAnimationFrame(() => panelRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' }));
+    }
+  };
+  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
+    let n = -1;
+    if (e.key === 'ArrowRight') n = (i + 1) % MOBILE_TABS.length;
+    else if (e.key === 'ArrowLeft') n = (i - 1 + MOBILE_TABS.length) % MOBILE_TABS.length;
+    else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = MOBILE_TABS.length - 1;
+    if (n < 0) return;
+    e.preventDefault(); open(MOBILE_TABS[n].id); tabRefs.current[n]?.focus();
+  };
   return (
     <div className="lab__grid">
       <section className="lab__view" aria-label="Featured candidate viewport"><FeaturedViewport /></section>
-      <div className="lab__mobile" role="tabpanel" id={`m-panel-${tab}`} aria-labelledby={`m-tab-${tab}`} style={{ overflowY: 'auto' }}>{body}</div>
+      <div ref={panelRef} className="lab__mobile" role="tabpanel" id={`m-panel-${tab}`} aria-labelledby={`m-tab-${tab}`} tabIndex={-1}>{body}</div>
       <nav className="mtabs" role="tablist" aria-label="Lab panels">
-        {MOBILE_TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" id={`m-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`m-panel-${t.id}`} onClick={() => setTab(t.id)}>
+        {MOBILE_TABS.map((t, i) => (
+          <button key={t.id} ref={(el) => { tabRefs.current[i] = el; }} type="button" role="tab" id={`m-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`m-panel-${t.id}`}
+            tabIndex={tab === t.id ? 0 : -1} onClick={() => open(t.id)} onKeyDown={(e) => onTabKey(e, i)}>
             <Icon name={t.icon} />{t.label}
           </button>
         ))}

@@ -46,6 +46,37 @@ const fingerprint = (reports: GenerationReport[]) =>
   reports.map((r) => ({ g: r.stats.generation, best: r.stats.best, mean: r.stats.mean, ids: r.population.map((p) => p.genome.id) }));
 
 describe('ExperimentController', () => {
+  it('streams every candidate of a generation before its report, with progress counts (M5)', async () => {
+    const c = mkController(mkPool(3, 7));
+    const events: { generation: number; done: number; total: number; genomeId: string; index: number }[] = [];
+    const reportAt: number[] = [];
+    c.on('candidate', (e) => { events.push({ generation: e.generation, done: e.done, total: e.total, genomeId: e.genome.id, index: e.index }); expect(e.result.genomeId).toBe(e.genome.id); });
+    c.on('generation', () => { reportAt.push(events.length); });
+    c.start(spec, config, { perfMode: 'balanced' });
+    const reports = await runUntil(c, 2);
+    const gen0 = events.filter((e) => e.generation === 0);
+    expect(gen0.length).toBeGreaterThanOrEqual(config.populationSize);
+    expect(gen0.map((e) => e.done)).toEqual(gen0.map((_, i) => i + 1));
+    expect(reportAt[0]).toBe(gen0.length); // all of gen 0 streamed before its report
+    for (const r of reports) {
+      const ids = new Set(events.filter((e) => e.generation === r.stats.generation).map((e) => e.genomeId));
+      expect(ids.size).toBeGreaterThan(0);
+    }
+    expect(new Set(events.map((e) => e.generation))).toEqual(new Set([0, 1, 2]));
+  });
+
+  it('reports wall-clock safety timeouts as infrastructure events (not silent fitness values)', async () => {
+    const farm = createFarm(createFakeDeps(), { hangOnMode: true });
+    const pool = new WorkerPool({ createWorker: farm.createWorker, size: 2, taskTimeoutMs: 20, hardTimeoutGraceMs: 10, watchdogMs: 5, timeoutRetries: 1 });
+    cleanup.push(() => pool.dispose());
+    const c = mkController(pool);
+    const infra: { generation: number; genomeId: string; kind: string }[] = [];
+    c.on('infrastructure', (e) => infra.push(e));
+    c.start(spec, config, { perfMode: 'balanced', seeds: [fakeGenome(1, 'hangs', 'hang')] });
+    await runUntil(c, 0);
+    expect(infra).toEqual([{ generation: 0, genomeId: 'hangs', kind: 'safety-timeout', message: expect.stringMatching(/safety limit/) }]);
+  });
+
   it('runs through the lifecycle with typed events', async () => {
     const c = mkController(mkPool(2));
     const states: ControllerState[] = [];

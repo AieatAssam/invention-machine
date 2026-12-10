@@ -3,8 +3,11 @@
  *  1. Real evolution engine (src/evolution) + fake physics through the worker
  *     pool and the controller: determinism and checkpoint/resume equivalence.
  *  2. Full real stack (physics + challenge + genome + evolution) on a seed
- *     challenge from src/challenges/seed — skipped if those modules or the seed
- *     challenges have not landed / fail to import.
+ *     challenge from src/challenges/seed.
+ *
+ * L13: if the real modules fail to import, these suites do NOT silently skip — the
+ * "integration availability" test fails with the import error. Only an explicit opt-out
+ * (IM_ALLOW_MISSING_REAL_STACK=1, for partial checkouts) turns that into a skip.
  */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_EVOLUTION_CONFIG, type ChallengeSpec, type EvolutionConfig, type GenerationReport } from '../core';
@@ -17,7 +20,9 @@ import { createFakeDeps, fakeSpec } from './testing/fakes';
 import { createFarm } from './testing/workers';
 
 type EvolutionModule = typeof import('../evolution');
-const evolution: EvolutionModule | null = await import('../evolution').catch(() => null);
+let evolutionError: unknown = null;
+const evolution: EvolutionModule | null = await import('../evolution').catch((e) => { evolutionError = e; return null; });
+const allowMissing = typeof process !== 'undefined' && process.env.IM_ALLOW_MISSING_REAL_STACK === '1';
 
 let real: RuntimeDeps | null = null;
 let seedChallenge: ChallengeSpec | null = null;
@@ -141,8 +146,11 @@ describe.skipIf(!real)('runtime × real physics/challenge/genome/evolution', () 
 });
 
 describe('integration availability', () => {
-  it('reports whether the real stack was available', () => {
-    if (!real) console.info(`[runtime integration] real stack skipped: ${realError instanceof Error ? realError.message : String(realError)}`);
-    expect(true).toBe(true);
+  const why = (e: unknown) => (e instanceof Error ? `${e.message}\n${e.stack ?? ''}` : String(e));
+  it.skipIf(allowMissing)('the real evolution engine imports (set IM_ALLOW_MISSING_REAL_STACK=1 to skip deliberately)', () => {
+    if (!evolution) throw new Error(`src/evolution failed to import, so the real-engine integration suite would be skipped:\n${why(evolutionError)}`);
+  });
+  it.skipIf(allowMissing)('the real physics/challenge/genome stack and a seed challenge import (set IM_ALLOW_MISSING_REAL_STACK=1 to skip deliberately)', () => {
+    if (!real) throw new Error(`the real stack failed to import, so the real-physics integration suite would be skipped:\n${why(realError)}`);
   });
 });

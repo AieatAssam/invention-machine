@@ -200,4 +200,47 @@ describe('check-dist', () => {
       expect(r.errors).toContain('[csp] index.html: expected exactly one Content-Security-Policy <meta>, found 0');
     });
   });
+
+  describe('lean shipping (rule 8, M6)', () => {
+    const b64Wasm = (n: number) => 'AGFzbQ' + 'A'.repeat(n);
+
+    it('rejects a code chunk that inlines a base64 WebAssembly binary, accepts a .wasm asset', () => {
+      put('index.html', goodIndex);
+      put('assets/index-abc123.js', 'ok()');
+      put('assets/deps-abcdef12.js', `init({module_or_path:x.toByteArray("${b64Wasm(70_000)}").buffer})`);
+      put('sw.js', sw(['index.html', 'assets/index-abc123.js', 'assets/deps-abcdef12.js']));
+      const bad = auditDist(dir);
+      expect(bad.errors.some((e: string) => e.startsWith('[wasm] assets/deps-abcdef12.js inlines a'))).toBe(true);
+      put('assets/deps-abcdef12.js', 'init({module_or_path:new URL("rapier-1a2b3c4d.wasm",import.meta.url)});const short="AGFzbQAAAA";');
+      put('assets/rapier-1a2b3c4d.wasm', '\0asm\x01\0\0\0');
+      put('sw.js', sw(['index.html', 'assets/index-abc123.js', 'assets/deps-abcdef12.js', 'assets/rapier-1a2b3c4d.wasm']));
+      expect(auditDist(dir).errors).toEqual([]);
+    });
+
+    it('rejects the same .wasm shipped twice and a .wasm missing from the precache', () => {
+      put('index.html', goodIndex);
+      put('assets/index-abc123.js', 'ok()');
+      put('assets/a-1a2b3c4d.wasm', 'same-bytes');
+      put('assets/b-5e6f7a8b.wasm', 'same-bytes');
+      put('sw.js', sw(['index.html', 'assets/index-abc123.js', 'assets/a-1a2b3c4d.wasm']));
+      const r = auditDist(dir);
+      expect(r.errors).toContain('[wasm] assets/b-5e6f7a8b.wasm duplicates assets/a-1a2b3c4d.wasm (same WebAssembly binary shipped twice)');
+      expect(r.errors).toContain("[sw] assets/b-5e6f7a8b.wasm is not in the precache manifest (won't work offline)");
+    });
+
+    it('rejects three.js in the entry chunk and an oversized entry chunk', () => {
+      put('index.html', goodIndex);
+      put('assets/index-abc123.js', 'console.error("THREE.WebGLRenderer: A WebGL context could not be created.")');
+      put('sw.js', sw(['index.html', 'assets/index-abc123.js']));
+      expect(auditDist(dir).errors).toContain('[entry] assets/index-abc123.js bundles three.js — the 3D viewport must stay a lazy chunk (loadLabViewport)');
+      put('assets/index-abc123.js', 'x'.repeat(3 * 1024));
+      const r = auditDist(dir, { entryBudgetKb: 2 });
+      expect(r.errors.some((e: string) => e.startsWith('[entry] assets/index-abc123.js is 3.0 kB > entry budget 2 kB'))).toBe(true);
+      // three.js in a lazy chunk is fine
+      put('assets/index-abc123.js', 'import("./viewport-abcdef12.js")');
+      put('assets/viewport-abcdef12.js', 'console.error("THREE.WebGLRenderer: context lost")');
+      put('sw.js', sw(['index.html', 'assets/index-abc123.js', 'assets/viewport-abcdef12.js']));
+      expect(auditDist(dir).errors).toEqual([]);
+    });
+  });
 });

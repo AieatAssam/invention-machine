@@ -3,11 +3,8 @@
  * challenge editor and the workshop. The editor never imports the runtime.
  */
 import type { ChallengeSpec, Genome } from '@/core';
-import { useLab } from '@/app/state/labStore';
-import { startExperiment } from '@/app/state/labActions';
+import { getDb, startExperiment, useLab, type LabServices } from '@/app';
 import { cleanInventionRecord, type CustomChallengeRecord, type InventionRecord, type LabDb } from '@/persist';
-import type { LabServices } from '@/app/services/LabServices';
-import { getDb } from '@/app/state/persistence';
 import { ALL_CHALLENGES } from '@/challenges';
 import { validateChallenge } from '@/challenge';
 import { useEditorHandoff } from './handoff';

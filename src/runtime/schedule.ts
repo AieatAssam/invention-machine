@@ -12,6 +12,25 @@ export const realClock: Clock = {
   clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
 };
 
+/**
+ * A clock that advances only while work runs inside `run()` — time spent sleeping (throttle duty
+ * cycle), paused, backgrounded or waiting for the event loop is excluded. Evaluation time limits
+ * measured with it depend on how much work was done, not on how long a hidden tab was throttled.
+ */
+export class BusyClock {
+  private acc = 0;
+  private since: number | null = null;
+  constructor(private readonly base: () => number = realClock.now) {}
+  /** Busy milliseconds so far (includes the running slice). */
+  readonly now = (): number => this.acc + (this.since == null ? 0 : this.base() - this.since);
+  run<T>(f: () => T): T {
+    if (this.since != null) return f(); // re-entrant: already counting
+    const t = this.base();
+    this.since = t;
+    try { return f(); } finally { this.acc += this.base() - t; this.since = null; }
+  }
+}
+
 const isNode = typeof process !== 'undefined' && !!(process as { versions?: { node?: string } }).versions?.node;
 
 /** Yield to the event loop as cheaply as possible (MessageChannel in browsers avoids the 4 ms timer clamp). */

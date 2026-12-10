@@ -1,0 +1,90 @@
+/**
+ * Reference solutions: hand-built genomes proving that civil briefs whose evolution is slow are solvable under the
+ * real physics stack (and that the scoring rewards the textbook design).
+ */
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { ChallengeSpec, Genome } from '../../../core';
+import { validateChallenge } from '../../../challenge';
+import { evaluateGenome, genomeContextFor } from '../../../runtime';
+import { realRuntimeDeps } from '../../../runtime/deps.real';
+import { beam, genome, member, pin, plate, weld } from '../transmission/refkit';
+import { civilDeployableBridge, civilLightTower, civilOffCentreLoad } from './index';
+
+function check(spec: ChallengeSpec, g: Genome, variation: number | 'all' = 0, difficulty?: string) {
+  const v = validateChallenge(spec);
+  expect(v.ok).toBe(true);
+  const issues = realRuntimeDeps.genomeOps.validate(g, genomeContextFor(v.spec!)).filter((i) => i.severity === 'error');
+  expect(issues).toEqual([]);
+  return evaluateGenome(realRuntimeDeps, v.spec!, g, { seed: 1, variation, difficulty });
+}
+
+/** Pinned A-frame under deck lug 4 (footings 2 and 3) plus a pinned prop from footing 1 to deck lug 2. */
+function aFrame(density = 60): Genome {
+  const sp = { x: 0, y: 0.6 };
+  const g1 = { x: -1.2, y: 0.06 }, g2 = { x: 0, y: 0.06 }, g3 = { x: 1.2, y: 0.06 }, d2 = { x: -0.7, y: 1.2 }, d4 = { x: 0.7, y: 1.2 };
+  const m1 = member('m1', g2, d4, sp, 0.05, { density }), m2 = member('m2', g3, d4, sp, 0.05, { density, layer: 1 }), m3 = member('m3', g1, d2, sp, 0.05, { density });
+  return genome([m1.part, m2.part, m3.part], [
+    pin('a1', 'mount:ground-2', 'm1', m1.ma, m1.a), pin('b1', 'm1', 'mount:deck-4', m1.b, m1.mb),
+    pin('a2', 'mount:ground-3', 'm2', m2.ma, m2.a), pin('b2', 'm2', 'mount:deck-4', m2.b, m2.mb),
+    pin('a3', 'mount:ground-1', 'm3', m3.ma, m3.a), pin('b3', 'm3', 'mount:deck-2', m3.b, m3.mb),
+  ]);
+}
+
+/** A 2.9 m column welded to the middle anchor with a 0.6 m cap plate (≈ 7 kg). */
+function tColumn(): Genome {
+  const L = 2.92; // spawn (0, 1.5); column from y = 0.06 to 2.98, plate top at 3.04
+  return genome([beam('col', 0, 0.06 + L / 2 - 1.5, L, 0.05, { angle: Math.PI / 2, density: 40 }), plate('top', 0, 1.51, 0.6, 0.06, { density: 40 })], [
+    weld('base', 'mount:base-mid', 'col', { x: 0, y: 0 }, { x: -L / 2, y: 0 }),
+    weld('cap', 'col', 'top', { x: L / 2, y: 0 }, { x: 0, y: -0.03 }),
+  ]);
+}
+
+/**
+ * Two 1.1 m leaves stowed upright (overlapping, jointed so they do not collide): a position servo at the edge hinge
+ * lowers leaf A to horizontal, then a servo at the leaf hinge unfolds leaf B 180° over the top to the far bank.
+ */
+function foldingBridge(): Genome {
+  const sp = { x: -0.6, y: 0.6 }, X = -0.035, y0 = 0.045, L = 1.1; // hinge pin 1.5 cm below the mount: a low deck lip
+  const leaf = (id: string, layer: number) => beam(id, X - sp.x, y0 + L / 2 - sp.y, L + 0.02, 0.04, { angle: Math.PI / 2, density: 120, layer });
+  return genome([leaf('A', 0), leaf('B', 1)], [
+    pin('hA', 'mount:hinge-edge', 'A', { x: X, y: y0 - 0.06 }, { x: -L / 2, y: 0 }, { limits: [-Math.PI / 2, 0], motor: { mode: 'position', maxTorque: 1500, maxSpeed: 1, controller: 'cA' } }),
+    pin('hB', 'A', 'B', { x: L / 2, y: 0 }, { x: L / 2, y: 0 }, { limits: [-Math.PI, 0], motor: { mode: 'position', maxTorque: 1500, maxSpeed: 1, controller: 'cB' } }),
+  ], {
+    controllers: [
+      { id: 'cA', kind: 'sequence', loop: false, steps: [{ duration: 0.3, value: 1 }, { duration: 30, value: -1 }] },
+      { id: 'cB', kind: 'sequence', loop: false, steps: [{ duration: 2.5, value: 1 }, { duration: 30, value: -1 }] },
+    ],
+  });
+}
+
+describe('civil reference solutions', () => {
+  beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
+
+  it('civil-off-centre-load: a pinned A-frame plus prop (3 members, ~11 kg) keeps the deck level on every variation', () => {
+    const r = check(civilOffCentreLoad, aFrame(), 'all');
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.95);
+  }, 120_000);
+
+  it('civil-off-centre-load: a lone pinned post is a hinge and does not solve it', () => {
+    const sp = { x: 0, y: 0.6 };
+    const m = member('post', { x: 1.2, y: 0.06 }, { x: 1.4, y: 1.2 }, sp, 0.06, { density: 100 });
+    const r = check(civilOffCentreLoad, genome([m.part], [pin('a', 'mount:ground-3', 'post', m.ma, m.a), pin('b', 'post', 'mount:deck-5', m.b, m.mb)]));
+    expect(r.score.success).toBe(false);
+    expect(r.fitness).toBeLessThan(0.5);
+  }, 120_000);
+
+  it('civil-light-tower: a welded T-column catches and holds the cap on every variation', () => {
+    const r = check(civilLightTower, tColumn(), 'all');
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.9);
+  }, 120_000);
+
+  it('civil-deployable-bridge: a two-leaf folding bridge unfolds across the 2 m gap and carries the wheel', () => {
+    const r = check(civilDeployableBridge, foldingBridge(), 'all');
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.85); // the slowest wheel variation stops early on the far bank (partial progress)
+    // the same 2.2 m bridge cannot span the original 3 m brief (kept as the "wide-gap" level)
+    expect(check(civilDeployableBridge, foldingBridge(), 0, 'wide-gap').score.success).toBe(false);
+  }, 120_000);
+});

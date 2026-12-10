@@ -65,14 +65,19 @@ export type EvalMainToWorker =
   | { type: 'cancel'; taskIds: number[] }
   | { type: 'pause' }
   | { type: 'resume' }
-  | { type: 'throttle'; throttle: Throttle };
+  | { type: 'throttle'; throttle: Throttle }
+  /** Load the physics module and compile its WASM now (idle warm-up before the first task). Replies 'ready'. */
+  | { type: 'warmup' };
 
 export type EvalWorkerToMain =
-  /** WASM initialised (first eval only). */
-  | { type: 'ready' }
+  /** WASM initialised (after a 'warmup' or before the first eval). `wasmBytes`: linear memory in use, when known. */
+  | { type: 'ready'; wasmBytes?: number }
   | { type: 'started'; taskId: number }
-  /** Replay buffers are transferred. */
-  | { type: 'result'; taskId: number; result: EvalResult }
+  /**
+   * Replay buffers are transferred. `wasmBytes`: the worker's WASM linear memory after the task
+   * (it never shrinks; the pool recycles workers whose memory has grown, see WorkerPoolOptions).
+   */
+  | { type: 'result'; taskId: number; result: EvalResult; wasmBytes?: number }
   | { type: 'cancelled'; taskIds: number[] }
   /** Unrecoverable in-worker failure (e.g. physics init). */
   | { type: 'fatal'; message: string };

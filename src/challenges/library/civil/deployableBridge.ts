@@ -12,9 +12,12 @@ function gapScene(G: number) {
       { id: 'left-bank', shape: box(7, 4), pose: pose(-3.5, -2), material: 'ground' },
       { id: 'right-bank', shape: box(5, 4), pose: pose(G + 2.5, -2), material: 'ground' },
       { id: 'pit-floor', shape: box(G, 0.5), pose: pose(G / 2, -4.25), material: 'ground' },
+      // dead stop at the end of the run-out: a fast wheel used to roll straight off the far end of the bank (or past the
+      // target zone, failing a working bridge)
+      { id: 'stop-wall', label: 'Buffer', shape: box(0.3, 1.2), pose: pose(G + 4.55, 0.6), material: 'buffer' },
     ],
     regions: [
-      { id: 'far-bank', label: 'Right bank', role: 'target' as const, shape: { type: 'box' as const, width: 3, height: 1.5 }, pose: pose(G + 2, 0.75) },
+      { id: 'far-bank', label: 'Right bank', role: 'target' as const, shape: { type: 'box' as const, width: 4.1, height: 1.5 }, pose: pose(G + 2.35, 0.75) },
       { id: 'stowage', label: 'Stowage box', role: 'start' as const, shape: { type: 'box' as const, width: 1.2, height: 1.2 }, pose: pose(-0.6, 0.6) },
     ],
     objectives: [
@@ -51,7 +54,7 @@ export const civilDeployableBridge = define({
   difficulty: 4,
   visual: { description: 'Two banks with a 2 m gap; a compact folded steel bundle sits at the left edge, a wheel waits further back.', camera: { center: v(0.5, 0.5), width: 11 }, accent: '#d87a3a' },
   world: { bounds: { min: v(-7, -5), max: v(8, 5) }, gravity: v(0, -9.81) },
-  materials: mats('ground', 'rubber'),
+  materials: { ...mats('ground', 'rubber'), buffer: { friction: 0.9, restitution: 0, density: 1000, color: '#7a6a58' } },
   terrain: DEFAULT.terrain,
   objects: [
     { id: 'roller', label: 'Test wheel (15 kg)', body: 'static', material: 'rubber', mass: 15, shapes: [{ type: 'circle', radius: 0.3 }], pose: pose(-5.5, 0.3), tags: ['load'] },
@@ -99,9 +102,9 @@ export const civilDeployableBridge = define({
     { id: 'wide-gap', label: 'Wide gap (3 m, the original brief)', patch: { terrain: WIDE.terrain, regions: WIDE.regions, objectives: WIDE.objectives } },
   ],
   reference: {
-    baselineFitness: 0.083,
-    targetFitness: 0.096,
+    baselineFitness: 0.012,
+    targetFitness: 0.89,
     notes:
-      'challenge-lab 30 gens x 40: 0.083 -> 0.095 (bridge reaches ~0.35 m past the edge at t = 7.5 s; the wheel never crosses). Honest difficulty 4: needs a motor-driven folding span of >= 3 m from a 1.2 m box.',
+      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10), 2 m default gap: 0.012 -> 0.088 (span reaches 0.83 m at t = 7.5 s), no success. The 3 m brief (now the wide-gap level) stayed flat at 0.078 -> 0.088, mostly from an energy term paid to machines that did nothing (now gated on the wheel passing mid-gap). Reference: two 1.1 m leaves stowed upright, a position servo lowers leaf A and a second unfolds leaf B over the top: succeeds on every variation (mean 0.89; the slowest wheel stops early) and cannot span the 3 m level (references.test.ts).',
   },
 });

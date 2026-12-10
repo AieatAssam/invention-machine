@@ -12,7 +12,8 @@ export function LabExportMenu({ className }: { className?: string }) {
   const services = useServices();
   const spec = useLab(selectChallenge);
   const featured = useLab(selectFeatured);
-  const history = useLab((s) => s.history);
+  // only whether there is any history: subscribing to the array re-rendered this menu every generation
+  const hasHistory = useLab((s) => s.history.length > 0);
   const report = useLab((s) => s.report);
   const showToast = useUi((s) => s.showToast);
   const base = spec?.id ?? 'lab';
@@ -21,7 +22,7 @@ export function LabExportMenu({ className }: { className?: string }) {
   return (
     <MenuButton label="Export" icon="download" className={className ?? 'btn btn--sm'} items={[
       {
-        label: 'Experiment snapshot (.imsn)', hint: 'challenge, config, full population — re-importable', disabled: !services || !spec || history.length === 0,
+        label: 'Experiment snapshot (.imsn)', hint: 'challenge, config, full population — re-importable', disabled: !services || !spec || !hasHistory,
         onSelect: () => guard(() => {
           const st = services!.experiment.snapshot();
           if (!st || !spec) throw new Error('No run to export yet.');
@@ -30,8 +31,8 @@ export function LabExportMenu({ className }: { className?: string }) {
         }),
       },
       {
-        label: 'Generation history (CSV)', hint: 'one row per generation', disabled: history.length === 0,
-        onSelect: () => guard(() => { downloadFile(`${base}-history-${stamp()}.csv`, generationHistoryToCsv(history), MIME.csv); }),
+        label: 'Generation history (CSV)', hint: 'one row per generation', disabled: !hasHistory,
+        onSelect: () => guard(() => { downloadFile(`${base}-history-${stamp()}.csv`, generationHistoryToCsv(useLab.getState().history), MIME.csv); }),
       },
       {
         label: 'Population results (CSV)', hint: 'current generation, every candidate', disabled: !report,

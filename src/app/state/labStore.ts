@@ -6,7 +6,7 @@
 import { create } from 'zustand';
 import {
   DEFAULT_EVOLUTION_CONFIG, type ChallengeSpec, type EvalResult, type EvolutionConfig, type GenerationReport, type GenerationStats,
-  type Genome, type Individual, type LineageRecord, type SceneDescription,
+  type Genome, type Individual, type LineageRecord, type Replay, type SceneDescription,
 } from '@/core';
 import type { PerfMode, RunStatus, Throughput } from '../services/LabServices';
 import type { ViewportSelection } from '../viewport/types';
@@ -48,6 +48,9 @@ export function ancestorsOf(lineage: Map<string, LineageRecord>, ids: Iterable<s
 
 export interface LabEvent { generation: number; text: string }
 
+/** A decoded, validated replay recording opened from a file. */
+export interface OpenedReplay { replay: Replay; name: string }
+
 export interface LabState {
   challenges: ChallengeSpec[];
   challengeId: string | null;
@@ -86,6 +89,9 @@ export interface LabState {
   addChampion(genomeId: string, c: ChampionCheck): void;
   /** Feature an individual that is not in the current population (e.g. a re-evaluated lineage ancestor). */
   featureIndividual(ind: Individual): void;
+  /** A replay file (.imrp) opened for viewing; shown in the featured viewport instead of the featured candidate. */
+  openedReplay: OpenedReplay | null;
+  openReplay(r: OpenedReplay | null): void;
 
   setScene(s: SceneDescription | null): void;
   setChallenges(c: ChallengeSpec[]): void;
@@ -134,6 +140,8 @@ export const useLab = create<LabState>((set, get) => ({
   scene: null,
   genomeCache: new Map(),
   champions: new Map(),
+  openedReplay: null,
+  openReplay: (openedReplay) => set({ openedReplay }),
 
   setScene: (scene) => set({ scene }),
   setChallenges: (challenges) => {

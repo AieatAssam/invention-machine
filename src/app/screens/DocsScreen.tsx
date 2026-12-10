@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { DOCS, MAX_DOC_BYTES, docPath } from '../docs/catalog';
 import { renderMarkdown, type LinkResolver } from '../docs/markdown';
+import { DEFAULT_EVOLUTION_CONFIG } from '@/core';
 import { ALGORITHMS } from '../lab/algorithms';
 import { href, useRoute } from '../router';
+
+/** The Lab's default algorithm, as named in the Getting started list (rendered from the defaults, L1). */
+const DEFAULT_ALG_TEXT = (() => {
+  const a = ALGORITHMS.find((x) => x.id === DEFAULT_EVOLUTION_CONFIG.algorithm);
+  return DEFAULT_EVOLUTION_CONFIG.algorithm === 'ga' ? 'a genetic algorithm' : `${a?.name ?? DEFAULT_EVOLUTION_CONFIG.algorithm}`;
+})();
 
 export { DOCS };
 
@@ -92,7 +99,7 @@ export function DocsScreen() {
           <h2 id="docs-start-h">Getting started</h2>
           <ol>
             <li><strong>Pick a challenge.</strong> Open the <a href={href('lab')}>Lab</a> — the landing shows featured challenges by category, or <a href={href('challenges')}>browse all of them</a>.</li>
-            <li><strong>Press Start.</strong> Defaults are sensible: a genetic algorithm with a population of 48. Change the algorithm or population in the Setup tab.</li>
+            <li><strong>Press Start.</strong> Defaults are sensible: {DEFAULT_ALG_TEXT} with a population of {DEFAULT_EVOLUTION_CONFIG.populationSize}. Change the algorithm or population in the Setup tab.</li>
             <li><strong>Watch.</strong> The best machine of each generation plays in the viewport (Follow keeps it centred; Fit scene shows the whole world). The Candidate tab explains its score: what each objective contributes, what limits it and how it compares with the population.</li>
             <li><strong>Keep what you like.</strong> Save designs to the <a href={href('gallery')}>Gallery</a>, branch a run to try another idea from the same point, or edit a design by hand in the <a href={href('workshop')}>Workshop</a>.</li>
           </ol>

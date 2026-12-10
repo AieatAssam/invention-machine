@@ -99,7 +99,7 @@ export const holdAngle: ChallengeSpec = {
   objectives: [
     { id: 'coarse', label: 'RMS angle error (coarse)', unit: 'rad', goal: 'minimize', weight: 1, expr: rms(ERR), normalize: { worst: 1.4, best: 0.2 } },
     { id: 'fine', label: 'RMS angle error (fine)', unit: 'rad', goal: 'minimize', weight: 2, expr: rms(min(ERR, 0.3)), normalize: { worst: 0.3, best: 0.01 } },
-    { id: 'within', label: 'Fraction within ±0.03 rad', goal: 'maximize', weight: 2, expr: fractionWhere(WITHIN), normalize: { worst: 0.34, best: 0.9 } },
+    { id: 'within', label: 'Fraction within ±0.03 rad', goal: 'maximize', weight: 2, expr: fractionWhere(WITHIN), normalize: { worst: 0, best: 0.9 } },
     { id: 'lift', label: 'Mean vane angle (clamped to the setpoint range)', unit: 'rad', goal: 'maximize', weight: 0.5, expr: meanOver(clamp(Q, -1.2, 0.7)), normalize: { worst: -1.2, best: 0.3 } },
   ],
   success: and(lt(rms(SETTLED_ERR), 0.05), ge(fractionWhere(WITHIN), 0.75)),

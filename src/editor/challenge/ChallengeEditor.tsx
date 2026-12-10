@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent a
 import type { ChallengeSpec, Frame, SceneDescription } from '@/core';
 import { validateChallenge, type ValidationIssue } from '@/challenge';
 import { ALL_CHALLENGES } from '@/challenges';
-import type { EditorHostProps } from '@/app/screens/ExternalModule';
+import type { EditorHostProps } from '@/app';
 import { fitView, MAX_SCALE, MIN_SCALE, type Size, type View } from '../shared/CadCanvas';
 import { clamp, emptyAabb, growAabb, toWorld } from '../shared/geom';
 import { Dialog, Icon, IssueList, Tabs } from '../shared/ui';

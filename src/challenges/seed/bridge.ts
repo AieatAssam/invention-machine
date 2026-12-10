@@ -23,9 +23,12 @@ import type { ChallengeSpec, Expr } from '../../core';
  * the gap) that give random designs a gradient towards anchoring and spanning.
  *
  * Verified (scripts/challenge-lab.ts): the empty machine is invalid, a 13 kg
- * propped 6 m slab scores ≈ 0.3, a post blocking the wheel ≈ −0.21, a 39 kg
- * pinned king-post truss solves it (≈ 0.96 over all variations); GA (pop 32)
- * climbs from −0.21 to −0.15 in 40 generations by learning to anchor and span.
+ * propped 6 m slab scores ≈ 0.3, a post blocking the wheel ≈ −0.21, a 26 kg
+ * pinned king-post truss solves it (≈ 0.96 over all variations, see
+ * seed/references.test.ts; the same truss at 39 kg misses the 30 kg target).
+ * Since genome generation became mount-aware, random generation-0 trusses of
+ * ~40-45 kg carry both loads (fitness ≈ 0.94), so success also requires the
+ * 30 kg weight target: evolution has to lighten a working truss.
  */
 
 const crossed: Expr = { op: 'ever', args: [{ op: 'inRegion', ref: 'object:roller', region: 'far-side' }] };
@@ -53,6 +56,7 @@ const deckSag: Expr = {
 
 const loadOnFloor: Expr = { op: 'touching', a: 'tag:load', b: 'object:gap-floor' };
 const ALLOWABLE_JOINT_FORCE = 20000;
+const MASS_TARGET = 30;
 
 export const bridge: ChallengeSpec = {
   formatVersion: 1,
@@ -67,8 +71,8 @@ export const bridge: ChallengeSpec = {
     'side; at t = 9 s a 150 kg block is dropped onto the span and must come to rest on the deck. A load that reaches ' +
     'the floor of the gap fails the design (penalty, no success). Scored on how far the wheel rolls near deck level, how high ' +
     'the block ends, how little the deck sags under the wheel, the peak joint force and the bridge mass (the last three only ' +
-    'count once the wheel has crossed), plus small credit for a structure that is held up and reaches across the gap. Solved when the wheel ends on the far side, the block rests on the deck, no load touched the gap floor ' +
-    `and no joint carried more than ${ALLOWABLE_JOINT_FORCE / 1000} kN.`,
+    'count once the wheel has crossed), plus small credit for a structure that is held up and reaches across the gap. Solved when the wheel ends on the far side, the block rests on the deck, no load touched the gap floor, ' +
+    `no joint carried more than ${ALLOWABLE_JOINT_FORCE / 1000} kN and the bridge weighs at most ${MASS_TARGET} kg.`,
   category: 'civil',
   tags: ['bridge', 'structure', 'truss', 'passive', 'starter'],
   difficulty: 3,
@@ -201,6 +205,9 @@ export const bridge: ChallengeSpec = {
       { op: 'lt', args: [{ op: 'speed', ref: 'object:block' }, 0.2] },
       { op: 'not', args: [{ op: 'ever', args: [loadOnFloor] }] },
       { op: 'lt', args: [{ op: 'measure', name: 'peakJointForce' }, ALLOWABLE_JOINT_FORCE] },
+      // Weight target. Since genome generation became mount-aware (random trusses / arches between two anchors), a
+      // generation-0 truss of ~40-45 kg already carried both loads, so "it stands" alone was met by random search.
+      { op: 'le', args: [{ op: 'measure', name: 'mass' }, MASS_TARGET] },
     ],
   },
   penalties: [

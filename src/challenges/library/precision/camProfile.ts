@@ -34,8 +34,8 @@ export const camProfile: ChallengeSpec = {
     'follows the specified motion law exactly: rise 0.2 m in 0.5 s, dwell 0.5 s at the top, return in 0.5 s, dwell 0.5 s at the bottom — ' +
     'repeating every 2 s from the start of the run (t = 0). A cam with the right profile on a constant-speed shaft is the textbook ' +
     'answer, but linkages and timed actuators are allowed. Scoring: RMS lift error against the profile over the run (main), the fraction ' +
-    'of time within ±1 cm, the achieved stroke (must reach the full 0.2 m), and a small shaping term for reaching up to the follower foot. Solved when the RMS error is below 1.2 cm ' +
-    'and the lift is within ±1 cm 80 % of the time.',
+    'of time within ±1 cm, the achieved stroke (must reach the full 0.2 m), and a small shaping term for reaching up to the follower foot. Solved when the RMS error is below 1.5 cm ' +
+    'and the lift is within ±1 cm 60 % of the time (the "precise" level asks for 1.2 cm and 80 %).',
   category: 'precision',
   tags: ['cam', 'motion-law', 'follower', 'synthesis', 'timing'],
   difficulty: 3,
@@ -100,10 +100,11 @@ export const camProfile: ChallengeSpec = {
       expr: min(maxOver(measure('maxY')), 0.62), normalize: { worst: 0.5, best: 0.62 },
     },
   ],
-  success: and(lt(rms(ERR), 0.012), ge(fractionWhere(lt(ERR, 0.01)), 0.8)),
+  success: and(lt(rms(ERR), 0.015), ge(fractionWhere(lt(ERR, 0.01)), 0.6)),
   penalties: [],
   disqualify: [{ id: 'machine-lost', label: 'Machine left the cell', when: machineOutside(-2.8, -1, 2.8, 3.8) }],
   difficultyLevels: [
+    { id: 'precise', label: 'Precision cam (RMS < 1.2 cm, 80 % within ±1 cm)', patch: { success: and(lt(rms(ERR), 0.012), ge(fractionWhere(lt(ERR, 0.01)), 0.8)) } },
     { id: 'fast', label: 'High-speed (1 s cycle)', patch: { objectives: [
       { id: 'rms', label: 'RMS lift error', unit: 'm', goal: 'minimize', weight: 3, expr: rms(abs(sub(Q, profile(LIFT, 1)))), normalize: { worst: 0.13, best: 0.005 } },
     ], success: lt(rms(abs(sub(Q, profile(LIFT, 1)))), 0.012) } },

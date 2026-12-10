@@ -81,9 +81,9 @@ export const civilOffCentreLoad = define({
     { id: 'lean', label: 'Lean (≤ 20 kg)', patch: { build: { limits: { maxMass: 20 } } } },
   ],
   reference: {
-    baselineFitness: 0.102,
-    targetFitness: 0.145,
+    baselineFitness: 0.163,
+    targetFitness: 0.97,
     notes:
-      'challenge-lab 10x24: 0.102 -> 0.145 (mean deck height objective gives the early gradient); 63% valid. No success yet.',
+      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10), pinned mounts: 0.163 -> 0.973, solved at generation 4. With weldable mounts it was solved at generation 2 by a single welded column (rigid bodies do not bend), so the deck lugs and footings now take pins / struts only. Reference: a pinned A-frame under lug 4 plus a pinned prop under lug 2 (3 members, ~11 kg) scores 0.996 on every variation; a lone pinned post fails (references.test.ts).',
   },
 });

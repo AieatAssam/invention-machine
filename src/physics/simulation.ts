@@ -29,6 +29,8 @@ const DEFAULT_MATERIAL: MaterialSpec = { friction: 0.6, restitution: 0.1, densit
 const TERRAIN = -1;   // contact owner code for terrain colliders
 const ANCHOR = -2;    // the collider-less fixed body used for ground joints / ground mounts
 const num = (v: unknown, d = 0): number => (finite(v) ? v : d);
+/** Key of an unordered pair of contact owners (body index ≥ 0, or TERRAIN). */
+const pairKey = (a: number, b: number): number => (a < b ? (a + 2) * 65536 + (b + 2) : (b + 2) * 65536 + (a + 2));
 
 interface MotionState { spec: MotionSpec; pose0: Pose; t0: number; pathLen: number; cum: number[] }
 
@@ -94,6 +96,11 @@ interface JointRec {
   group: number;
   /** Relative motion is locked by the other joints of its group: its motor is inactive. */
   locked: boolean;
+  /**
+   * Both ends belong to the same rigid weld cluster (one Rapier body): no Rapier joint exists, the joint is rigid
+   * by construction (locked). Its reaction force is still reconstructed per part (computeReactions).
+   */
+  internal: boolean;
 }
 
 /** Joints between one pair of bodies that together lock it rigidly. */
@@ -144,8 +151,6 @@ export class PhysicsSimulation implements Simulation {
   private bodies: BodyRec[] = [];
   private nParts = 0;
   private colliderOwner = new Map<number, number>();
-  private trackedColliderOrder = new Map<number, number>();
-  private trackedColliders: number[] = [];
   private terrainColliders: number[] = [];
   private terrainAabbs: number[][] = [];
   private objectIndex = new Map<string, number>();
@@ -196,6 +201,34 @@ export class PhysicsSimulation implements Simulation {
   private forced!: Uint8Array;
   private deg!: Int32Array; private accHist!: Float64Array; private skipCheck!: Uint8Array;
   private penSteps!: Int32Array;
+
+  // ── rigid weld clusters ("carriers") ──
+  // Machine parts connected by welds are ONE Rapier rigid body with the colliders of all its parts (welds are then
+  // exactly rigid: no compliance that could store and return energy). The per-part arrays above (pose, COM,
+  // velocity, mass, inertia) still describe every part individually (derived from the carrier's pose and velocity);
+  // the arrays below describe the rigid body that actually moves. Every body (part or object) has a carrier root:
+  // itself for single bodies, the lowest part index of its cluster otherwise. Dynamic computations that need the
+  // true mobility (servo / gear / power-prediction effective masses, speculative-contact distance, applying the
+  // step's impulses) use the carrier; per-part bookkeeping (energy, reactions, contacts, measures) uses the parts.
+  /** Carrier root of every body. */
+  private car!: Int32Array;
+  /** Members (ascending, root first) of a multi-part carrier, indexed by its root; null for single bodies. */
+  private members: (number[] | null)[] = [];
+  /** Part frame in the carrier frame (the root part's frame) and the part's COM in the carrier frame. */
+  private lpx!: Float64Array; private lpy!: Float64Array; private lpa!: Float64Array;
+  private lcpx!: Float64Array; private lcpy!: Float64Array;
+  /** Carrier quantities (indexed by root): mass, 1/mass, inertia about its COM, 1/inertia, COM (world), COM velocity,
+   *  COM in the carrier frame, bounding radius about the COM. Equal to the per-body values for single bodies. */
+  private dm!: Float64Array; private dim!: Float64Array; private dI!: Float64Array; private diI!: Float64Array;
+  private dcx!: Float64Array; private dcy!: Float64Array; private dvx!: Float64Array; private dvy!: Float64Array;
+  private dlcx!: Float64Array; private dlcy!: Float64Array; private dbr!: Float64Array;
+  /** Contact exclusions applied through Rapier's contact-pair hook (owner-pair keys, see pairKey). */
+  private exclude = new Set<number>();
+  /** Per part: its colliders currently carry the FILTER_CONTACT_PAIRS hook flag. */
+  private hooked!: Uint8Array;
+  private eventQueue: RAPIER_NS.EventQueue | null = null;
+  private readonly hooks: RAPIER_NS.PhysicsHooks;
+  private aggX = 0; private aggY = 0; private aggA = 0;
 
   // world state
   private gx: number; private gy: number;
@@ -280,6 +313,16 @@ export class PhysicsSimulation implements Simulation {
 
     this.manifoldCb = (mf, flipped) => this.onManifold(mf, flipped);
     this.pushOther = (h) => { this.tmpOthers.push(h); };
+    this.hooks = {
+      // Machine parts that are directly jointed never collide. Rapier can only switch contacts off for a whole
+      // body pair (joint flag), which would be too broad for weld clusters: such pairs are filtered here per part.
+      filterContactPair: (c1, c2) => {
+        const o1 = this.colliderOwner.get(c1), o2 = this.colliderOwner.get(c2);
+        if (o1 === undefined || o2 === undefined) return 1;
+        return this.exclude.has(pairKey(o1, o2)) ? null : 1; // 1 = SolverFlags.COMPUTE_IMPULSE
+      },
+      filterIntersectionPair: () => true,
+    };
 
     this.world = new R.World({ x: this.gx, y: this.gy });
     this.world.timestep = this.dt;
@@ -382,7 +425,10 @@ export class PhysicsSimulation implements Simulation {
     this.flushImpulses();
     this.updatePrediction();
 
-    this.world.step();
+    if (this.exclude.size) {
+      if (!this.eventQueue) this.eventQueue = new this.R.EventQueue(true);
+      this.world.step(this.eventQueue, this.hooks);
+    } else this.world.step();
     this.stepIndex++;
 
     this.readState(false);
@@ -482,6 +528,8 @@ export class PhysicsSimulation implements Simulation {
     this.disposed = true;
     this._done = true;
     try { this.world.free(); } catch { /* already freed */ }
+    try { this.eventQueue?.free(); } catch { /* already freed */ }
+    this.eventQueue = null;
   }
 
   // ───────────────────────────── build: challenge ─────────────────────────────
@@ -714,7 +762,7 @@ export class PhysicsSimulation implements Simulation {
       limited: false, lo: 0, hi: 0, q: 0, qd: 0, raw: 0,
       stiffness: 0, damping: 0, rest: 0, length: 0, rope: false,
       motor: null, drive: null, load: null, driveTau: 0, driveOnlyTau: 0, qStartDrive: 0, driveState: { integ: 0, inv: 0 },
-      reaction: 0, reactionPrev: 0, violSteps: 0, sceneIndex: 0, edge: kind !== 'spring', group: -1, locked: false,
+      reaction: 0, reactionPrev: 0, violSteps: 0, sceneIndex: 0, edge: kind !== 'spring', group: -1, locked: false, internal: false,
     };
   }
 
@@ -754,12 +802,21 @@ export class PhysicsSimulation implements Simulation {
    * after the motors are cut). Motors on locked joints are therefore inactive (reported in `warnings`).
    * The constraints themselves are consistent (anchors / built lengths) and are kept as they are.
    */
-  private analyseLocks(idx: number[]): void {
+  private analyseLocks(idx: number[], warn = true): void {
     const pairs = new Map<string, number[]>();
     for (const ji of idx) {
       const j = this.joints[ji];
+      if (j.broken) continue;
+      if (j.internal) {
+        // both ends on one rigid weld cluster: nothing can move it
+        j.locked = true; j.group = -1;
+        if (warn && j.motor) this.warnings.push(`joint ${j.id} connects two parts of one welded (rigid) structure: its motor cannot move it and is inactive`);
+        continue;
+      }
       if (j.kind === 'spring' || (j.kind === 'distance' && j.rope)) continue;
-      const key = j.a < j.b ? `${j.a},${j.b}` : `${j.b},${j.a}`;
+      // lock groups are formed per pair of RIGID BODIES (weld clusters count as one body)
+      const ca = j.a >= 0 ? this.car[j.a] : j.a, cb = j.b >= 0 ? this.car[j.b] : j.b;
+      const key = ca < cb ? `${ca},${cb}` : `${cb},${ca}`;
       const l = pairs.get(key);
       if (l) l.push(ji); else pairs.set(key, [ji]);
     }
@@ -769,7 +826,7 @@ export class PhysicsSimulation implements Simulation {
       this.lockGroups.push({ members: list });
       for (const ji of list) { this.joints[ji].group = gi; this.joints[ji].locked = true; }
       const motors = list.filter((ji) => this.joints[ji].motor).map((ji) => this.joints[ji].id);
-      if (motors.length) {
+      if (motors.length && warn) {
         this.warnings.push(`joints ${list.map((ji) => this.joints[ji].id).join(', ')} lock the same two bodies together: ` +
           `the motor on ${motors.join(', ')} cannot move and is inactive`);
       }
@@ -820,6 +877,14 @@ export class PhysicsSimulation implements Simulation {
     for (const ji of g.members) this.joints[ji].locked = still;
   }
 
+  /** Lock analysis from scratch (after a weld cluster split: joints may have become free or locked). */
+  private reanalyseLocks(): void {
+    this.lockGroups = [];
+    const idx = [...this.machineJointIndex.values()];
+    for (const ji of idx) { const j = this.joints[ji]; j.group = -1; j.locked = false; }
+    this.analyseLocks(idx, false);
+  }
+
   /**
    * Gear couplings form a graph over revolute joints; ω_B = r·ω_A along every edge. A cycle whose ratios
    * do not multiply to 1 is kinematically inconsistent: the train jams (the passive coupling then just
@@ -856,26 +921,18 @@ export class PhysicsSimulation implements Simulation {
    * Create the Rapier joint for a record. Joint coordinates are measured from
    * the built configuration: revolute angle 0 and prismatic slide 0 as built.
    */
-  private createRapierJoint(j: JointRec, contactsOff: boolean): void {
+  private createRapierJoint(j: JointRec, contactsOff: boolean, rebuild = false): void {
     const R = this.R;
     const A = this.vecA, B = this.vecB;
-    this.coincideAnchors(j);
-    this.anchorWorld(j.a, j.ax, j.ay, A);
-    this.anchorWorld(j.b, j.bx, j.by, B);
-    j.delta = this.angleOf(j.b) - this.angleOf(j.a);
-    const a1 = { x: j.ax, y: j.ay }, a2 = { x: j.bx, y: j.by };
-    let jd: RAPIER_NS.JointData;
-    const built = Math.hypot(A.x - B.x, A.y - B.y);
-    switch (j.kind) {
-      case 'revolute': jd = R.JointData.revolute(a1, a2); break;
-      case 'prismatic': jd = R.JointData.prismatic(a1, a2, { x: j.axisX, y: j.axisY }); break;
-      case 'weld': jd = R.JointData.fixed(a1, j.delta, a2, 0); break;
-      case 'spring': {
-        if (j.length < 0) j.length = built;
-        jd = R.JointData.spring(j.length, j.stiffness, j.damping, a1, a2);
-        break;
-      }
-      case 'distance': default: {
+    if (!rebuild) {
+      // build-time conventions (a rebuild after a weld-cluster split keeps the built values)
+      this.coincideAnchors(j);
+      this.anchorWorld(j.a, j.ax, j.ay, A);
+      this.anchorWorld(j.b, j.bx, j.by, B);
+      j.delta = this.angleOf(j.b) - this.angleOf(j.a);
+      const built = Math.hypot(A.x - B.x, A.y - B.y);
+      if (j.kind === 'spring') { if (j.length < 0) j.length = built; }
+      else if (j.kind === 'distance') {
         let L = j.length;
         if (!(L > 0)) L = built;
         // A rigid rod has no elastic model, so a length mismatch would be an unaccounted energy source
@@ -883,18 +940,32 @@ export class PhysicsSimulation implements Simulation {
         if (j.rope) { if (built > L) L = built; }
         else if (j.source === 'machine' || Math.abs(L - built) > 0.02 * built + 1e-3) L = built;
         j.length = Math.max(L, 1e-4);
-        jd = R.JointData.rope(j.length, a1, a2);
-        break;
       }
+    }
+    j.internal = j.a >= 0 && j.b >= 0 && this.car[j.a] === this.car[j.b];
+    j.handle = null;
+    if (j.internal) { this.removeRodLink(j); return; } // one rigid body: rigid by construction, no Rapier joint
+    // Rapier anchors / angles live in the CARRIER frames (a weld cluster's body frame is its root part's frame).
+    const a1 = this.carrierAnchor(j.a, j.ax, j.ay), a2 = this.carrierAnchor(j.b, j.bx, j.by);
+    const dC = j.delta - this.lpaOf(j.b) + this.lpaOf(j.a);
+    const la = this.lpaOf(j.a), cl = Math.cos(la), sl = Math.sin(la);
+    const axX = la ? cl * j.axisX - sl * j.axisY : j.axisX, axY = la ? sl * j.axisX + cl * j.axisY : j.axisY;
+    let jd: RAPIER_NS.JointData;
+    switch (j.kind) {
+      case 'revolute': jd = R.JointData.revolute(a1, a2); break;
+      case 'prismatic': jd = R.JointData.prismatic(a1, a2, { x: axX, y: axY }); break;
+      case 'weld': jd = R.JointData.fixed(a1, dC, a2, 0); break;
+      case 'spring': jd = R.JointData.spring(j.length, j.stiffness, j.damping, a1, a2); break;
+      case 'distance': default: jd = R.JointData.rope(j.length, a1, a2); break;
     }
     const h = this.world.createImpulseJoint(jd, this.bodyRb(j.a), this.bodyRb(j.b), true);
     const raw = this.world.impulseJoints.raw;
     if (j.kind === 'revolute') {
-      if (Math.abs(j.delta) > 0) { const rr = R.RotationOps.intoRaw(j.delta); raw.jointSetFrameX1(h.handle, rr); rr.free(); }
+      if (Math.abs(dC) > 0) { const rr = R.RotationOps.intoRaw(dC); raw.jointSetFrameX1(h.handle, rr); rr.free(); }
     } else if (j.kind === 'prismatic') {
-      const base = Math.atan2(j.axisY, j.axisX);
+      const base = Math.atan2(axY, axX);
       const r1 = R.RotationOps.intoRaw(base); raw.jointSetFrameX1(h.handle, r1); r1.free();
-      const r2 = R.RotationOps.intoRaw(base - j.delta); raw.jointSetFrameX2(h.handle, r2); r2.free();
+      const r2 = R.RotationOps.intoRaw(base - dC); raw.jointSetFrameX2(h.handle, r2); r2.free();
     } else if (j.kind === 'distance' && !j.rope) {
       raw.jointSetLimits(h.handle, R.JointAxis.LinX as unknown as Parameters<typeof raw.jointSetLimits>[1], j.length, j.length);
     }
@@ -911,10 +982,93 @@ export class PhysicsSimulation implements Simulation {
         u.setMotorMaxForce(K.SPRING_MAX_FORCE);
       }
     }
-    if (contactsOff) h.setContactsEnabled(false);
+    // Directly jointed parts never collide. For two single bodies Rapier's per-body-pair joint flag does exactly
+    // that; when a weld cluster is involved the flag would silence its OTHER parts too, so the pair is filtered
+    // per part by the contact hook instead (refreshContactFilter).
+    if (contactsOff && !this.hookJoint(j)) h.setContactsEnabled(false);
     j.handle = h;
-    if (j.kind === 'distance' && !j.rope && j.length > 1e-3) this.addRodLink(j, A, B);
+    if (j.kind === 'distance' && !j.rope && j.length > 1e-3) {
+      if (rebuild) {
+        this.removeRodLink(j);
+        this.anchorWorld(j.a, j.ax, j.ay, A);
+        this.anchorWorld(j.b, j.bx, j.by, B);
+      }
+      this.addRodLink(j, A, B, a1, a2, rebuild);
+    }
   }
+
+  /** Anchor in the Rapier body frame of `b` (the carrier frame for a part of a weld cluster). */
+  private carrierAnchor(b: number, lx: number, ly: number): Vec2 {
+    if (b < 0 || b >= this.nParts || !this.members[this.car[b]]) return { x: lx, y: ly };
+    const c = Math.cos(this.lpa[b]), s = Math.sin(this.lpa[b]);
+    return { x: this.lpx[b] + c * lx - s * ly, y: this.lpy[b] + s * lx + c * ly };
+  }
+
+  /** Angle of the part frame in its carrier frame (0 for single bodies, objects and the ground). */
+  private lpaOf(b: number): number { return b >= 0 && b < this.nParts ? this.lpa[b] : 0; }
+
+  /** A machine joint touching a multi-part weld cluster: its "no contact between the jointed parts" is a hook filter. */
+  private hookJoint(j: JointRec): boolean {
+    if (j.source !== 'machine') return false;
+    return (j.a >= 0 && j.a < this.nParts && !!this.members[this.car[j.a]]) || (j.b >= 0 && j.b < this.nParts && !!this.members[this.car[j.b]]);
+  }
+
+  /** Contact owner code of a joint end: the anchor body carries the terrain colliders. */
+  private ownerOf(b: number): number { return b === ANCHOR ? TERRAIN : b; }
+
+  /**
+   * Rebuild the per-part contact exclusions (directly jointed parts do not collide) for joints that touch a weld
+   * cluster, and set Rapier's FILTER_CONTACT_PAIRS hook flag on exactly the colliders of the parts involved.
+   */
+  private refreshContactFilter(): void {
+    this.exclude.clear();
+    const want = new Uint8Array(this.nParts);
+    for (const j of this.joints) {
+      if (j.broken || j.internal || !j.handle || !this.hookJoint(j)) continue;
+      this.exclude.add(pairKey(this.ownerOf(j.a), this.ownerOf(j.b)));
+      if (j.a >= 0 && j.a < this.nParts) want[j.a] = 1;
+      if (j.b >= 0 && j.b < this.nParts) want[j.b] = 1;
+    }
+    for (const [p, q] of this.builtOverlaps) { this.exclude.add(pairKey(p, q)); want[p] = 1; want[q] = 1; }
+    for (let p = 0; p < this.nParts; p++) {
+      if (want[p] === this.hooked[p]) continue;
+      const flag = want[p] ? this.R.ActiveHooks.FILTER_CONTACT_PAIRS : this.R.ActiveHooks.NONE;
+      for (const h of this.bodies[p].colliders) this.world.getCollider(h)?.setActiveHooks(flag);
+      this.hooked[p] = want[p];
+    }
+  }
+
+  /**
+   * Same-layer parts of two directly jointed rigid bodies, at least one of them a weld cluster, that overlap as
+   * built (deeper than BUILT_OVERLAP_TOL). The joint holds them inside each other, so the contact solver could only
+   * fight the joint (pumping energy, D8); with a rigid cluster nothing yields any more. Such pairs pass through each
+   * other, as if on offset planes. (Two jointed SINGLE bodies never collide anyway: Rapier's joint flag.)
+   */
+  private findBuiltOverlaps(): void {
+    this.builtOverlaps = [];
+    const seen = new Set<number>();
+    const layer = (p: number) => clamp(Math.floor(num(this.bodies[p].part?.layer, 0)), 0, GENOME_LIMITS.maxLayers - 1);
+    for (const j of this.joints) {
+      if (j.broken || j.internal || !j.handle || !this.hookJoint(j) || j.a < 0 || j.b < 0 || j.a >= this.nParts || j.b >= this.nParts) continue;
+      const X = this.car[j.a], Y = this.car[j.b], key = pairKey(X, Y);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      for (const p of this.members[X] ?? [X]) for (const q of this.members[Y] ?? [Y]) {
+        if (layer(p) !== layer(q)) continue;
+        let deep = false;
+        for (const hp of this.bodies[p].colliders) {
+          const cp = this.world.getCollider(hp);
+          for (const hq of this.bodies[q].colliders) {
+            const sc = cp.contactCollider(this.world.getCollider(hq), 0);
+            if (sc && sc.distance < -K.BUILT_OVERLAP_TOL) { deep = true; break; }
+          }
+          if (deep) break;
+        }
+        if (deep) this.builtOverlaps.push([p, q]);
+      }
+    }
+  }
+  private builtOverlaps: [number, number][] = [];
 
   /**
    * Rapier's rope constraint only enforces the MAXIMUM distance. A rigid rod must also push: it is carried
@@ -922,18 +1076,26 @@ export class PhysicsSimulation implements Simulation {
    * inertia) pinned to both anchors with revolute joints. The rope joint stays (same length: consistent)
    * so the contact filtering between the two ends is unchanged.
    */
-  private addRodLink(j: JointRec, A: { x: number; y: number }, B: { x: number; y: number }): void {
+  private addRodLink(j: JointRec, A: { x: number; y: number }, B: { x: number; y: number }, a1: Vec2, a2: Vec2, moving = false): void {
     const R = this.R;
     let mEnd = Infinity;
     for (const b of [j.a, j.b]) if (this.isDyn(b)) mEnd = Math.min(mEnd, this.bodies[b].rb!.mass());
     if (!(mEnd < Infinity) || !(mEnd > 0)) mEnd = 1;
     const L = j.length, m = Math.min(K.LINK_MASS_MAX, Math.max(K.LINK_MASS_MIN, K.LINK_MASS_FRAC * mEnd));
-    const ang = Math.atan2(B.y - A.y, B.x - A.x);
-    const desc = R.RigidBodyDesc.dynamic().setTranslation((A.x + B.x) / 2, (A.y + B.y) / 2).setRotation(ang)
+    const ax = A.x, ay = A.y, bx = B.x, by = B.y;
+    const ang = Math.atan2(by - ay, bx - ax);
+    const desc = R.RigidBodyDesc.dynamic().setTranslation((ax + bx) / 2, (ay + by) / 2).setRotation(ang)
       .setGravityScale(0).setCanSleep(false).setAdditionalMassProperties(m, { x: 0, y: 0 }, (m * L * L) / 12);
+    if (moving) {
+      // re-created mid-run (weld cluster split): start with the motion of the two anchors
+      const va = { x: 0, y: 0 }, vb = { x: 0, y: 0 };
+      this.pointVel(j.a, ax, ay, va); this.pointVel(j.b, bx, by, vb);
+      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      desc.setLinvel((va.x + vb.x) / 2, (va.y + vb.y) / 2).setAngvel(l2 > 1e-12 ? (dx * (vb.y - va.y) - dy * (vb.x - va.x)) / l2 : 0);
+    }
     const link = this.world.createRigidBody(desc);
-    this.world.createImpulseJoint(R.JointData.revolute({ x: j.ax, y: j.ay }, { x: -L / 2, y: 0 }), this.bodyRb(j.a), link, true);
-    this.world.createImpulseJoint(R.JointData.revolute({ x: L / 2, y: 0 }, { x: j.bx, y: j.by }), link, this.bodyRb(j.b), true);
+    this.world.createImpulseJoint(R.JointData.revolute(a1, { x: -L / 2, y: 0 }), this.bodyRb(j.a), link, true);
+    this.world.createImpulseJoint(R.JointData.revolute({ x: L / 2, y: 0 }, a2), link, this.bodyRb(j.b), true);
     j.link = link;
   }
 
@@ -995,9 +1157,6 @@ export class PhysicsSimulation implements Simulation {
     const geo: PartGeometry | null = partGeometry(p);
     if (!geo) throw new InvalidGenome(`part ${p.id} has invalid geometry`);
     const density = clamp(num(p.density, 100), GENOME_LIMITS.minDensity, GENOME_LIMITS.maxDensity);
-    const friction = clamp(num(p.friction, 0.6), 0, GENOME_LIMITS.maxFriction);
-    const restitution = clamp(num(p.restitution, 0), 0, GENOME_LIMITS.maxRestitution);
-    const layer = clamp(Math.floor(num(p.layer, 0)), 0, GENOME_LIMITS.maxLayers - 1);
     const spawn: Pose = { x: num(this.spec.build?.spawn?.x), y: num(this.spec.build?.spawn?.y), angle: num(this.spec.build?.spawn?.angle) };
     const wp = composePose(spawn, { x: p.x, y: p.y, angle: p.angle });
     const desc = R.RigidBodyDesc.dynamic().setTranslation(wp.x, wp.y).setRotation(wp.angle).setCanSleep(false);
@@ -1009,11 +1168,24 @@ export class PhysicsSimulation implements Simulation {
       nominalMass: density * geo.mass.area, tags: [], sensor: false, tracked: true, motion: null, fragile: null, broken: false,
       part: p, partIndex: index, pose0: wp, touchOthers: [], touchForces: [], touchStamp: -1,
     };
+    this.addPartColliders(rec, geo, rb, null);
+    this.materialArea += geo.mass.area;
+    return rec;
+  }
+
+  /** Colliders of a machine part on body `rb`, placed at `pose` in the body frame (null: the part IS the body frame). */
+  private addPartColliders(rec: BodyRec, geo: PartGeometry, rb: RigidBody, pose: Pose | null): void {
+    const p = rec.part!;
+    const density = clamp(num(p.density, 100), GENOME_LIMITS.minDensity, GENOME_LIMITS.maxDensity);
+    const friction = clamp(num(p.friction, 0.6), 0, GENOME_LIMITS.maxFriction);
+    const restitution = clamp(num(p.restitution, 0), 0, GENOME_LIMITS.maxRestitution);
+    const layer = clamp(Math.floor(num(p.layer, 0)), 0, GENOME_LIMITS.maxLayers - 1);
     const grp = K.groups(K.layerBit(layer), K.ENV_BIT | K.layerBit(layer));
     geo.shapes.forEach((s, k) => {
-      for (const d of this.shapeDescs(s, null)) {
+      for (const d of this.shapeDescs(s, pose)) {
         this.setFriction(d, friction).setRestitution(restitution).setCollisionGroups(grp);
         if (geo.explicitMass) {
+          // (shape 0 of an explicit-mass part sits at the part origin, so its collider frame is the part frame)
           if (k === 0) d.setMassProperties(density * geo.mass.area, { x: geo.mass.cx, y: geo.mass.cy }, density * geo.mass.j);
           else d.setMassProperties(0, { x: 0, y: 0 }, 0);
         } else d.setDensity(density);
@@ -1021,8 +1193,6 @@ export class PhysicsSimulation implements Simulation {
         rec.colliders.push(c.handle);
       }
     });
-    this.materialArea += geo.mass.area;
-    return rec;
   }
 
   private resolveEnd(ref: JointGene['a'] | undefined, anchor: Vec2 | undefined, kind: JointKind, usage: Map<string, number>): { body: number; ax: number; ay: number } {
@@ -1044,6 +1214,140 @@ export class PhysicsSimulation implements Simulation {
     throw new InvalidGenome('joint endpoint is neither part nor mount');
   }
 
+  /**
+   * Rigid weld clusters. Parts connected (directly or through other parts) by part-to-part welds are merged into ONE
+   * Rapier rigid body carrying the colliders of all of them (compound body), placed in the frame of the cluster's
+   * lowest-index part. Rapier solves welds as slightly compliant constraints: a welded structure landing hard
+   * deformed its welds by centimetres, absorbed the impact and sprang back on the next step, returning tens of
+   * joules of energy that no actuator supplied (D5). A compound body is exactly rigid and also cheaper to simulate.
+   * The weld joints stay as `internal` joint records: their reaction forces are reconstructed per part like every
+   * other joint (the per-part Newton residuals include the internal forces), they can break (breakForce, events),
+   * and a break splits the body (splitCarrier). Welds to mounts (ground or objects) stay Rapier joints.
+   */
+  private buildClusters(g: Genome): void {
+    const n = this.nParts;
+    const parent = new Int32Array(n).map((_, i) => i);
+    const find = (x: number): number => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+    let any = false;
+    for (const jg of g.joints) {
+      if (!jg || typeof jg !== 'object' || jg.kind !== 'weld') continue;
+      const ra = jg.a as { part?: unknown } | undefined, rb = jg.b as { part?: unknown } | undefined;
+      if (!ra || !rb || typeof ra !== 'object' || typeof rb !== 'object' || typeof ra.part !== 'string' || typeof rb.part !== 'string') continue;
+      const a = this.partIndex.get(ra.part), b = this.partIndex.get(rb.part);
+      if (a === undefined || b === undefined || a === b || !this.bodies[a].rb || !this.bodies[b].rb) continue;
+      const x = find(a), y = find(b);
+      if (x !== y) { parent[Math.max(x, y)] = Math.min(x, y); any = true; }
+    }
+    if (!any) return;
+    const groups = new Map<number, number[]>();
+    for (let i = 0; i < n; i++) { const r = find(i), l = groups.get(r); if (l) l.push(i); else groups.set(r, [i]); }
+    for (const mem of groups.values()) {
+      if (mem.length < 2) continue;
+      const r = mem[0];
+      // part frames relative to the root part's frame, from the built world poses
+      const c = Math.cos(this.pa[r]), s = Math.sin(this.pa[r]);
+      for (const i of mem) {
+        const dx = this.px[i] - this.px[r], dy = this.py[i] - this.py[r];
+        this.lpx[i] = c * dx + s * dy; this.lpy[i] = -s * dx + c * dy; this.lpa[i] = this.pa[i] - this.pa[r];
+      }
+      this.lpx[r] = 0; this.lpy[r] = 0; this.lpa[r] = 0;
+      const old = mem.map((i) => this.bodies[i].rb!);
+      this.createCarrierBody(mem, { x: this.px[r], y: this.py[r], angle: this.pa[r] }, null);
+      for (const b of old) this.world.removeRigidBody(b);
+    }
+    this.readState(true);
+  }
+
+  /**
+   * Create the Rapier body for the parts `mem` (ascending; mem[0] is the root, its pose `P` the body frame) using
+   * their frames lpx/lpy/lpa in that frame, and move their colliders onto it. `vel`: rigid velocity field to start
+   * with (COM velocity, angular velocity and the COM it refers to), or null for rest. A single part becomes a
+   * plain body again.
+   */
+  private createCarrierBody(mem: number[], P: Pose, vel: { vx: number; vy: number; w: number; cx: number; cy: number } | null): void {
+    const R = this.R, r = mem[0], single = mem.length === 1;
+    let minDim = Infinity;
+    for (const i of mem) minDim = Math.min(minDim, this.bodies[i].minDim);
+    const desc = R.RigidBodyDesc.dynamic().setTranslation(P.x, P.y).setRotation(P.angle).setCanSleep(false);
+    if (minDim < K.CCD_MIN_DIM) desc.setCcdEnabled(true);
+    const rb = this.world.createRigidBody(desc);
+    if (single) { this.lpx[r] = 0; this.lpy[r] = 0; this.lpa[r] = 0; }
+    for (const i of mem) {
+      const rec = this.bodies[i];
+      for (const h of rec.colliders) this.colliderOwner.delete(h);
+      rec.colliders = [];
+      this.addPartColliders(rec, partGeometry(rec.part!)!, rb, single ? null : { x: this.lpx[i], y: this.lpy[i], angle: this.lpa[i] });
+      for (const h of rec.colliders) this.colliderOwner.set(h, i);
+      rec.rb = rb; this.car[i] = r; this.members[i] = null; this.hooked[i] = 0; this.forced[i] = 0;
+    }
+    this.members[r] = single ? null : mem;
+    const m = rb.mass(), I = rb.principalInertia(), lc = rb.localCom();
+    this.dm[r] = m; this.dim[r] = m > 0 ? 1 / m : 0; this.dI[r] = I; this.diI[r] = I > 0 ? 1 / I : 0;
+    this.dlcx[r] = lc.x; this.dlcy[r] = lc.y;
+    let br = 0;
+    for (const i of mem) {
+      const c = Math.cos(this.lpa[i]), s = Math.sin(this.lpa[i]);
+      this.lcpx[i] = this.lpx[i] + c * this.lcx[i] - s * this.lcy[i];
+      this.lcpy[i] = this.lpy[i] + s * this.lcx[i] + c * this.lcy[i];
+      br = Math.max(br, Math.hypot(this.lpx[i] - lc.x, this.lpy[i] - lc.y) + this.bodies[i].br);
+    }
+    this.dbr[r] = single ? this.bodies[r].br : br;
+    const c = Math.cos(P.angle), s = Math.sin(P.angle);
+    this.dcx[r] = P.x + c * lc.x - s * lc.y; this.dcy[r] = P.y + s * lc.x + c * lc.y;
+    if (vel) {
+      const vx = vel.vx - vel.w * (this.dcy[r] - vel.cy), vy = vel.vy + vel.w * (this.dcx[r] - vel.cx);
+      rb.setLinvel({ x: vx, y: vy }, true); rb.setAngvel(vel.w, true);
+      this.dvx[r] = vx; this.dvy[r] = vy;
+    } else { this.dvx[r] = 0; this.dvy[r] = 0; }
+  }
+
+  /**
+   * A weld of a cluster broke: if the remaining welds no longer hold all its parts together, the body is split into
+   * one new body per connected group (same rigid motion: no energy change), and every Rapier joint attached to it is
+   * re-created on the new bodies (built anchors, angles and lengths are kept).
+   */
+  private splitCarrier(root: number): void {
+    const mem = this.members[root];
+    if (!mem) return;
+    const idx = new Map<number, number>();
+    mem.forEach((p, k) => idx.set(p, k));
+    const parent = mem.map((_, k) => k);
+    const find = (x: number): number => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+    for (const j of this.joints) {
+      if (j.broken || j.kind !== 'weld' || !j.internal) continue;
+      const ka = idx.get(j.a), kb = idx.get(j.b);
+      if (ka === undefined || kb === undefined) continue;
+      const x = find(ka), y = find(kb);
+      if (x !== y) parent[Math.max(x, y)] = Math.min(x, y);
+    }
+    const comps = new Map<number, number[]>();
+    mem.forEach((p, k) => { const r = find(k), l = comps.get(r); if (l) l.push(p); else comps.set(r, [p]); });
+    if (comps.size === 1) return; // a redundant weld (loop) broke: still one rigid body
+    const oldRb = this.bodies[root].rb!;
+    const vel = { vx: this.dvx[root], vy: this.dvy[root], w: this.w[root], cx: this.dcx[root], cy: this.dcy[root] };
+    const affected: number[] = [];
+    for (let ji = 0; ji < this.joints.length; ji++) {
+      const j = this.joints[ji];
+      if (j.broken || !((j.a >= 0 && idx.has(j.a)) || (j.b >= 0 && idx.has(j.b)))) continue;
+      affected.push(ji);
+      if (j.handle) { try { this.world.removeImpulseJoint(j.handle, true); } catch { /* gone */ } j.handle = null; }
+    }
+    for (const comp of comps.values()) {
+      const r = comp[0];
+      const x0 = this.lpx[r], y0 = this.lpy[r], a0 = this.lpa[r], c = Math.cos(a0), s = Math.sin(a0);
+      const nl = comp.map((i) => {
+        const dx = this.lpx[i] - x0, dy = this.lpy[i] - y0;
+        return [c * dx + s * dy, -s * dx + c * dy, this.lpa[i] - a0];
+      });
+      comp.forEach((i, k) => { this.lpx[i] = nl[k][0]; this.lpy[i] = nl[k][1]; this.lpa[i] = nl[k][2]; });
+      this.lpx[r] = 0; this.lpy[r] = 0; this.lpa[r] = 0;
+      this.createCarrierBody(comp, { x: this.px[r], y: this.py[r], angle: this.pa[r] }, vel);
+    }
+    this.world.removeRigidBody(oldRb);
+    for (const ji of affected) this.createRapierJoint(this.joints[ji], true, true);
+    this.reanalyseLocks();
+  }
+
   private buildMachine(g: Genome): void {
     const lim = this.spec.build?.limits;
     for (let i = 0; i < this.nParts; i++) {
@@ -1056,6 +1360,7 @@ export class PhysicsSimulation implements Simulation {
     let best = -1; for (let i = 0; i < this.nParts; i++) if (best < 0 || this.m[i] > this.m[best]) best = i;
     this.mainBody = best;
     this.readState(true);
+    this.buildClusters(g);
 
     const maxK = Math.min(GENOME_LIMITS.maxSpringStiffness, num(lim?.maxSpringStiffness, Infinity));
     const maxC = GENOME_LIMITS.maxSpringDamping;
@@ -1129,6 +1434,8 @@ export class PhysicsSimulation implements Simulation {
     this.motorsById = motorised.slice().sort(byId);
     this.machineJointsById = [...this.machineJointIndex.values()].sort(byId);
     this.analyseLocks([...this.machineJointIndex.values()]);
+    this.findBuiltOverlaps();
+    this.refreshContactFilter();
     if (allowPreload) {
       // Pre-load is energy the machine brings with it: it is charged against energyBudget (motors only get
       // the rest), and a machine whose pre-load alone exceeds the budget is rejected.
@@ -1225,14 +1532,24 @@ export class PhysicsSimulation implements Simulation {
     this.sfx = f(); this.sfy = f(); this.rx = f(); this.ry = f(); this.accHist = new Float64Array(n * 3);
     this.gdw = new Float64Array(n); this.snx = f(); this.sny = f(); this.sna = f();
     this.deg = new Int32Array(n); this.skipCheck = new Uint8Array(n); this.forced = new Uint8Array(n); this.penSteps = new Int32Array(n);
+    this.car = new Int32Array(n).map((_, i) => i); this.members = new Array<number[] | null>(n).fill(null);
+    this.lpx = f(); this.lpy = f(); this.lpa = f(); this.lcpx = f(); this.lcpy = f();
+    this.dm = f(); this.dim = f(); this.dI = f(); this.diI = f(); this.dcx = f(); this.dcy = f(); this.dvx = f(); this.dvy = f();
+    this.dlcx = f(); this.dlcy = f(); this.dbr = f(); this.hooked = new Uint8Array(n);
   }
 
+  /** Mass properties of a body from its own Rapier body (must not be called for a part of a weld cluster). */
   private loadMassProps(b: number): void {
     const r = this.bodies[b];
-    if (!r.rb || r.type !== 'dynamic') { this.m[b] = r.nominalMass; this.im[b] = 0; this.I[b] = 0; this.iI[b] = 0; this.lcx[b] = 0; this.lcy[b] = 0; return; }
-    const m = r.rb.mass(), I = r.rb.principalInertia();
-    this.m[b] = m; this.im[b] = m > 0 ? 1 / m : 0; this.I[b] = I; this.iI[b] = I > 0 ? 1 / I : 0;
-    const lc = r.rb.localCom(); this.lcx[b] = lc.x; this.lcy[b] = lc.y;
+    if (!r.rb || r.type !== 'dynamic') { this.m[b] = r.nominalMass; this.im[b] = 0; this.I[b] = 0; this.iI[b] = 0; this.lcx[b] = 0; this.lcy[b] = 0; }
+    else {
+      const m = r.rb.mass(), I = r.rb.principalInertia();
+      this.m[b] = m; this.im[b] = m > 0 ? 1 / m : 0; this.I[b] = I; this.iI[b] = I > 0 ? 1 / I : 0;
+      const lc = r.rb.localCom(); this.lcx[b] = lc.x; this.lcy[b] = lc.y;
+    }
+    // a single body is its own carrier
+    this.dm[b] = this.m[b]; this.dim[b] = this.im[b]; this.dI[b] = this.I[b]; this.diI[b] = this.iI[b];
+    this.dlcx[b] = this.lcx[b]; this.dlcy[b] = this.lcy[b]; this.dbr[b] = r.br;
   }
 
   private isDyn(b: number): boolean { return b >= 0 && this.bodies[b].alive && this.bodies[b].type === 'dynamic'; }
@@ -1242,6 +1559,9 @@ export class PhysicsSimulation implements Simulation {
       const r = this.bodies[b];
       if (!r.alive || !r.rb) continue;
       if (!initial && r.type === 'static') continue;
+      if (this.car[b] !== b) continue; // part of a weld cluster: read with its root
+      const mem = this.members[b];
+      if (mem) { this.readCarrier(b, mem, initial); continue; }
       this.pcx[b] = this.cx[b]; this.pcy[b] = this.cy[b]; this.pvx[b] = this.vx[b]; this.pvy[b] = this.vy[b]; this.pw[b] = this.w[b];
       const rb = r.rb;
       const t = rb.translation(this.readVec);
@@ -1257,6 +1577,30 @@ export class PhysicsSimulation implements Simulation {
       if (initial) {
         this.pcx[b] = this.cx[b]; this.pcy[b] = this.cy[b]; this.pvx[b] = this.vx[b]; this.pvy[b] = this.vy[b]; this.pw[b] = this.w[b];
         this.c0x[b] = this.cx[b]; this.c0y[b] = this.cy[b];
+      }
+      this.dcx[b] = this.cx[b]; this.dcy[b] = this.cy[b]; this.dvx[b] = this.vx[b]; this.dvy[b] = this.vy[b];
+    }
+  }
+
+  /** State of a weld cluster: the carrier body's pose and velocity, and every member part's pose, COM and COM velocity. */
+  private readCarrier(c: number, mem: number[], initial: boolean): void {
+    const rb = this.bodies[c].rb!;
+    const t = rb.translation(this.readVec);
+    const X = t.x, Y = t.y, th = rb.rotation(), co = Math.cos(th), si = Math.sin(th);
+    const v = rb.linvel(this.readVec);
+    const VX = v.x, VY = v.y, W = rb.angvel();
+    const CX = X + co * this.dlcx[c] - si * this.dlcy[c], CY = Y + si * this.dlcx[c] + co * this.dlcy[c];
+    this.dcx[c] = CX; this.dcy[c] = CY; this.dvx[c] = VX; this.dvy[c] = VY;
+    for (const i of mem) {
+      this.pcx[i] = this.cx[i]; this.pcy[i] = this.cy[i]; this.pvx[i] = this.vx[i]; this.pvy[i] = this.vy[i]; this.pw[i] = this.w[i];
+      this.px[i] = X + co * this.lpx[i] - si * this.lpy[i]; this.py[i] = Y + si * this.lpx[i] + co * this.lpy[i];
+      this.pa[i] = wrapAngle(th + this.lpa[i]);
+      const cx = X + co * this.lcpx[i] - si * this.lcpy[i], cy = Y + si * this.lcpx[i] + co * this.lcpy[i];
+      this.cx[i] = cx; this.cy[i] = cy;
+      this.vx[i] = VX - W * (cy - CY); this.vy[i] = VY + W * (cx - CX); this.w[i] = W;
+      if (initial) {
+        this.pcx[i] = cx; this.pcy[i] = cy; this.pvx[i] = this.vx[i]; this.pvy[i] = this.vy[i]; this.pw[i] = W;
+        this.c0x[i] = cx; this.c0y[i] = cy;
       }
     }
   }
@@ -1339,7 +1683,7 @@ export class PhysicsSimulation implements Simulation {
         let M = 0; for (const b of bodies) M += this.m[b];
         for (const b of bodies) {
           const f = bodies.length > 1 && M > 0 ? this.m[b] / M : 1;
-          this.ix[b] += jx * f; this.iy[b] += jy * f; this.skipCheck[b] = 1;
+          this.ix[b] += jx * f; this.iy[b] += jy * f; this.skipCheck[b] = 1; this.skipCheck[this.car[b]] = 1;
           const Jx = jx * f, Jy = jy * f;
           this.eInputs += Math.abs(this.vx[b] * Jx + this.vy[b] * Jy) + (Jx * Jx + Jy * Jy) * this.im[b] * 0.5;
         }
@@ -1381,6 +1725,7 @@ export class PhysicsSimulation implements Simulation {
           this.world.removeRigidBody(r.rb!);
           r.alive = false; r.rb = null;
           this.vx[b] = 0; this.vy[b] = 0; this.w[b] = 0;
+          this.refreshContactFilter();
         });
         break;
       }
@@ -1510,23 +1855,25 @@ export class PhysicsSimulation implements Simulation {
 
   /** Inverse effective inertia (revolute) / mass (prismatic) seen by an actuator on joint j — a lower bound on the true inertia. */
   private jointInvEff(j: JointRec): number {
-    const a = j.a, b = j.b;
-    const dA = this.isDyn(a), dB = this.isDyn(b);
+    const dA = this.isDyn(j.a), dB = this.isDyn(j.b);
     if (!dA && !dB) return 0;
+    // the moving rigid bodies are the carriers (a joint inside one weld cluster cannot move at all)
+    const a = dA ? this.car[j.a] : j.a, b = dB ? this.car[j.b] : j.b;
+    if (dA && dB && a === b) return 0;
     const A = this.vecA;
     if (j.kind === 'prismatic') {
       this.anchorWorld(j.b, j.bx, j.by, A);
-      const ang = this.angleOf(a), c = Math.cos(ang), s = Math.sin(ang);
+      const ang = this.angleOf(j.a), c = Math.cos(ang), s = Math.sin(ang);
       const nx = c * j.axisX - s * j.axisY, ny = s * j.axisX + c * j.axisY;
       let inv = 0;
-      if (dA) { const rx = A.x - this.cx[a], ry = A.y - this.cy[a], cr = rx * ny - ry * nx; inv += this.im[a] + this.iI[a] * cr * cr; }
-      if (dB) { const rx = A.x - this.cx[b], ry = A.y - this.cy[b], cr = rx * ny - ry * nx; inv += this.im[b] + this.iI[b] * cr * cr; }
+      if (dA) { const rx = A.x - this.dcx[a], ry = A.y - this.dcy[a], cr = rx * ny - ry * nx; inv += this.dim[a] + this.diI[a] * cr * cr; }
+      if (dB) { const rx = A.x - this.dcx[b], ry = A.y - this.dcy[b], cr = rx * ny - ry * nx; inv += this.dim[b] + this.diI[b] * cr * cr; }
       return inv;
     }
     this.anchorWorld(j.a, j.ax, j.ay, A);
     let wA = 0, iA = 0, pAx = 0, pAy = 0, wB = 0, iB = 0, pBx = 0, pBy = 0;
-    if (dA) { wA = this.im[a]; iA = this.iI[a]; pAx = -(A.y - this.cy[a]); pAy = A.x - this.cx[a]; }
-    if (dB) { wB = this.im[b]; iB = this.iI[b]; pBx = -(A.y - this.cy[b]); pBy = A.x - this.cx[b]; }
+    if (dA) { wA = this.dim[a]; iA = this.diI[a]; pAx = -(A.y - this.dcy[a]); pAy = A.x - this.dcx[a]; }
+    if (dB) { wB = this.dim[b]; iB = this.diI[b]; pBx = -(A.y - this.dcy[b]); pBy = A.x - this.dcx[b]; }
     const k11 = wA + wB + iA * pAx * pAx + iB * pBx * pBx;
     const k12 = iA * pAx * pAy + iB * pBx * pBy;
     const k22 = wA + wB + iA * pAy * pAy + iB * pBy * pBy;
@@ -1662,7 +2009,7 @@ export class PhysicsSimulation implements Simulation {
       const o = mi * 12, so = mi * 4;
       for (let i = 0; i < 12; i++) { G[o + i] = 0; Gp[o + i] = 0; }
       for (let s = 0; s < 4; s++) slot[so + s] = -1;
-      if (j.broken || (j.kind !== 'revolute' && j.kind !== 'prismatic')) continue;
+      if (j.broken || j.internal || (j.kind !== 'revolute' && j.kind !== 'prismatic')) continue;
       let n = 0;
       const slotOf = (b: number): number => {
         for (let s = 0; s < n; s++) if (slot[so + s] === b) return s;
@@ -1671,20 +2018,20 @@ export class PhysicsSimulation implements Simulation {
       rows.fill(0);
       if (j.kind === 'revolute') {
         this.anchorWorld(j.a, j.ax, j.ay, P);
-        for (const [b, sg] of [[j.a, -1], [j.b, 1]] as const) {
-          if (!this.isDyn(b)) continue;
-          const s = slotOf(b);
+        for (const [e, sg] of [[j.a, -1], [j.b, 1]] as const) {
+          if (!this.isDyn(e)) continue;
+          const b = this.car[e], s = slotOf(b);
           G[o + s * 3 + 2] = sg;
-          rows[s * 3] = sg; rows[s * 3 + 2] = -sg * (P.y - this.cy[b]);
-          rows[12 + s * 3 + 1] = sg; rows[12 + s * 3 + 2] = sg * (P.x - this.cx[b]);
+          rows[s * 3] = sg; rows[s * 3 + 2] = -sg * (P.y - this.dcy[b]);
+          rows[12 + s * 3 + 1] = sg; rows[12 + s * 3 + 2] = sg * (P.x - this.dcx[b]);
         }
       } else {
         this.anchorWorld(j.b, j.bx, j.by, P);
         const ang = this.angleOf(j.a), c = Math.cos(ang), sn = Math.sin(ang);
         const nx = c * j.axisX - sn * j.axisY, ny = sn * j.axisX + c * j.axisY, tx = -ny, ty = nx;
-        for (const [b, sg] of [[j.a, -1], [j.b, 1]] as const) {
-          if (!this.isDyn(b)) continue;
-          const s = slotOf(b), rx = P.x - this.cx[b], ry = P.y - this.cy[b];
+        for (const [e, sg] of [[j.a, -1], [j.b, 1]] as const) {
+          if (!this.isDyn(e)) continue;
+          const b = this.car[e], s = slotOf(b), rx = P.x - this.dcx[b], ry = P.y - this.dcy[b];
           G[o + s * 3] = sg * nx; G[o + s * 3 + 1] = sg * ny; G[o + s * 3 + 2] = sg * (rx * ny - ry * nx);
           rows[s * 3] = sg * tx; rows[s * 3 + 1] = sg * ty; rows[s * 3 + 2] = sg * (rx * ty - ry * tx);
           rows[12 + s * 3 + 2] = sg;
@@ -1793,8 +2140,8 @@ export class PhysicsSimulation implements Simulation {
         for (let s = 0; s < 4; s++) {
           const b = this.gearSlot[so + s];
           if (b < 0) continue;
-          this.ia[b] += this.gearG[o + s * 3 + 2] * dl;
-          this.gdw[b] += this.iI[b] * this.gearGp[o + s * 3 + 2] * dl;
+          this.ia[b] += this.gearG[o + s * 3 + 2] * dl; // (b is a carrier root: a pure torque on its body)
+          this.gdw[b] += this.diI[b] * this.gearGp[o + s * 3 + 2] * dl;
         }
       }
     }
@@ -1818,10 +2165,11 @@ export class PhysicsSimulation implements Simulation {
       for (let s = 0; s < n; s++) if (slot[so + s] === b) return s;
       slot[so + n] = b; return n++;
     };
+    // slots are rigid bodies: a weld cluster shared by several joint ends is one slot
     for (let e = 0; e < 8; e += 2) {
       const b = ends[e], c = ends[e + 1];
       if (b >= 0) C0 += c * this.w[b];
-      if (this.isDyn(b)) G[o + slotOf(b) * 3 + 2] += c;
+      if (this.isDyn(b)) G[o + slotOf(this.car[b]) * 3 + 2] += c;
     }
     this.gearC0[gi] = C0;
     if (!n) return;
@@ -1833,11 +2181,11 @@ export class PhysicsSimulation implements Simulation {
       this.anchorWorld(j.a, j.ax, j.ay, P);
       const px = P.x, py = P.y;
       const rx = nr * 12, ry = (nr + 1) * 12;
-      for (const [b, sg] of [[j.a, -1], [j.b, 1]] as const) {
-        if (!this.isDyn(b)) continue;
-        const s = slotOf(b);
-        rows[rx + s * 3] = sg; rows[rx + s * 3 + 2] = -sg * (py - this.cy[b]);
-        rows[ry + s * 3 + 1] = sg; rows[ry + s * 3 + 2] = sg * (px - this.cx[b]);
+      for (const [e, sg] of [[j.a, -1], [j.b, 1]] as const) {
+        if (!this.isDyn(e)) continue;
+        const b = this.car[e], s = slotOf(b);
+        rows[rx + s * 3] = sg; rows[rx + s * 3 + 2] = -sg * (py - this.dcy[b]);
+        rows[ry + s * 3 + 1] = sg; rows[ry + s * 3 + 2] = sg * (px - this.dcx[b]);
       }
       nr += 2;
     }
@@ -1852,7 +2200,7 @@ export class PhysicsSimulation implements Simulation {
    * k = Gp·W·Gp (the row's inverse effective mass given those constraints), or 0 if the row is locked.
    */
   private wProject(G: Float64Array, Gp: Float64Array, o: number, slot: Int32Array, so: number, n: number, rows: Float64Array, nr: number): number {
-    const wOf = (i: number): number => { const b = slot[so + ((i / 3) | 0)]; return i % 3 === 2 ? this.iI[b] : this.im[b]; };
+    const wOf = (i: number): number => { const b = slot[so + ((i / 3) | 0)]; return i % 3 === 2 ? this.diI[b] : this.dim[b]; };
     const dim = n * 3;
     const dotW = (x: Float64Array, xo: number, y: Float64Array, yo: number): number => { let d = 0; for (let i = 0; i < dim; i++) d += x[xo + i] * y[yo + i] * wOf(i); return d; };
     let kept = 0;
@@ -1890,12 +2238,30 @@ export class PhysicsSimulation implements Simulation {
     for (let s = 0; s < 4; s++) {
       const b = slot[so + s];
       if (b < 0) break;
-      const m = this.m[b];
-      cx += Gp[o + s * 3] * this.im[b] * (this.ix[b] + m * this.gx * dt)
-        + Gp[o + s * 3 + 1] * this.im[b] * (this.iy[b] + m * this.gy * dt)
-        + Gp[o + s * 3 + 2] * this.iI[b] * this.ia[b];
+      const m = this.dm[b];
+      this.carrierImpulse(b);
+      cx += Gp[o + s * 3] * this.dim[b] * (this.aggX + m * this.gx * dt)
+        + Gp[o + s * 3 + 1] * this.dim[b] * (this.aggY + m * this.gy * dt)
+        + Gp[o + s * 3 + 2] * this.diI[b] * this.aggA;
     }
     return cx;
+  }
+
+  /**
+   * Net impulse of the step so far on the rigid body of carrier root `c` → aggX/aggY (linear) and aggA (angular,
+   * about the carrier COM). Impulses are accumulated per PART (at the part's COM, torques about it), so per-part
+   * reaction residuals stay exact; a weld cluster receives their resultant.
+   */
+  private carrierImpulse(c: number): void {
+    const mem = this.members[c];
+    if (!mem) { this.aggX = this.ix[c]; this.aggY = this.iy[c]; this.aggA = this.ia[c]; return; }
+    let jx = 0, jy = 0, ja = 0;
+    const X = this.dcx[c], Y = this.dcy[c];
+    for (const i of mem) {
+      const ix = this.ix[i], iy = this.iy[i];
+      jx += ix; jy += iy; ja += this.ia[i] + (this.cx[i] - X) * iy - (this.cy[i] - Y) * ix;
+    }
+    this.aggX = jx; this.aggY = jy; this.aggA = ja;
   }
 
   /**
@@ -1906,17 +2272,20 @@ export class PhysicsSimulation implements Simulation {
   private flushImpulses(): void {
     const v = this.vecA;
     const inv = 1 / this.dt;
+    for (let b = 0; b < this.bodies.length; b++) { this.ax[b] = this.ix[b]; this.ay[b] = this.iy[b]; }
     for (let b = 0; b < this.bodies.length; b++) {
-      this.ax[b] = this.ix[b]; this.ay[b] = this.iy[b];
       if (!this.isDyn(b)) { this.forced[b] = 0; continue; }
+      if (this.car[b] !== b) continue; // applied through its weld cluster's root
       const rb = this.bodies[b].rb!;
-      const has = this.ix[b] !== 0 || this.iy[b] !== 0 || this.ia[b] !== 0;
+      this.carrierImpulse(b);
+      const jx = this.aggX, jy = this.aggY, ja = this.aggA;
+      const has = jx !== 0 || jy !== 0 || ja !== 0;
       if (this.forced[b] && !has) { rb.resetForces(false); rb.resetTorques(false); this.forced[b] = 0; continue; }
       if (!has) continue;
       if (this.forced[b]) { rb.resetForces(false); rb.resetTorques(false); }
-      v.x = this.ix[b] * inv; v.y = this.iy[b] * inv;
+      v.x = jx * inv; v.y = jy * inv;
       rb.addForce(v, true);
-      rb.addTorque(this.ia[b] * inv, true);
+      rb.addTorque(ja * inv, true);
       this.forced[b] = 1;
     }
   }
@@ -1934,12 +2303,18 @@ export class PhysicsSimulation implements Simulation {
     for (let b = 0; b < this.bodies.length; b++) {
       const r = this.bodies[b];
       if (!r.alive || r.type === 'static' || !r.rb) continue;
-      let v: number, w: number;
-      if (r.type === 'dynamic') {
+      if (this.car[b] !== b) continue; // a weld cluster sweeps as one body (its root)
+      let v: number, w: number, br = r.br;
+      if (this.members[b]) {
+        this.carrierImpulse(b);
+        v = Math.hypot(this.dvx[b] + this.aggX * this.dim[b], this.dvy[b] + this.aggY * this.dim[b]) + gdt;
+        w = Math.abs(this.w[b] + this.aggA * this.diI[b]);
+        br = this.dbr[b];
+      } else if (r.type === 'dynamic') {
         v = Math.hypot(this.vx[b] + this.ix[b] * this.im[b], this.vy[b] + this.iy[b] * this.im[b]) + gdt;
         w = Math.abs(this.w[b] + this.ia[b] * this.iI[b]);
       } else { v = Math.hypot(this.vx[b], this.vy[b]); w = Math.abs(this.w[b]); }
-      const sw = (v + w * r.br) * dt;
+      const sw = (v + w * br) * dt;
       if (!(sw <= s1)) { s2 = s1; s1 = sw; } else if (sw > s2) s2 = sw;
     }
     const d = clamp(K.PREDICTION_SAFETY * (s1 + s2), K.PREDICTION_MIN, K.PREDICTION_MAX);
@@ -2146,6 +2521,8 @@ export class PhysicsSimulation implements Simulation {
     if (j.motor) j.motor.tau = 0;
     j.driveTau = 0;
     if (j.source === 'machine') this.brokenJoints++;
+    if (j.internal && j.kind === 'weld') this.splitCarrier(this.car[j.a]);
+    this.refreshContactFilter();
   }
 
   private computeReactions(scored: boolean): void {
@@ -2319,7 +2696,7 @@ export class PhysicsSimulation implements Simulation {
       if (!finite(vx) || !finite(vy) || !finite(w) || !finite(this.px[b]) || !finite(this.py[b]) || !finite(this.pa[b])) { nan = true; continue; }
       const sp = Math.hypot(vx, vy);
       if (sp + Math.abs(w) * r.br > K.MAX_SPEED) over = true;
-      if (this.skipCheck[b] || this.stepIndex < 2) continue;
+      if (this.skipCheck[b] || this.skipCheck[this.car[b]] || this.stepIndex < 2) continue;
       const dv = Math.hypot(vx - this.pvx[b], vy - this.pvy[b]) + Math.abs(w - this.pw[b]) * r.br;
       if (dv > K.EXPLOSION_DV) expl = true;
       const disp = Math.hypot(this.cx[b] - this.pcx[b], this.cy[b] - this.pcy[b]);

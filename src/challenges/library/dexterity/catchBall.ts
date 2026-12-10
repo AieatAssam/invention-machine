@@ -8,6 +8,8 @@ const caught: Expr = and(
   not(broken('ball')),
 );
 
+/** Stepping stone: the ball is in the catch zone, off the floor and supported by the machine (at any speed). */
+const cradled: Expr = and(inRegion('ball', 'catch'), touching(obj('ball'), 'machine'), not(touching(obj('ball'), 'terrain')), not(broken('ball')));
 /**
  * Catch a lobbed ball. A launcher throws a 0.6 kg rubber ball on an arc that
  * changes between evaluation conditions. The machine must stop it softly
@@ -25,7 +27,7 @@ export const catchBall: ChallengeSpec = {
     'between evaluation conditions. Build a catcher — a basket, a net, a damped arm — that stops the ball and holds it ' +
     'inside the catch zone, off the floor. The ball is delicate: an impact delivering more than 3.5 N·s breaks it ' +
     '(penalty if the machine touched it, and a broken ball never counts as caught). Scored on the time the ball rests caught (weight 3), its final ' +
-    'distance from the catch zone (weight 0.5) and a shaping term for touching the ball at all (weight 0.5). Solved when ' +
+    'distance from the catch zone (weight 0.5), and two shaping terms: up to 4 s of the ball held off the floor inside the zone by the machine at any speed (weight 1) and touching the ball at all (weight 0.5). Solved when ' +
     'the unbroken ball rests caught for 2 continuous seconds.',
   category: 'dexterity',
   tags: ['catching', 'moving-target', 'damping', 'fragile', 'events'],
@@ -83,10 +85,12 @@ export const catchBall: ChallengeSpec = {
     gap: { label: 'Final distance to catch zone', unit: 'm', expr: distTo('ball', 'catch') },
     touched: { label: 'Machine touched the ball', expr: num({ op: 'ever', args: [touching(obj('ball'), 'machine')] }) },
     broken: { label: 'Ball broken', expr: num(broken('ball')) },
+    cradledTime: { label: 'Time held off the floor in the zone', unit: 's', expr: { op: 'timeWhere', args: [cradled] } },
   },
   objectives: [
     { id: 'caught', label: 'Time caught', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [caught] }, normalize: { worst: 0, best: 7 } },
     { id: 'gap', label: 'Final distance to catch zone', unit: 'm', goal: 'minimize', weight: 0.5, expr: { op: 'if', args: [inRegion('ball', 'catch'), 0, distTo('ball', 'catch')] }, normalize: { worst: 1.5, best: 0 } },
+    { id: 'cradled', label: 'Ball held off the floor in the zone (shaping)', unit: 's', goal: 'maximize', weight: 1, expr: { op: 'min', args: [{ op: 'timeWhere', args: [cradled] }, 4] }, normalize: { worst: 0, best: 4 } },
     { id: 'touch', label: 'Touched the ball (shaping)', goal: 'maximize', weight: 0.5, expr: num({ op: 'ever', args: [touching(obj('ball'), 'machine')] }), normalize: { worst: 0, best: 1 } },
   ],
   success: { op: 'heldFor', seconds: 2, args: [caught] },
@@ -101,8 +105,8 @@ export const catchBall: ChallengeSpec = {
     { id: 'egg', label: 'Egg (breaks above 1.2 N·s)', patch: { objects: [{ id: 'ball', label: 'Egg (0.6 kg, very delicate)', body: 'static', material: 'rubber', mass: 0.6, shapes: [{ type: 'circle', radius: 0.12 }], pose: { x: 3.6, y: 0.6, angle: 0 }, tags: ['ball'], fragile: { maxImpulse: 1.2 }, color: '#f0e6d0' }] } },
   ],
   reference: {
-    baselineFitness: 0.241,
+    baselineFitness: 0.193,
     targetFitness: 1.000,
-    notes: 'GA 20 gen × 32: a 14-part arm with two spring-damped joints intercepts the lob and holds the ball at rest (7.7 s caught, unbroken). Solved on the nominal condition; check robustness across launch variations with --robust.',
+    notes: 'challenge-lab GA 20 gen × 32 (seed 1): 0.193 -> 1.000, solved (13% of generation 20 succeed; nominal only, robust 0.46). Before the "held off the floor in the zone" shaping term (2026-12-10) the same run was flat at 0.24 after the physics changes. Reference (reference.test.ts): a passive 1.3 m tray with a back wall on a post catches the nominal lob unbroken.',
   },
 };

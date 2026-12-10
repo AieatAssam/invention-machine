@@ -23,7 +23,7 @@ export const pitExtract: ChallengeSpec = {
     'on the near side that gets the sack out of the pit — by scooping, levering, ramping or pushing — and leaves it on the ' +
     'far rim. The sack counts as extracted only while it is in the rim zone, resting on the ground, nearly still and not ' +
     'touching the machine. Scored on the final height of the sack (weight 2), its distance from the rim zone once it is out of ' +
-    'the pit (weight 1), the time it rests there extracted (weight 3) and a shaping term for its peak height. Throwing the sack out of the cell, or the ' +
+    'the pit (weight 1), the time it rests there extracted (weight 3) and a shaping term for reaching the sack and its peak height. Throwing the sack out of the cell, or the ' +
     'machine leaving the cell, disqualifies. Solved when the sack rests extracted for 2 continuous seconds.',
   category: 'handling',
   tags: ['extraction', 'pit', 'mobile', 'lever'],
@@ -85,7 +85,13 @@ export const pitExtract: ChallengeSpec = {
     { id: 'height', label: 'Final sack height', unit: 'm', goal: 'maximize', weight: 2, expr: { op: 'min', args: [posY('sack'), 0.17] }, normalize: { worst: -0.43, best: 0.17 } },
     { id: 'gap', label: 'Out of the pit and near the rim zone', unit: 'm', goal: 'minimize', weight: 1, expr: outOfPitGap, normalize: { worst: 1.5, best: 0 } },
     { id: 'rest', label: 'Time extracted', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [extracted] }, normalize: { worst: 0, best: 8 } },
-    { id: 'peak', label: 'Peak sack height (shaping)', unit: 'm', goal: 'maximize', weight: 0.5, expr: { op: 'maxOver', args: [{ op: 'min', args: [posY('sack'), 0.3] }] }, normalize: { worst: -0.43, best: 0.3 } },
+    // Shaping: peak sack height, plus a 0.2 m bonus once the machine has reached into the pit and touched the sack
+    // (without it random machines that never reach the sack had no gradient: GA 12 x 32 0.031 -> 0.032).
+    {
+      id: 'peak', label: 'Reached the sack, peak sack height (shaping)', unit: 'm', goal: 'maximize', weight: 0.5,
+      expr: { op: 'add', args: [{ op: 'maxOver', args: [{ op: 'min', args: [posY('sack'), 0.3] }] }, { op: 'mul', args: [0.2, { op: 'num', args: [{ op: 'ever', args: [touching(obj('sack'), 'machine')] }] }] }] },
+      normalize: { worst: -0.43, best: 0.5 },
+    },
   ],
   success: { op: 'heldFor', seconds: 2, args: [extracted] },
   penalties: [],

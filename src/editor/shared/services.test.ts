@@ -6,9 +6,8 @@ import type { ChallengeSpec, Genome } from '@/core';
 import { createBlankChallenge } from '@/challenge';
 import { ALL_CHALLENGES } from '@/challenges';
 import { openLabDb, type LabDb } from '@/persist';
-import { createMockServices } from '@/app/services/mockServices';
-import { setDbForTests } from '@/app/state/persistence';
-import { useLab } from '@/app/state/labStore';
+import { createMockServices, setDbForTests } from '@/app/testing';
+import { useLab } from '@/app';
 import { ensureChallenge, findChallenge, isBuiltInId, loadLibrary, saveCustomChallenge, sendToLab, withoutBuiltInId } from './services';
 
 const builtIn = ALL_CHALLENGES[0];

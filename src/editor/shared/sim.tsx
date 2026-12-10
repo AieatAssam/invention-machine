@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChallengeSpec, EvalResult, Frame, Replay, SceneDescription, ShapeSpec } from '@/core';
 import { DISQUALIFIED_FITNESS } from '@/core';
-import type { LabServices, LiveSession } from '@/app/services/LabServices';
+import { createEmptyGenome } from '@/genome';
+import type { LabServices, LiveSession } from '@/app';
 import { shapePoints } from '../challenge/entities';
 import { toWorld } from './geom';
 import { fmtNum, Icon } from './ui';
@@ -49,6 +50,25 @@ export function replayFrameAt(r: Replay, k: number): Frame {
     time: i * r.frameDt, transforms: r.transforms.subarray(i * n * 3, (i + 1) * n * 3), velocities: new Float32Array(0),
     jointState: new Float32Array(0), contacts: new Float32Array(0), energy: r.energy.subarray(i * 5, i * 5 + 5),
   };
+}
+
+/**
+ * The "do nothing" baseline (M4): the challenge world simulated with NO machine, scored by the challenge's
+ * own objective tracker. A regular evaluation disqualifies a genome without parts (the Lab must never
+ * rank an empty machine), so this runs in the live simulator instead, seeking straight to the end of the
+ * trial (the worker steps the whole run at full speed) and reporting the tracker's final score.
+ */
+export async function evaluateEmptyMachine(services: LabServices, spec: ChallengeSpec, timeoutMs = 120_000): Promise<EvalResult> {
+  const s = await services.openLive(createEmptyGenome('empty-machine'), spec.id);
+  try {
+    if (!s.seek) throw new Error('This engine cannot run the empty world to the end; use Watch instead.');
+    const seek = s.seek.bind(s);
+    return await new Promise<EvalResult>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('The empty-machine run did not finish in time.')), timeoutMs);
+      s.onEnd((r) => { clearTimeout(timer); resolve(r); });
+      seek(spec.simulation.duration + spec.simulation.settleTime + 1);
+    });
+  } finally { s.dispose(); }
 }
 
 export interface LiveState { session: LiveSession | null; frame: Frame | null; result: EvalResult | null; playing: boolean; error: string | null }

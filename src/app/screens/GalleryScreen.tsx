@@ -14,6 +14,7 @@ import type { LabServices } from '../services/LabServices';
 import { editInWorkshop, editorAvailable } from '../state/editorBridge';
 import { startExperiment } from '../state/labActions';
 import { useLab } from '../state/labStore';
+import { openReplayFromInput } from '../state/replayFiles';
 import { getDb } from '../state/persistence';
 import { safeGenome, safeImageUrl } from '../state/safeImport';
 import { useUi } from '../state/uiStore';
@@ -41,6 +42,9 @@ export function GalleryScreen() {
   const services = useServices();
   const showToast = useUi((s) => s.showToast);
   const fileRef = useRef<HTMLInputElement>(null);
+  const replayRef = useRef<HTMLInputElement>(null);
+  /** Genome import checks compatibility with every challenge and evaluates: show it is working (L12). */
+  const [importing, setImporting] = useState(false);
   const reload = useCallback(async () => {
     const db = await getDb();
     setPersistent(db.persistent);
@@ -55,6 +59,7 @@ export function GalleryScreen() {
   const title = (id: string) => challenges.find((c) => c.id === id)?.title ?? id;
 
   const importGenome = async (f: File) => {
+    setImporting(true);
     try {
       if (!services) throw new Error('The simulation engine is not ready.');
       if (f.size > 2 * 1024 * 1024) throw new Error('File too large for a genome.');
@@ -68,7 +73,7 @@ export function GalleryScreen() {
       await (await getDb()).saveInvention({ genome, challengeId, result, name: genome.name ?? `Imported ${shortId(genome.id)}`, tags: ['imported'] });
       showToast(`Imported and evaluated on “${title(challengeId)}” (fitness ${fmtFit(result.fitness)}).`);
       void reload();
-    } catch (e) { showToast(`Import failed: ${e instanceof Error ? e.message : String(e)}`); }
+    } catch (e) { showToast(`Import failed: ${e instanceof Error ? e.message : String(e)}`); } finally { setImporting(false); }
   };
 
   return (
@@ -79,8 +84,13 @@ export function GalleryScreen() {
           <p className="page__sub">Inventions you saved from the Lab, with their scores, ancestry and notes. Stored in this browser only.</p>
         </div>
         <div className="page__actions">
-          <button type="button" className="btn" onClick={() => fileRef.current?.click()} disabled={!services}><Icon name="upload" />Import genome JSON…</button>
+          <button type="button" className="btn" onClick={() => fileRef.current?.click()} disabled={!services || importing} aria-busy={importing}>
+            {importing ? <span className="spinner" aria-hidden="true" /> : <Icon name="upload" />}{importing ? 'Importing and evaluating…' : 'Import genome JSON…'}
+          </button>
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importGenome(f); }} />
+          <button type="button" className="btn" onClick={() => replayRef.current?.click()} title="Play an exported replay recording (.imrp) in the Lab viewport"><Icon name="replay" />Open replay…</button>
+          <input ref={replayRef} type="file" accept=".imrp,application/octet-stream" hidden aria-label="Replay file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void openReplayFromInput(f); }} />
+          {importing && <span className="sr-only" role="status">Importing the genome: checking which challenges it fits and evaluating it.</span>}
         </div>
       </header>
       <div className="page__body">

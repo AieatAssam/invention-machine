@@ -9,7 +9,7 @@ import type { ChallengeSpec, EvalResult, Frame, Genome, SceneDescription } from 
 import { genomeBounds, genomeOps, hasErrors, mountBuildPos, parseGenome } from '@/genome';
 import { DISCLAIMER_SHORT, downloadFile, exportGenomeJson, genomeToGlb, genomeToStl, genomeToStlZip, genomeToSvg, importGenomeJson, MIME } from '@/export';
 import { renderThumbnail, sceneFromGenome } from '@/viz';
-import type { EditorHostProps } from '@/app/screens/ExternalModule';
+import type { EditorHostProps } from '@/app';
 import { fitView, MAX_SCALE, MIN_SCALE, type Size, type View } from '../shared/CadCanvas';
 import { clamp, toWorld } from '../shared/geom';
 import { FileButton, Icon, Tabs } from '../shared/ui';

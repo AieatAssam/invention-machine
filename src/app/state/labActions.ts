@@ -17,6 +17,7 @@ export function connectServices(services: LabServices): () => void {
   });
   const offExp = services.experiment.subscribe((e) => {
     if (e.type === 'status') {
+      if (e.status === 'error' && useLab.getState().status !== 'error') console.error(`[engine] experiment stopped: ${e.message ?? 'unknown error'}`);
       useLab.getState().setStatus(e.status, e.message);
       const id = useLab.getState().experimentId;
       if (id && (e.status === 'paused' || e.status === 'stopped')) void persistNow(services, e.status);

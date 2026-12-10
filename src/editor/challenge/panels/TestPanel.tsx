@@ -9,7 +9,7 @@ import type { EvalResult, Genome } from '@/core';
 import { createEmptyGenome } from '@/genome';
 import { importGenomeJson } from '@/export';
 import { FileButton, Icon } from '../../shared/ui';
-import { ScoreView, Transport, useLiveSession } from '../../shared/sim';
+import { evaluateEmptyMachine, ScoreView, Transport, useLiveSession } from '../../shared/sim';
 import { ensureChallenge, listInventions, type EnsureResult } from '../../shared/services';
 import { openInWorkshop, useEditorHandoff } from '../../shared/handoff';
 import { readFileText } from '../io';
@@ -74,7 +74,9 @@ export function TestPanel({ active }: { active: boolean }) {
     try {
       if (!(await prepare())) return;
       if (mode === 'watch') { setWatching(which); await api.open(services!, g, spec.id); return; }
-      const res: EvalResult = await services!.evaluate(g, spec.id, { variation: 0 });
+      // the empty machine is scored on the world itself (a normal evaluation disqualifies "no parts")
+      if (which === 'empty') { api.close(); setWatching(null); }
+      const res: EvalResult = which === 'empty' ? await evaluateEmptyMachine(services!, spec) : await services!.evaluate(g, spec.id, { variation: 0 });
       if (which === 'empty') test.setBaseline(res); else test.setReference(res);
       toast(`${which === 'empty' ? 'Empty machine' : 'Reference'}: fitness ${res.fitness.toFixed(3)}`);
     } catch (e) {
@@ -106,12 +108,12 @@ export function TestPanel({ active }: { active: boolean }) {
 
       <section className="etest" aria-labelledby="t-empty">
         <h3 id="t-empty" className="etest__h">Empty machine</h3>
-        <p className="field__hint">No parts: checks the world itself (objects fall, platforms move, events fire) and gives the “do nothing” score — a good “worst” for normalisation.</p>
+        <p className="field__hint">No parts: checks the world itself (objects fall, platforms move, events fire) and gives the “do nothing” score — a good “worst” for normalisation. It is scored with this challenge’s objectives on the world alone; in the Lab a machine without parts is disqualified.</p>
         <div className="ebar">
           <button type="button" className="btn btn--sm" disabled={!valid || !!busy} onClick={() => run('empty', 'watch')}><Icon name="play" />Watch</button>
           <button type="button" className="btn btn--sm btn--primary" disabled={!valid || !!busy} onClick={() => run('empty', 'evaluate')}>{busy === 'empty:evaluate' ? 'Evaluating…' : 'Evaluate'}</button>
         </div>
-        {test.baseline && test.baseline.challengeId === spec.id && <ScoreView result={test.baseline} spec={spec} note={note} />}
+        {test.baseline && test.baseline.challengeId === spec.id && <ScoreView result={test.baseline} spec={spec} note={note ?? 'Baseline: the world with no machine, run to the end of the trial.'} />}
       </section>
 
       <section className="etest" aria-labelledby="t-ref">

@@ -24,6 +24,7 @@ import { LabelFactory } from './labels';
 import { createBackplane, createShadowCatcher, niceStep } from './grid';
 import { ArrowBatch, DiscBatch } from './arrows';
 import { CameraRig, type ViewMode } from './cameraRig';
+import { webglSupported } from '../webgl';
 
 export interface LabViewportOptions {
   quality?: Quality;
@@ -77,21 +78,9 @@ interface JointView {
 
 interface RegionView { region: SceneDescription['regions'][number]; group: THREE.Group; host: number }
 
-let supportCache: boolean | null = null;
-
 export class LabViewport {
   /** True when a WebGL (1 or 2) context can be created. Cached. */
-  static isSupported(): boolean {
-    if (supportCache !== null) return supportCache;
-    try {
-      if (typeof document === 'undefined') return (supportCache = false);
-      const c = document.createElement('canvas');
-      const gl = (c.getContext('webgl2') || c.getContext('webgl')) as WebGLRenderingContext | null;
-      supportCache = !!gl;
-      gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    } catch { supportCache = false; }
-    return supportCache;
-  }
+  static isSupported(): boolean { return webglSupported(); }
 
   canvas: HTMLCanvasElement;
   renderer!: THREE.WebGLRenderer;

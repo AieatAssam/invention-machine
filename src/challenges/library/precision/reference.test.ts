@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { ChallengeSpec, Genome, JointGene, PartGene } from '../../../core';
 import { evaluateGenome, genomeContextFor } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
-import { pressForce, stage } from './index';
+import { camProfile, holdAngle, isolation, pressForce, stage, sync } from './index';
 
 const MAT = { density: 60, friction: 0.7, restitution: 0.05, layer: 0 };
 
@@ -57,6 +57,61 @@ const stageRef = machine(stage, 'stage-ref', [
     axis: { x: 0, y: -1 }, limits: [0, 0.858], motor: { mode: 'position', maxTorque: 120, maxSpeed: 0.5, controller: 'go' } },
 ], [{ id: 'go', kind: 'constant', value: 1 }]);
 
+/** Gravity-loaded idler: one free 0.52 m wheel dropped into the valley between the rims (the settle phase is not scored). */
+const syncRef = machine(sync, 'sync-ref', [
+  { id: 'idler', kind: 'wheel', density: 20, friction: 1, restitution: 0.02, layer: 0, x: 0.8, y: 1.76, angle: 0, radius: 0.52 },
+], [], []);
+
+/** Position-servo lever (1 m) under the vane; a three-step sequence sets the lever angle for each setpoint (calibrated). */
+const holdRef = machine(holdAngle, 'hold-ref', [
+  { id: 'lever', kind: 'beam', ...MAT, x: 1.05, y: 0.9, angle: 0, length: 1.0, thickness: 0.05 },
+], [
+  { id: 'j', kind: 'revolute', a: { mount: 'lever-pivot' }, b: { part: 'lever' }, anchorA: { x: 0, y: 0 }, anchorB: { x: -0.5, y: 0 },
+    limits: [0, 1.6], motor: { mode: 'position', maxTorque: 80, maxSpeed: 4, controller: 'seq' } },
+], [
+  { id: 'seq', kind: 'sequence', loop: false, steps: [{ duration: 4, value: -0.314 }, { duration: 4, value: 0.594 }, { duration: 4, value: -0.03 }] },
+]);
+
+/**
+ * Sequenced rocker: a 0.7 m lever on the rocker pivot lifts the follower foot; a 12-step looping sequence drives a
+ * position servo along the rise–dwell–return–dwell law (lift q ↔ lever angle atan((0.072 + q) / 0.55)), sampled
+ * 0.15 s ahead to cancel the servo lag.
+ */
+function camSteps(): { duration: number; value: number }[] {
+  const LIM = 0.6, NS = 5, LEAD = 0.15, dt = 0.5 / NS;
+  const sOf = (q: number) => Math.atan((0.072 + q) / 0.55) / (LIM / 2) - 1;
+  const prof = (t: number) => {
+    const ph = ((t % 2) + 2) % 2;
+    return 0.2 * Math.min(Math.min(1, Math.max(0, ph / 0.5)), 1 - Math.min(1, Math.max(0, (ph - 1) / 0.5)));
+  };
+  const steps: { duration: number; value: number }[] = [];
+  for (let i = 0; i < NS; i++) steps.push({ duration: dt, value: sOf(prof(i * dt + dt / 2 + LEAD)) });
+  steps.push({ duration: 0.5, value: sOf(0.2) });
+  for (let i = 0; i < NS; i++) steps.push({ duration: dt, value: sOf(prof(1 + i * dt + dt / 2 + LEAD)) });
+  steps.push({ duration: 0.5, value: sOf(-0.01) });
+  return steps;
+}
+const camRef = machine(camProfile, 'cam-ref', [
+  { id: 'lever', kind: 'beam', density: 40, friction: 0.3, restitution: 0.02, layer: 0, x: -0.2, y: 0.45, angle: 0, length: 0.7, thickness: 0.05 },
+], [
+  { id: 'j', kind: 'revolute', a: { mount: 'rocker' }, b: { part: 'lever' }, anchorA: { x: 0, y: 0 }, anchorB: { x: -0.35, y: 0 },
+    limits: [0, 0.6], motor: { mode: 'position', maxTorque: 60, maxSpeed: 12, controller: 'seq' } },
+], [{ id: 'seq', kind: 'sequence', loop: true, steps: camSteps() }]);
+
+/**
+ * Soft guided isolator: a heavy base plate on the table, a light deck on a vertical slider (post welded to the base,
+ * placed beside the instrument's footprint) with k = 70 N/m and c = 8 N·s/m — natural frequency ≈ 0.7 Hz.
+ */
+const isoRef = machine(isolation, 'isolation-ref', [
+  { id: 'base', kind: 'plate', ...MAT, density: 200, friction: 0.8, x: 0, y: 0.66, angle: 0, width: 1.2, height: 0.06 },
+  { id: 'post', kind: 'beam', ...MAT, density: 40, friction: 0.8, x: 0.4, y: 1.11, angle: Math.PI / 2, length: 0.9, thickness: 0.04 },
+  { id: 'deck', kind: 'plate', ...MAT, density: 20, friction: 0.8, x: 0, y: 1.57, angle: 0, width: 0.9, height: 0.05 },
+], [
+  { id: 'fix', kind: 'weld', a: { part: 'base' }, b: { part: 'post' }, anchorA: { x: 0.4, y: 0 }, anchorB: { x: -0.45, y: 0 } },
+  { id: 'guide', kind: 'prismatic', a: { part: 'post' }, b: { part: 'deck' }, anchorA: { x: 0.44, y: 0 }, anchorB: { x: 0.4, y: -0.02 },
+    axis: { x: 1, y: 0 }, limits: [-0.7, 0.05], stiffness: 70, damping: 8 },
+], []);
+
 describe('precision reference solutions (hand-built genomes)', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -72,5 +127,33 @@ describe('precision reference solutions (hand-built genomes)', () => {
     expect(r.valid).toBe(true);
     expect(r.score.success).toBe(true);
     expect(r.fitness).toBeGreaterThan(0.95);
+  }, 60_000);
+
+  it('prec-sync: a free idler wheel resting on both rims keeps B in phase (solved)', () => {
+    const r = check(sync, syncRef);
+    expect(r.valid).toBe(true);
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.95);
+  }, 60_000);
+
+  it('prec-hold-orientation: a sequenced servo lever tracks the 0 / 0.7 / 0.2 rad schedule (solved)', () => {
+    const r = check(holdAngle, holdRef);
+    expect(r.valid).toBe(true);
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.85);
+  }, 60_000);
+
+  it('prec-cam-profile: a sequenced rocker lever reproduces the rise–dwell–return–dwell law (solved)', () => {
+    const r = check(camProfile, camRef);
+    expect(r.valid).toBe(true);
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.85);
+  }, 60_000);
+
+  it('prec-vibration-isolation: a soft guided spring deck isolates the instrument (solved)', () => {
+    const r = check(isolation, isoRef);
+    expect(r.valid).toBe(true);
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.85);
   }, 60_000);
 });

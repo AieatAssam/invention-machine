@@ -1,12 +1,12 @@
 import { useRef, type KeyboardEvent } from 'react';
-import { BEHAVIOR_LABELS } from '@/core';
+import { BEHAVIOR_LABELS, type EvolutionConfig } from '@/core';
 import { Icon } from '../components/Icon';
 import { NumberField, Segmented, Slider, Switch } from '../components/controls';
 import { useServices } from '../services/context';
 import { branchExperiment, resetExperiment } from '../state/labActions';
 import type { PerfMode } from '../services/LabServices';
 import { selectChallenge, useLab } from '../state/labStore';
-import { ALGORITHMS } from './algorithms';
+import { ALGORITHMS, fieldApplies } from './algorithms';
 
 export const PERF_LABELS: Record<PerfMode, { label: string; title: string }> = {
   battery: { label: 'Battery', title: 'One worker, paced — cool and quiet' },
@@ -27,6 +27,9 @@ export function ExperimentControls() {
   const locked = status === 'running' || status === 'paused' || status === 'starting';
   const nVar = spec?.variations.count ?? 0;
   const algoRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const alg = cfg.algorithm;
+  /** Only the controls the selected algorithm reads (CONFIG_FIELDS[].algorithms). */
+  const on = (key: keyof EvolutionConfig) => fieldApplies(key, alg);
 
   const onAlgoKey = (e: KeyboardEvent, i: number) => {
     const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
@@ -69,28 +72,34 @@ export function ExperimentControls() {
         <legend className="sr-only">Population and variation</legend>
         <h3 aria-hidden="true">Population and variation</h3>
         <div className="form-grid">
-          <div className="span2"><Slider label="Population size" value={cfg.populationSize} min={8} max={512} step={8} onChange={(v) => set({ populationSize: v, elitism: Math.min(cfg.elitism, v - 1) })} disabled={locked} /></div>
-          <div className="span2"><Slider label="Mutation strength" value={cfg.mutationStrength} min={0.05} max={1} step={0.05} format={(v) => v.toFixed(2)} onChange={(v) => set({ mutationStrength: v })} disabled={locked} hint="How far each mutation moves a design; also the chance of adding/removing parts." /></div>
-          <div className="span2"><Slider label="Crossover rate" value={cfg.crossoverRate} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ crossoverRate: v })} disabled={locked} /></div>
-          <NumberField label="Elites kept" value={cfg.elitism} min={0} max={Math.max(0, cfg.populationSize - 1)} onChange={(v) => set({ elitism: v })} disabled={locked} />
-          <NumberField label="Tournament size" value={cfg.tournamentSize} min={2} max={16} onChange={(v) => set({ tournamentSize: v })} disabled={locked} />
-          <div className="span2"><Switch label="Adaptive mutation" checked={cfg.adaptiveMutation} onChange={(v) => set({ adaptiveMutation: v })} disabled={locked} /></div>
+          <div className="span2"><Slider label={alg === 'es' ? 'Offspring per generation (λ)' : 'Population size'} value={cfg.populationSize} min={8} max={512} step={8}
+            onChange={(v) => set({ populationSize: v, elitism: Math.min(cfg.elitism, v - 1) })} disabled={locked}
+            hint={alg === 'es' ? `The μ = ${cfg.elitism} parents stay in the population too, so each generation shows ${cfg.populationSize + cfg.elitism} candidates (μ + λ).` : alg === 'map-elites' ? 'New candidates per generation; the elite map keeps the best of every cell.' : undefined} /></div>
+          {on('mutationStrength') && <div className="span2"><Slider label="Mutation strength" value={cfg.mutationStrength} min={0.05} max={1} step={0.05} format={(v) => v.toFixed(2)} onChange={(v) => set({ mutationStrength: v })} disabled={locked} hint="How far each mutation moves a design; also the chance of adding/removing parts." /></div>}
+          {on('crossoverRate') && <div className="span2"><Slider label="Crossover rate" value={cfg.crossoverRate} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ crossoverRate: v })} disabled={locked} /></div>}
+          {on('elitism') && <NumberField label={alg === 'es' ? 'Parents μ' : 'Elites kept'} value={cfg.elitism} min={alg === 'es' ? 1 : 0} max={Math.max(0, cfg.populationSize - 1)} onChange={(v) => set({ elitism: v })} disabled={locked}
+            hint={alg === 'es' ? 'Best of parents + offspring that survive' : undefined} />}
+          {on('tournamentSize') && <NumberField label="Tournament size" value={cfg.tournamentSize} min={2} max={16} onChange={(v) => set({ tournamentSize: v })} disabled={locked} />}
+          {on('adaptiveMutation') && <div className="span2"><Switch label="Adaptive mutation" checked={cfg.adaptiveMutation} onChange={(v) => set({ adaptiveMutation: v })} disabled={locked} /></div>}
+          {alg === 'random' && <p className="span2 field__hint">Random search samples fresh designs every generation: it has no selection or variation settings.</p>}
         </div>
       </fieldset>
 
+      {(on('speciation') || on('islands') || on('noveltyWeight') || on('noveltyK') || on('stagnationLimit')) && (
       <fieldset className="section" disabled={locked}>
         <legend className="sr-only">Diversity</legend>
         <h3 aria-hidden="true">Diversity</h3>
         <div className="form-grid">
-          <div className="span2"><Switch label="Speciation" checked={cfg.speciation} onChange={(v) => set({ speciation: v })} disabled={locked} hint="Groups similar designs so new ideas get time to mature" /></div>
-          {cfg.speciation && <div className="span2"><Slider label="Species distance threshold" value={cfg.speciesThreshold} min={0.05} max={1.5} step={0.05} format={(v) => v.toFixed(2)} onChange={(v) => set({ speciesThreshold: v })} disabled={locked} /></div>}
-          <NumberField label="Islands" value={cfg.islands} min={1} max={8} onChange={(v) => set({ islands: v })} disabled={locked} hint="Separate sub-populations" />
-          <NumberField label="Migrate every" value={cfg.migrationInterval} min={1} max={100} onChange={(v) => set({ migrationInterval: v })} disabled={locked || cfg.islands < 2} hint="generations" />
-          {(cfg.algorithm === 'novelty' || cfg.algorithm === 'ga') && <div className="span2"><Slider label="Novelty weight" value={cfg.noveltyWeight} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ noveltyWeight: v })} disabled={locked} hint="0% = pure fitness, 100% = pure novelty" /></div>}
-          {cfg.algorithm === 'novelty' && <NumberField label="Novelty neighbours (k)" value={cfg.noveltyK} min={1} max={50} onChange={(v) => set({ noveltyK: v })} disabled={locked} />}
-          <NumberField label="Stagnation limit" value={cfg.stagnationLimit} min={2} max={200} onChange={(v) => set({ stagnationLimit: v })} disabled={locked} hint="generations before a shake-up" />
+          {on('speciation') && <div className="span2"><Switch label="Speciation" checked={cfg.speciation} onChange={(v) => set({ speciation: v })} disabled={locked} hint="Groups similar designs so new ideas get time to mature" /></div>}
+          {on('speciesThreshold') && cfg.speciation && <div className="span2"><Slider label="Species distance threshold" value={cfg.speciesThreshold} min={0.05} max={1.5} step={0.05} format={(v) => v.toFixed(2)} onChange={(v) => set({ speciesThreshold: v })} disabled={locked} /></div>}
+          {on('islands') && <NumberField label="Islands" value={cfg.islands} min={1} max={8} onChange={(v) => set({ islands: v })} disabled={locked} hint="Separate sub-populations" />}
+          {on('migrationInterval') && <NumberField label="Migrate every" value={cfg.migrationInterval} min={1} max={100} onChange={(v) => set({ migrationInterval: v })} disabled={locked || cfg.islands < 2} hint="generations" />}
+          {on('noveltyWeight') && <div className="span2"><Slider label="Novelty weight" value={cfg.noveltyWeight} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => set({ noveltyWeight: v })} disabled={locked} hint="0% = pure fitness, 100% = pure novelty" /></div>}
+          {on('noveltyK') && <NumberField label="Novelty neighbours (k)" value={cfg.noveltyK} min={1} max={50} onChange={(v) => set({ noveltyK: v })} disabled={locked} />}
+          {on('stagnationLimit') && <NumberField label="Stagnation limit" value={cfg.stagnationLimit} min={2} max={200} onChange={(v) => set({ stagnationLimit: v })} disabled={locked} hint="generations before a shake-up" />}
         </div>
       </fieldset>
+      )}
 
       {cfg.algorithm === 'map-elites' && (
         <fieldset className="section" disabled={locked}>

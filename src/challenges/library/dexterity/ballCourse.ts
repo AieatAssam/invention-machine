@@ -11,7 +11,7 @@ const lead: Expr = { op: 'maxOver', args: [{ op: 'min', args: [posX('ball'), 2.6
 const clearance: Expr = { op: 'maxOver', args: [{ op: 'if', args: [{ op: 'between', args: [posX('ball'), 0.2, 1.3] }, posY('ball'), 0] }] };
 /**
  * Pinball-style obstacle course on a pegboard. A ball rolls off a start ramp,
- * would drop into a trap, and must instead be guided over a 1.2 m wall into a
+ * would drop into a trap, and must instead be guided over a 1.5 m wall into a
  * small cup. The machine is built from board pins (ground mounts) and may use
  * one motor (a flipper/kicker) — the rest must be ramps and deflectors.
  */
@@ -22,10 +22,10 @@ export const ballCourse: ChallengeSpec = {
   summary: 'Guide a rolling ball past a trap and over a wall into a small cup using ramps, deflectors and one flipper.',
   description:
     'A 0.5 kg ball is released at the top of a short start ramp. Left alone it drops into a trap. Between the trap and ' +
-    'the goal stands a 1.2 m wall, and beyond it a small cup sits on the floor. Build a ball run on the pegboard — ramps, ' +
+    'the goal stands a 1.5 m wall (higher than every board pin), and beyond it a small cup sits on the floor. Build a ball run on the pegboard — ramps, ' +
     'chutes, deflectors and at most one motor — pinned to the board mounts, that delivers the ball into the cup. Scored on ' +
     'the final distance of the ball from the cup (weight 2; a ball left in the trap counts as worst), the time it rests in the cup (weight 3) and how far right it ' +
-    'ever got plus up to 1.5 s of contact with the machine (small shaping terms). Losing the ball out of the world disqualifies. Solved when the ball rests in the cup ' +
+    'ever got plus how high it was when passing over the approach to the wall (small shaping terms). Losing the ball out of the world disqualifies. Solved when the ball rests in the cup ' +
     'for 1 continuous second.',
   category: 'dexterity',
   tags: ['ball', 'obstacle-course', 'ramp', 'guiding', 'pegboard'],
@@ -110,8 +110,8 @@ export const ballCourse: ChallengeSpec = {
     { id: 'bouncy', label: 'Bouncy ball', patch: { materials: { rubber: { restitution: 0.8 } } } },
   ],
   reference: {
-    baselineFitness: 0.068,
-    targetFitness: 0.296,
-    notes: 'GA 30 gen × 40: pinned deflectors catch the ball above the trap and send it over the wall (it gets past the cup), but it does not yet come to rest in the cup.',
+    baselineFitness: 0.245,
+    targetFitness: 1.0,
+    notes: 'challenge-lab GA 20 gen × 32 (seed 1): 0.245 -> 0.481 (ball lifted over the wall, lands just short of the cup). Until 2026-12-10 the wall was 1.2 m and a single beam bridging pins A and C (a generated two-mount topology) plus a random flipper solved it in generation 0; the wall is now above every pin, so the ramp must be raised on struts. Reference (reference.test.ts): a passive ramp on two struts (pins A and C) lands the ball in the cup, fitness 1.0 nominal, 0.96 robust.',
   },
 };

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrandMark, Icon, type IconName } from './components/Icon';
 import { RouteErrorBoundary } from './components/RouteErrorBoundary';
+import { useFocusTrap } from './components/focusTrap';
 import { LabScreen } from './lab/LabScreen';
 import { href, ROUTES, useRoute, type Route } from './router';
 import { ChallengesScreen } from './screens/ChallengesScreen';
@@ -67,12 +68,9 @@ function Shell() {
   const label = ROUTES.find((r) => r.name === route.name)?.label ?? 'Lab';
 
   useEffect(() => { document.title = `${label} · Invention Machine`; setDrawer(false); }, [label, setDrawer]);
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [drawerOpen, setDrawer]);
+  const drawerRef = useRef<HTMLElement>(null);
+  const closeDrawer = useCallback(() => setDrawer(false), [setDrawer]);
+  useFocusTrap(drawerRef, drawerOpen, closeDrawer, 'first');
 
   return (
     <div className="shell">
@@ -87,10 +85,10 @@ function Shell() {
       {drawerOpen && (
         <>
           <div className="drawer-backdrop" onClick={() => setDrawer(false)} />
-          <nav className="drawer" aria-label="Main" role="dialog" aria-modal="true">
+          <nav ref={drawerRef} className="drawer" aria-label="Main" role="dialog" aria-modal="true" tabIndex={-1}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <div className="mobile-top__brand"><BrandMark /><span>Invention Machine</span></div>
-              <button type="button" className="btn btn--ghost btn--icon" style={{ marginLeft: 'auto' }} aria-label="Close navigation" autoFocus onClick={() => setDrawer(false)}><Icon name="close" /></button>
+              <button type="button" className="btn btn--ghost btn--icon" style={{ marginLeft: 'auto' }} aria-label="Close navigation" onClick={() => setDrawer(false)}><Icon name="close" /></button>
             </div>
             {ROUTES.map((r) => (
               <a key={r.name} href={href(r.name)} aria-current={route.name === r.name ? 'page' : undefined}><Icon name={r.icon as IconName} />{r.label}</a>
@@ -123,11 +121,16 @@ function NavLink({ route, current }: { route: (typeof ROUTES)[number]; current: 
 
 function EngineBadge() {
   const s = useServicesState();
-  const text = s.state === 'ready' ? (s.services.kind === 'mock' ? 'mock' : 'engine') : s.state === 'loading' ? 'loading' : 'offline';
-  const color = s.state === 'ready' ? (s.services.kind === 'mock' ? 'var(--magenta)' : 'var(--green)') : s.state === 'loading' ? 'var(--amber)' : 'var(--red)';
+  const runStatus = useLab((x) => x.status);
+  const runMessage = useLab((x) => x.statusMessage);
+  const failed = s.state === 'ready' && runStatus === 'error';
+  const state = failed ? 'error' : s.state === 'ready' ? (s.services.kind === 'mock' ? 'mock' : 'ok') : s.state === 'loading' ? 'loading' : 'offline';
+  const text = failed ? 'error' : s.state === 'ready' ? (s.services.kind === 'mock' ? 'mock' : 'engine') : s.state === 'loading' ? 'loading' : 'offline';
+  const title = s.state === 'unavailable' ? s.reason : failed ? `Engine error: ${runMessage ?? 'the experiment stopped'}` : `Engine: ${text}`;
   return (
-    <div style={{ display: 'grid', justifyItems: 'center', gap: 3, padding: '8px 0', fontSize: 10, color: 'var(--ink-3)' }} title={s.state === 'unavailable' ? s.reason : `Engine: ${text}`}>
-      <span className="dot" style={{ background: color }} aria-hidden="true" />{text}
+    <div className="engine-badge" data-state={state} title={title}>
+      <span className="dot" aria-hidden="true" />{text}
+      {failed && <span className="sr-only">: {title}</span>}
     </div>
   );
 }

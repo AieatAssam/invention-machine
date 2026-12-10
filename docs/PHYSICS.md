@@ -27,7 +27,7 @@ machine is in [EVOLUTION.md § Throughput](EVOLUTION.md#throughput) and
 | mass | **areal density** (kg/m²) × exact shape area — "unit depth". A 1 m × 0.1 m beam at 500 kg/m² weighs 50 kg |
 | inertia | exact for the same planar shapes (cams: exact union of two discs) |
 | out-of-plane | none: no torsion about the long axis, no lateral buckling, no wobble, no 3D contacts |
-| layers | 4 collision layers. Two machine parts collide only if they share a layer **and** are not directly jointed, so linkages may cross like real mechanisms built on offset planes |
+| layers | 4 collision layers. Two machine parts collide only if they share a layer **and** are not directly jointed, so linkages may cross like real mechanisms built on offset planes. Parts welded into one rigid structure (weld cluster, §3) never collide with each other; same-layer parts of two directly jointed bodies, at least one a weld cluster, that already overlap by > 1 mm as built pass through each other |
 
 Consequences of the planar assumption: walkers cannot fall sideways, wheels
 cannot steer or tip over laterally, bridges cannot buckle out of plane, and
@@ -83,7 +83,7 @@ terrain/objects use named materials.
 |---|---|---|
 | revolute | physical | pin joint; optional limits, motor and torsional spring-damper (the spring is idealised) |
 | prismatic | physical | slider along an axis in body A's frame; limits, optional motor / linear spring |
-| weld | physical | rigid connection (structural frames) |
+| weld | physical | exactly rigid connection (structural frames): welded parts form one rigid body, see *Weld clusters* below |
 | spring | **idealised** | massless linear spring-damper between anchors (Rapier implicit spring: stable for every stiffness within limits) |
 | distance | **idealised** | massless rigid rod, or a rope (`rope: true`, max length only) |
 
@@ -92,6 +92,28 @@ slide 0 as built). Anchors of revolute/weld/prismatic joints are made
 coincident at build time; limits that exclude the built pose are widened to
 include it. Optional `breakForce` breaks a joint when its (reconstructed, see §6)
 2-step-average reaction force exceeds the limit.
+
+**Weld clusters.** Parts connected by machine welds (directly or through other
+welded parts) are simulated as ONE Rapier rigid body that carries all their
+colliders (each collider keeps its part's material, layer, sensor flag and
+contact attribution); mass, COM and inertia are the exact sums. Per-part poses,
+velocities, masses, frames and contacts are still reported, derived exactly
+from that body, so welded parts never drift relative to each other. Other
+joints (pins, sliders, rods, springs, gears, motors) attach to the cluster at
+the part's anchor. Welds inside a cluster are not solver constraints, so they
+cannot store and return energy (earlier, welds solved as constraints were
+compliant, and a welded frame hitting the ground regained up to ≈ 1 kJ of the
+impact energy on the next step — the D5 exploit). Their reaction forces are
+still reconstructed per part (§6), so `peakJointForce`, `breakForce` and
+structural challenges work as before. When a breakable weld breaks (its
+`breakForce` or a `breakJoint` event) the body splits into its remaining welded
+components with the exact rigid velocity field (momentum and kinetic energy
+continuous). Redundant welds (loops) are harmless. A joint whose two ends lie in
+the same cluster is inert; a motor on it is inactive and reported in
+`sim.warnings`, as are motors of joints that together lock two bodies
+(two pins between the same two clusters etc.). Welds to the ground or to
+challenge objects (mounts) remain ordinary Rapier fixed joints attached to the
+cluster, i.e. slightly compliant.
 
 ### Motors (servo actuators)
 
@@ -184,12 +206,16 @@ wind-up); the energy budget, power cap and pre-load rules close the
 measures progress as the *smaller* of the rearmost-point and COM advance so
 throwing a part forward or toppling over scores nothing).
 
-Known gaps: the thresholds are heuristics. Joints (welds included) are solved
-as slightly compliant constraints, so after a hard impact a jointed machine can
-regain part of the energy the impact removed within the next step (a spurious
-partial rebound: e.g. −201 J on the impact step, +29 J on the next; for about a
-quarter of random machines in a 1 m drop test some step gains > 20 J this way,
-always below the pre-impact level). The windowed energy check deliberately
+Known gaps: the thresholds are heuristics. Welds between machine parts are
+exact (weld clusters, §3), but the other joints (pins, sliders, rods, mount
+welds) are solved as slightly compliant constraints, so after a hard impact a
+jointed machine can regain part of the energy the impact removed within the
+next step (a spurious partial rebound, always below the pre-impact level: e.g.
+≈ 20 J for a 1 m drop of a frame with a pinned wheel). A body stopped by a
+speculative contact can also show one step of apparent gain (≈ m·|g|·v·dt)
+before the contact takes its velocity. Before weld clusters, 77 of 300 random
+starved-sprint machines had an unflagged single step gaining > 20 J; with them,
+49 of 300 (welded frames themselves no longer rebound). The windowed energy check deliberately
 treats such a dip-and-partial-rebound within 0.1 s as legitimate; gains above
 the recent level are flagged. More solver iterations reduce the rebound (12
 iterations halve it) but make same-layer parts held overlapping by joints pump
@@ -200,7 +226,7 @@ kinematic loops.
 
 ## 6. Other approximations
 
-- **Joint reaction forces** are not read from the solver (Rapier does not expose joint impulses): they are reconstructed each step from Newton residuals of each body, peeled from the leaves of the joint graph; in closed loops the residual is shared equally.
+- **Joint reaction forces** are not read from the solver (Rapier does not expose joint impulses): they are reconstructed each step from Newton residuals of each part, peeled from the leaves of the joint graph; in closed loops the residual is shared equally. This also covers welds inside a weld cluster (a part's residual is what its welds transmit), so an internal weld reads the reaction a solved weld would; welds in a closed weld loop share it equally.
 - **Fragile objects** break when their acceleration |Δv|/dt averaged over 3 steps exceeds `maxAcceleration`, or the contact impulse in one step exceeds `maxImpulse`.
 - **Contacts** count as touching when the contact has positive impulse or separation < 5 mm; reported contact forces are normal forces.
 - No deformation, fracture of parts, rolling resistance, fluid dynamics (beyond the linear wind/drag models), thermal effects, electrical models or sensor noise.

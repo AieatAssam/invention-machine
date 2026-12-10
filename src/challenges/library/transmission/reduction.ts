@@ -63,9 +63,9 @@ export const transReduction = define({
     { id: 'slippery', label: 'Slippery parts (friction capped by low-mass budget)', patch: { build: { limits: { maxMass: 8 } } } },
   ],
   reference: {
-    baselineFitness: 0.144,
-    targetFitness: 0.258,
+    baselineFitness: 0.154,
+    targetFitness: 0.995,
     notes:
-      'challenge-lab 30 gens x 40: 0.144 -> 0.258 (accuracy 0.34 of the 1:4 target, output speed still unsteady); 93% valid. 10x24: 0.133 -> 0.226. No success.',
+      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10): 0.154 -> 0.325 (ratio 0.11, accuracy 0.43), 100% valid, no success. A hand-built 1:4 friction-wheel pair (0.1 / 0.4 m, 1 cm interference) on a carrier link pinned to both wheel centres scores 0.995 and succeeds on every variation (references.test.ts). Evolution rarely finds it: genome validation counts two wheels welded to two different shaft discs as disconnected, and repair joins them directly (which disables their rolling contact), so a carrier link is required.',
   },
 });

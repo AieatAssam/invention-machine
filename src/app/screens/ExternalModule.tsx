@@ -6,15 +6,12 @@
  *   export function ChallengeEditor(props: EditorHostProps): JSX.Element
  */
 import { lazy, Suspense, useMemo, type ComponentType } from 'react';
-import type { LabServices } from '../services/LabServices';
 import { useServices } from '../services/context';
 import type { Route } from '../router';
 import { editorAvailable, loadEditor } from '../state/editorBridge';
+import type { EditorHostProps } from '../hostTypes';
 
-export interface EditorHostProps {
-  services: LabServices | null;
-  route: Route;
-}
+export type { EditorHostProps };
 
 
 export function ExternalModule({ exportName, title, description, route }: { exportName: 'Workshop' | 'ChallengeEditor'; title: string; description: string; route: Route }) {

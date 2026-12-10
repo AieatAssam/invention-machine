@@ -18,7 +18,21 @@ export interface ThroughputStats {
   /** Total worker crashes / hard timeouts recovered from. */
   crashes: number;
   windowMs: number;
+  /** (optional) Evaluations that hit the wall-clock SAFETY limit even after retries (infrastructure problem). */
+  safetyTimeouts?: number;
+  /** (optional) Workers replaced to release memory (periodic / memory threshold / idle / recycle()). */
+  recycled?: number;
+  /** (optional) WASM linear memory per live worker, bytes (0 = not reported yet). */
+  wasmBytes?: number[];
 }
+
+/**
+ * Streaming hook: called once per genome as soon as its result is final (completion order, not
+ * input order; `index` is the genome's position in the submitted batch). The batch promise still
+ * resolves with all results in input order. Results carry their replay (if recorded) at this point;
+ * copy what you need — wrappers may strip replays from the batch afterwards.
+ */
+export type ResultListener = (index: number, result: EvalResult) => void;
 
 /** An Evaluator bound to one challenge + evaluation options, with its own pause switch. */
 export interface BoundEvaluator extends Evaluator {
@@ -26,14 +40,17 @@ export interface BoundEvaluator extends Evaluator {
   pause(): void;
   resume(): void;
   readonly paused: boolean;
-  /** Evaluate with per-call option overrides (e.g. champion re-check: variation 'all', record). */
-  evaluateWith(genomes: Genome[], overrides: Partial<EvalOptions>, signal?: AbortSignal): Promise<EvalResult[]>;
+  /**
+   * Evaluate with per-call option overrides (e.g. champion re-check: variation 'all', record).
+   * `onResult` (optional) streams each result as it completes (see ResultListener).
+   */
+  evaluateWith(genomes: Genome[], overrides: Partial<EvalOptions>, signal?: AbortSignal, onResult?: ResultListener): Promise<EvalResult[]>;
 }
 
 export interface EvalBackend {
   readonly kind: 'workers' | 'main-thread';
-  /** Order-preserving batch evaluation. Rejects with AbortError when `signal` aborts. */
-  evaluate(spec: ChallengeSpec, genomes: Genome[], opts: EvalOptions, signal?: AbortSignal): Promise<EvalResult[]>;
+  /** Order-preserving batch evaluation. Rejects with AbortError when `signal` aborts. `onResult` streams results. */
+  evaluate(spec: ChallengeSpec, genomes: Genome[], opts: EvalOptions, signal?: AbortSignal, onResult?: ResultListener): Promise<EvalResult[]>;
   bind(spec: ChallengeSpec, opts: EvalOptions): BoundEvaluator;
   /** Global pause (all bindings). */
   pause(): void;
@@ -44,6 +61,17 @@ export interface EvalBackend {
   /** Tab hidden → throttle harder. */
   setBackground(hidden: boolean): void;
   stats(): ThroughputStats;
+  /**
+   * (optional) Start workers and compile the physics WASM now, so the first evaluation does not pay
+   * for it (call at idle before Start). Resolves when the workers are ready (never rejects).
+   */
+  warmUp?(): Promise<void>;
+  /**
+   * (optional) Replace workers with fresh ones to release their memory (WASM linear memory never
+   * shrinks). Idle workers are replaced now, busy ones after their current tasks. Results are
+   * unaffected. Call on Reset.
+   */
+  recycle?(): void;
   dispose(): void;
 }
 

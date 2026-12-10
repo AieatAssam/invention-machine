@@ -3,6 +3,10 @@ import {
 } from '../transmission/kit';
 
 const SLOPE = 0.26; // rad ≈ 15°
+const LEAD = 0.105; // rad ≈ 6°: a gentle 3 m lead-in ramp (x 3 → 6) before the 15° slope, so a machine that can climb
+// at all gets a gradient before it has to cope with the full grade.
+const LEAD_TOP = +(3 * Math.tan(LEAD)).toFixed(4);
+const SLOPE_TOP = +(LEAD_TOP + 19 * Math.tan(SLOPE)).toFixed(4);
 const climb = min(delta(m('minY')), delta(m('comY')));
 const advance = min(delta(m('minX')), delta(m('comX')));
 
@@ -16,7 +20,7 @@ export const energyPowerClimb = define({
   title: '40-Watt Hill Climb',
   summary: 'Climb as high as possible up a 15° slope with only 40 W of total motor power.',
   description:
-    'A long 15° slope starts just right of the build area. Motors are capped at 40 W in total (they are throttled ' +
+    'Just right of the build area a 3 m lead-in ramp at 6° steepens into a long 15° slope. Motors are capped at 40 W in total (they are throttled ' +
     'when the sum of |τ·ω| exceeds it), up to 120 N·m and 15 rad/s each. Raising your own weight costs m·g·h, so a ' +
     'light, well-geared climber wins: wheel radius and motor speed decide whether the power goes into climbing or ' +
     'into slipping and stalling. Height is the smaller of the rise of the lowest point and of the centre of mass. ' +
@@ -24,12 +28,13 @@ export const energyPowerClimb = define({
   category: 'energy',
   tags: ['power-limit', 'gearing', 'climbing', 'locomotion'],
   difficulty: 3,
-  visual: { description: 'A long grassy 15° hillside with height markers every half metre.', camera: { center: v(5, 2), width: 16 }, accent: '#8ad83a' },
+  visual: { description: 'A short gentle ramp running into a long grassy 15° hillside with height markers every half metre.', camera: { center: v(5, 2), width: 16 }, accent: '#8ad83a' },
   world: { bounds: { min: v(-4, -2), max: v(26, 12) }, gravity: v(0, -9.81) },
   materials: mats('ground'),
   terrain: [
     { id: 'flat', shape: box(6, 1), pose: pose(0, -0.5), material: 'ground' },
-    { id: 'slope', shape: { type: 'polygon', vertices: [v(3, -1), v(25, -1), v(25, +(22 * Math.tan(SLOPE)).toFixed(4)), v(3, 0)] }, material: 'ground' },
+    { id: 'lead-in', shape: { type: 'polygon', vertices: [v(3, -1), v(6, -1), v(6, LEAD_TOP), v(3, 0)] }, material: 'ground' },
+    { id: 'slope', shape: { type: 'polygon', vertices: [v(6, -1), v(25, -1), v(25, SLOPE_TOP), v(6, LEAD_TOP)] }, material: 'ground' },
   ],
   objects: [],
   joints: [],
@@ -70,9 +75,9 @@ export const energyPowerClimb = define({
     { id: 'steep', label: 'Heavier class (≥ 15 kg)', patch: { build: { limits: { minMass: 15 } } } },
   ],
   reference: {
-    baselineFitness: 0.044,
-    targetFitness: 0.06,
+    baselineFitness: 0.02,
+    targetFitness: 1.0,
     notes:
-      'challenge-lab 10x24: 0.044 -> 0.060; climbing the slope is slow to evolve (height gained 0). The motorised cart probe scores 0.65 here, which is the intended class of solution.',
+      'challenge-lab GA 20x32 (seed 1): 0.020 -> 0.667 (2.0 m of height, efficiency 0.89). Before the 6° lead-in ramp was added (2026-12-10) the same run stalled at the foot of the 15° slope (0.02 -> 0.057, height 0). Reference (reference.test.ts): a light two-wheel cart with both wheels driven at full speed climbs 5.2 m (fitness 1.0) - the power cap, not the gearing, limits it.',
   },
 });

@@ -79,9 +79,9 @@ export const transAroundObstacle = define({
     ] } },
   ],
   reference: {
-    baselineFitness: 0.132,
-    targetFitness: 0.217,
+    baselineFitness: 0.158,
+    targetFitness: 1.0,
     notes:
-      'challenge-lab 30 gens x 40: 0.132 -> 0.217 (10x24: 0.130 -> 0.191); 58-65% valid. A first 30x40 run exposed a loophole (jammed input: ratio of two ~0 angles scored transfer 0.985, fitness 0.67); the ratio is now scaled by how far both shafts actually turned. No success.',
+      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10): 0.158 -> 0.256, no success (champion reaches over the wall but the ratio is off). Reference (references.test.ts): two rigid arched side-rod frames over the wall, one on the challenge crank pins and one on cranks welded to the hubs 90 degrees out of phase (quartered, as on a locomotive), top bars 0.3 m above the wall because each frame translates on a 0.15 m circle: ratio 1.000, mismatch 0.01, fitness 1.0 on every variation. A single coupling frame locks at its dead centres.',
   },
 });

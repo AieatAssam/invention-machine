@@ -1,9 +1,11 @@
-import { endWall, ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, M, and, ge, heldFor, iff, launched, leftWorld, min, progress, slab, spec, timeWhere } from '../locomotion/kit';
+import { endWall, ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, M, and, ge, heldFor, iff, launched, leftWorld, maxOver, min, progress, slab, spec, timeWhere } from '../locomotion/kit';
 
 const EXIT = 6.6; // rear of the machine must be past the passage (ends at x = 6.5)
 const HIGH = 1.7;
 const past = ge(M('minX'), EXIT);
 const tall = and(past, ge(M('maxY'), HIGH));
+/** Stepping stone: the highest the machine top ever got while the whole machine was past the passage (a raised arm counts even if it does not stay up). */
+const peakReach = maxOver(iff(past, M('maxY'), 0));
 
 export const roboShapeShifter = spec({
   id: 'robo-shape-shifter',
@@ -14,7 +16,8 @@ export const roboShapeShifter = spec({
     'high. Beyond it, the task is to reach up: the top of the machine has to stand at least 1.7 m above the floor — nearly four ' +
     'times its built height — while the whole machine is past the passage. That needs a mechanism that changes shape: a ' +
     'scissor lift, a telescoping prismatic mast, an unfolding arm or a linkage that erects itself. Score: progress through the ' +
-    'passage (whole machine), the final height of the machine top once past the passage, and the time spent standing tall there. ' +
+    'passage (whole machine), the final height of the machine top once past the passage, the highest it ever reached there (a ' +
+    'stepping stone: a raised arm counts even if it falls back), and the time spent standing tall there. ' +
     'Solved when the machine stands ≥ 1.7 m tall past the passage for 2 continuous seconds. Jumping does not help: the lowest ' +
     'point may never be more than 1 m above the floor. Variations change grip and gravity.',
   category: 'robotics',
@@ -54,11 +57,13 @@ export const roboShapeShifter = spec({
     distance: { label: 'Progress (whole machine)', unit: 'm', expr: progress },
     finalTop: { label: 'Final height of the machine top', unit: 'm', expr: M('maxY') },
     tallTime: { label: 'Time standing tall past the passage', unit: 's', expr: timeWhere(tall) },
+    peakReach: { label: 'Highest reach past the passage', unit: 'm', expr: peakReach },
     firstTall: { label: 'First stood tall at', unit: 's', expr: { op: 'firstTime', args: [tall] } },
   },
   objectives: [
     { id: 'through', label: 'Through the passage', unit: 'm', goal: 'maximize', weight: 2, expr: min(progress, 6), normalize: { worst: 0, best: 5.5 } },
     { id: 'reach', label: 'Height reached past the passage', unit: 'm', goal: 'maximize', weight: 2, expr: iff(past, M('maxY'), 0), normalize: { worst: 0.3, best: HIGH } },
+    { id: 'peak', label: 'Highest reach past the passage (shaping)', unit: 'm', goal: 'maximize', weight: 1, expr: min(peakReach, HIGH), normalize: { worst: 0.45, best: HIGH } },
     { id: 'hold', label: 'Time standing tall', unit: 's', goal: 'maximize', weight: 1, expr: timeWhere(tall), normalize: { worst: 0, best: 6 } },
   ],
   success: heldFor(2, tall),
@@ -68,8 +73,8 @@ export const roboShapeShifter = spec({
     { id: 'lean', label: 'Lean build (≤ 25 kg, 3 motors)', patch: { build: { limits: { maxMass: 25, maxMotors: 3 } } } },
   ],
   reference: {
-    baselineFitness: 0.0745,
-    targetFitness: 0.4,
-    notes: "challenge-lab GA 30x40: low wheeled crawlers get through the 50 cm passage; none has yet learned to erect a mast to 1.7 m (reach objective stays 0) — the reconfiguration step is the hard part.",
+    baselineFitness: 0.288,
+    targetFitness: 1.0,
+    notes: "challenge-lab GA 20x32 (seed 1): 0.346 -> 0.418 before / 0.288 -> 0.363 after adding the peak-reach stepping stone (2026-12-10): low wheeled crawlers get through the 50 cm passage and the best swing a part up to 0.56 m, but none erects a mast in 20 generations. Reference (reference.test.ts): a cart with a 1.6 m mast folded on a position-controlled hinge, sequenced to drive 8 s and then raise it, stands 1.83 m tall (fitness 1.0 in every variation) - the problem is solvable, the timing/reconfiguration step is what evolution has to find.",
   },
 });

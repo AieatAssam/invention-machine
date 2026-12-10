@@ -5,8 +5,7 @@
  */
 import type { ComponentType } from 'react';
 import type { Genome } from '@/core';
-import type { LabHandoff, WorkshopHandoff } from '@/editor';
-import type { EditorHostProps } from '../screens/ExternalModule';
+import type { EditorHostProps, LabHandoff, WorkshopHandoff } from '../hostTypes';
 
 export interface EditorModule {
   Workshop?: ComponentType<EditorHostProps>;

@@ -10,13 +10,26 @@
  * - Cancellation (AbortSignal): queued tasks dropped; running tasks get a
  *   cooperative 'cancel'; workers that do not acknowledge within
  *   `cancelGraceMs` (stuck inside a long simulation) are terminated & respawned.
- * - Per-task wall limit: soft (maxWallMs, worker reports 'timeout') and hard
- *   (watchdog terminates the worker, the task becomes invalid/'timeout').
+ * - Wall-clock limit = SAFETY abort only, never a scoring rule (determinism, L14): soft
+ *   (maxWallMs, measured by the worker in busy time, reports 'timeout') and hard (watchdog
+ *   terminates the worker; its limit is scaled by the throttle duty cycle). A timed-out task is
+ *   RETRIED (`timeoutRetries`, each retry on a doubled budget, a hard timeout on a fresh worker);
+ *   only if every attempt times out does it surface — as a flagged infrastructure failure
+ *   (integrity 'timeout', `disqualified.id` 'runtime:timeout' / 'runtime:hard-timeout', counted in
+ *   `stats().safetyTimeouts`, see isSafetyTimeout) or, with `safetyTimeoutPolicy: 'fail'`, as a
+ *   rejected batch (EvaluationTimeoutError). What a candidate scores is decided by step counts and
+ *   complexity limits only (physics duration/timestep, genome build rules).
  * - Crash recovery: the task that was running becomes invalid, the rest of the
  *   worker's chunk is requeued, the worker is respawned.
+ * - Memory (M11): WASM linear memory never shrinks, so workers are replaced with fresh ones
+ *   (between tasks — results are unaffected) after `recycleAfterEvals` evaluations, when their
+ *   reported WASM memory exceeds `recycleWasmBytes`, after `idleRecycleMs` of pool idleness, and
+ *   on `recycle()` (Reset).
+ * - `warmUp()` spawns the workers and compiles the WASM ahead of the first task (M5).
+ * - Streaming: `onResult` listeners see each result as soon as it is final (M5).
  */
 import type { ChallengeSpec, EvalOptions, EvalResult, Genome } from '../core';
-import { type BoundEvaluator, type EvalBackend, ThroughputMeter, type ThroughputStats } from './backend';
+import { type BoundEvaluator, type EvalBackend, type ResultListener, ThroughputMeter, type ThroughputStats } from './backend';
 import { invalidResult } from './evaluate';
 import { type HardwareInfo, type PerfMode, type Throttle, detectHardware, poolSizeFor, throttleFor } from './perf';
 import { abortError, type EvalMainToWorker, type EvalWorkerToMain, type WorkerLike } from './protocol';
@@ -44,6 +57,29 @@ export interface WorkerPoolOptions {
   watchdogMs?: number;
   clock?: Clock;
   windowMs?: number;
+  /** Retries of a task that hit the wall-clock safety limit (each on a doubled budget). Default 2. */
+  timeoutRetries?: number;
+  /** After all retries: 'flag' delivers a flagged invalid result (default); 'fail' rejects the batch. */
+  safetyTimeoutPolicy?: 'flag' | 'fail';
+  /** Replace a worker after this many evaluations (0 disables). Default 400. */
+  recycleAfterEvals?: number;
+  /** Replace a worker once its reported WASM memory reaches this many bytes (0 disables). Default 256 MiB. */
+  recycleWasmBytes?: number;
+  /** Replace used workers after the pool has been idle this long (ms; 0 disables). Default 20 000. */
+  idleRecycleMs?: number;
+}
+
+/** Rejection of a batch under `safetyTimeoutPolicy: 'fail'`. */
+export class EvaluationTimeoutError extends Error {
+  override readonly name = 'EvaluationTimeoutError';
+  constructor(readonly genomeId: string, readonly attempts: number, readonly limitMs: number) {
+    super(`Evaluation of ${genomeId || 'a candidate'} exceeded the ${Math.round(limitMs / 1000)} s safety limit ${attempts} times; this device is too slow or overloaded for it (results would depend on device speed)`);
+  }
+}
+
+/** True when a result is a wall-clock safety abort (an infrastructure failure, not a physics verdict). */
+export function isSafetyTimeout(r: Pick<EvalResult, 'integrity'>): boolean {
+  return Array.isArray(r.integrity) && r.integrity.includes('timeout');
 }
 
 interface Group { paused: boolean }
@@ -55,6 +91,7 @@ interface Batch {
   resolve: (r: EvalResult[]) => void;
   reject: (e: unknown) => void;
   cleanup: () => void;
+  onResult?: ResultListener;
 }
 
 interface Task {
@@ -66,6 +103,8 @@ interface Task {
   specId: number;
   spec: ChallengeSpec;
   group: Group;
+  /** Safety-timeout retries used so far. */
+  attempts: number;
 }
 
 interface Slot {
@@ -80,6 +119,15 @@ interface Slot {
   cancelPending: Set<number>;
   cancelTimer: unknown;
   retiring: boolean;
+  /** Evaluations completed by the current incarnation. */
+  evals: number;
+  /** Last reported WASM linear memory (bytes). */
+  wasmBytes: number;
+  /** Replace this worker once it has no tasks (recycle()). */
+  recycleWanted: boolean;
+  /** A 'warmup' was requested for this incarnation / it reported 'ready'. */
+  warm: boolean;
+  ready: boolean;
 }
 
 const DEFAULT_GROUP: Group = { paused: false };
@@ -105,11 +153,18 @@ export class WorkerPool implements EvalBackend {
   private consecutiveCrashes = 0;
   private watchdog: unknown = null;
   private readonly createdAt: number;
+  private safetyTimeouts = 0;
+  private recycledCount = 0;
+  private idleTimer: unknown = null;
+  private warmWanted = false;
+  private readyWaiters: (() => void)[] = [];
 
   constructor(options: WorkerPoolOptions) {
     this.o = {
       taskTimeoutMs: 60_000, hardTimeoutGraceMs: 3_000, cancelGraceMs: 300, startTimeoutMs: 30_000, maxChunk: 4,
       maxConsecutiveCrashes: 5, maxSpecsPerWorker: 8, watchdogMs: 200, clock: realClock, windowMs: 5_000,
+      timeoutRetries: 2, safetyTimeoutPolicy: 'flag', recycleAfterEvals: 400, recycleWasmBytes: 256 * 1024 * 1024,
+      idleRecycleMs: 20_000,
       ...options,
     } as WorkerPool['o'];
     this.clock = this.o.clock;
@@ -133,8 +188,8 @@ export class WorkerPool implements EvalBackend {
 
   // ───────────────────────── public API ─────────────────────────
 
-  evaluate(spec: ChallengeSpec, genomes: Genome[], opts: EvalOptions, signal?: AbortSignal): Promise<EvalResult[]> {
-    return this.submit(spec, genomes, opts, DEFAULT_GROUP, signal);
+  evaluate(spec: ChallengeSpec, genomes: Genome[], opts: EvalOptions, signal?: AbortSignal, onResult?: ResultListener): Promise<EvalResult[]> {
+    return this.submit(spec, genomes, opts, DEFAULT_GROUP, signal, onResult);
   }
 
   bind(spec: ChallengeSpec, opts: EvalOptions): BoundEvaluator {
@@ -142,7 +197,7 @@ export class WorkerPool implements EvalBackend {
     const pool = this as WorkerPool;
     return {
       evaluate: (genomes, signal) => pool.submit(spec, genomes, opts, group, signal),
-      evaluateWith: (genomes, overrides, signal) => pool.submit(spec, genomes, { ...opts, ...overrides }, group, signal),
+      evaluateWith: (genomes, overrides, signal, onResult) => pool.submit(spec, genomes, { ...opts, ...overrides }, group, signal, onResult),
       pause() { group.paused = true; },
       resume() { group.paused = false; pool.pump(); },
       get paused() { return group.paused; },
@@ -182,15 +237,87 @@ export class WorkerPool implements EvalBackend {
   stats(): ThroughputStats {
     let inFlight = 0;
     for (const s of this.slots) inFlight += s.tasks.size;
-    return this.meter.snapshot(this.clock.now(), Math.max(this.slots.length, 1), {
+    const snap = this.meter.snapshot(this.clock.now(), Math.max(this.slots.length, 1), {
       queued: this.queue.length, inFlight, crashes: this.crashes, since: this.createdAt,
     });
+    snap.safetyTimeouts = this.safetyTimeouts;
+    snap.recycled = this.recycledCount;
+    snap.wasmBytes = this.slots.map((s) => s.wasmBytes);
+    return snap;
+  }
+
+  warmUp(): Promise<void> {
+    if (this.disposed || this.fatal) return Promise.resolve();
+    this.warmWanted = true;
+    this.ensureSlots();
+    for (const s of this.slots) this.warmSlot(s);
+    return this.whenReady();
+  }
+
+  recycle(): void {
+    if (this.disposed) return;
+    for (const s of [...this.slots]) {
+      if (this.slotIdle(s)) this.recycleSlot(s);
+      else s.recycleWanted = true;
+    }
+  }
+
+  private warmSlot(s: Slot): void {
+    if (s.warm || s.retiring) return;
+    s.warm = true;
+    this.post(s, { type: 'warmup' });
+  }
+
+  private whenReady(): Promise<void> {
+    if (this.disposed || this.fatal || this.slots.every((s) => s.ready || s.retiring)) return Promise.resolve();
+    return new Promise((r) => this.readyWaiters.push(r));
+  }
+
+  private checkReady(): void {
+    if (!this.readyWaiters.length) return;
+    if (this.disposed || this.fatal || this.slots.every((s) => s.ready || s.retiring)) for (const w of this.readyWaiters.splice(0)) w();
+  }
+
+  private slotIdle(s: Slot): boolean {
+    return s.tasks.size === 0 && s.cancelPending.size === 0;
+  }
+
+  /** Replace an idle worker by a fresh one (memory release). Not a crash; results are unaffected. */
+  private recycleSlot(s: Slot): void {
+    this.recycledCount++;
+    s.recycleWanted = false;
+    this.respawn(s); // re-warmed in attach() when warmUp() was requested
+  }
+
+  private shouldRecycle(s: Slot): boolean {
+    if (!this.slotIdle(s)) return false;
+    if (s.recycleWanted) return true;
+    if (this.o.recycleAfterEvals > 0 && s.evals >= this.o.recycleAfterEvals) return true;
+    return this.o.recycleWasmBytes > 0 && s.wasmBytes >= this.o.recycleWasmBytes;
+  }
+
+  private updateIdleTimer(): void {
+    const idle = !this.disposed && this.queue.length === 0 && this.slots.every((s) => this.slotIdle(s));
+    const used = this.slots.some((s) => s.evals > 0);
+    if (idle && used && this.o.idleRecycleMs > 0) {
+      if (this.idleTimer == null) {
+        this.idleTimer = this.clock.setTimeout(() => {
+          this.idleTimer = null;
+          if (this.disposed || this.queue.length) return;
+          for (const s of [...this.slots]) if (s.evals > 0 && this.slotIdle(s)) this.recycleSlot(s);
+        }, this.o.idleRecycleMs);
+      }
+    } else if (this.idleTimer != null) {
+      this.clock.clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     this.stopWatchdog();
+    if (this.idleTimer != null) { this.clock.clearTimeout(this.idleTimer); this.idleTimer = null; }
     const err = abortError();
     const batches = new Set<Batch>(this.queue.map((t) => t.batch));
     for (const s of this.slots) {
@@ -201,6 +328,7 @@ export class WorkerPool implements EvalBackend {
     for (const b of batches) this.settle(b, err);
     this.slots = [];
     this.queue = [];
+    this.checkReady();
   }
 
   // ───────────────────────── submission ─────────────────────────
@@ -211,7 +339,7 @@ export class WorkerPool implements EvalBackend {
     return id;
   }
 
-  private submit(spec: ChallengeSpec, genomes: Genome[], opts: EvalOptions, group: Group, signal?: AbortSignal): Promise<EvalResult[]> {
+  private submit(spec: ChallengeSpec, genomes: Genome[], opts: EvalOptions, group: Group, signal?: AbortSignal, onResult?: ResultListener): Promise<EvalResult[]> {
     if (this.disposed) return Promise.reject(abortError());
     if (this.fatal) return Promise.reject(this.fatal);
     if (signal?.aborted) return Promise.reject(abortError());
@@ -220,10 +348,10 @@ export class WorkerPool implements EvalBackend {
     const taskOpts: EvalOptions = { ...opts, maxWallMs: opts.maxWallMs ?? this.o.taskTimeoutMs };
     return new Promise<EvalResult[]>((resolve, reject) => {
       const batch: Batch = {
-        results: new Array(genomes.length), remaining: genomes.length, settled: false, resolve, reject, cleanup: () => {},
+        results: new Array(genomes.length), remaining: genomes.length, settled: false, resolve, reject, cleanup: () => {}, onResult,
       };
       const tasks = genomes.map((genome, index): Task => ({
-        id: this.nextTaskId++, batch, index, genome, opts: taskOpts, specId, spec, group,
+        id: this.nextTaskId++, batch, index, genome, opts: taskOpts, specId, spec, group, attempts: 0,
       }));
       if (signal) {
         const onAbort = () => this.abortBatch(batch);
@@ -246,18 +374,53 @@ export class WorkerPool implements EvalBackend {
     const b = task.batch;
     if (b.settled || b.results[task.index]) return;
     b.results[task.index] = result;
+    if (b.onResult) { try { b.onResult(task.index, result); } catch { /* a listener never breaks evaluation */ } }
     if (--b.remaining === 0) this.settle(b);
+  }
+
+  /**
+   * A task hit the wall-clock safety limit. Retry it on a doubled budget (determinism: the
+   * limit is not a scoring rule) or, once retries are exhausted, surface it per policy.
+   * Returns true when the task was requeued.
+   */
+  private onSafetyTimeout(task: Task, result: EvalResult | null): boolean {
+    const limit = task.opts.maxWallMs ?? this.o.taskTimeoutMs;
+    if (task.attempts < this.o.timeoutRetries && !task.batch.settled) {
+      task.attempts++;
+      task.opts = { ...task.opts, maxWallMs: limit * 2 };
+      this.queue.unshift(task);
+      return true;
+    }
+    this.safetyTimeouts++;
+    const attempts = task.attempts + 1;
+    if (this.o.safetyTimeoutPolicy === 'fail') {
+      this.settle(task.batch, new EvaluationTimeoutError(task.genome.id, attempts, limit));
+      this.dropBatch(task.batch);
+      return false;
+    }
+    const label = `Infrastructure: evaluation exceeded the ${Math.round(limit / 1000)} s safety limit (${attempts} attempt${attempts > 1 ? 's' : ''}); not a physics verdict — the device was too slow or overloaded`;
+    const flagged = result
+      ? { ...result, valid: false, integrity: [...new Set([...result.integrity, 'timeout' as const])] }
+      : invalidResult(task.genome, task.spec.id, ['timeout'], { id: 'runtime:hard-timeout', label });
+    flagged.score = { ...flagged.score, success: false, fitness: flagged.fitness, disqualified: { id: result ? 'runtime:timeout' : 'runtime:hard-timeout', label } };
+    this.deliver(task, flagged);
+    return false;
   }
 
   private abortBatch(batch: Batch): void {
     if (batch.settled) return;
     this.settle(batch, abortError());
+    this.dropBatch(batch);
+    this.pump();
+  }
+
+  /** Remove a settled batch's queued tasks and cancel its running ones. */
+  private dropBatch(batch: Batch): void {
     this.queue = this.queue.filter((t) => t.batch !== batch);
     for (const s of this.slots) {
       const ids = [...s.tasks.values()].filter((t) => t.batch === batch).map((t) => t.id);
       if (ids.length) this.cancelOnSlot(s, ids);
     }
-    this.pump();
   }
 
   private cancelOnSlot(s: Slot, ids: number[]): void {
@@ -281,7 +444,9 @@ export class WorkerPool implements EvalBackend {
   // ───────────────────────── dispatch ─────────────────────────
 
   private ensureSlots(): void {
-    while (this.slots.length < this.targetSize) this.slots.push(this.spawn(this.slots.length));
+    while (this.slots.length < this.targetSize) {
+      this.slots.push(this.spawn(this.slots.length));
+    }
   }
 
   private resize(): void {
@@ -305,6 +470,7 @@ export class WorkerPool implements EvalBackend {
     const slot: Slot = {
       index, worker: null as unknown as WorkerLike, incarnation, tasks: new Map(), current: null,
       dispatchedAt: 0, startedAny: false, specs: [], cancelPending: new Set(), cancelTimer: null, retiring: false,
+      evals: 0, wasmBytes: 0, recycleWanted: false, warm: false, ready: false,
     };
     this.attach(slot);
     return slot;
@@ -320,6 +486,7 @@ export class WorkerPool implements EvalBackend {
     );
     this.post(slot, { type: 'throttle', throttle: this.throttle });
     if (this.globalPaused) this.post(slot, { type: 'pause' });
+    if (this.warmWanted) this.warmSlot(slot);
   }
 
   private respawn(slot: Slot): void {
@@ -331,7 +498,11 @@ export class WorkerPool implements EvalBackend {
     slot.specs = [];
     slot.startedAny = false;
     slot.cancelPending.clear();
-    if (slot.retiring) { this.reapRetired(); return; }
+    slot.evals = 0;
+    slot.wasmBytes = 0;
+    slot.warm = false;
+    slot.ready = false;
+    if (slot.retiring) { this.reapRetired(); this.checkReady(); return; }
     this.attach(slot);
   }
 
@@ -367,6 +538,7 @@ export class WorkerPool implements EvalBackend {
     }
     this.reapRetired();
     this.updateWatchdog();
+    this.updateIdleTimer();
   }
 
   private dispatch(s: Slot, chunk: Task[]): void {
@@ -392,7 +564,11 @@ export class WorkerPool implements EvalBackend {
 
   private onMessage(s: Slot, m: EvalWorkerToMain): void {
     switch (m.type) {
-      case 'ready': break;
+      case 'ready':
+        s.ready = true;
+        if (m.wasmBytes) s.wasmBytes = m.wasmBytes;
+        this.checkReady();
+        break;
       case 'started':
         s.current = { taskId: m.taskId, start: this.clock.now() };
         s.startedAny = true;
@@ -400,11 +576,16 @@ export class WorkerPool implements EvalBackend {
       case 'result': {
         const t = s.tasks.get(m.taskId);
         if (s.current?.taskId === m.taskId) s.current = null;
+        s.ready = true;
+        if (m.wasmBytes) s.wasmBytes = m.wasmBytes;
         if (!t) break;
         s.tasks.delete(m.taskId);
+        s.evals++;
         this.consecutiveCrashes = 0;
         this.meter.record(this.clock.now(), m.result.simSteps, s.index, m.result.wallMs);
-        this.deliver(t, m.result);
+        if (isSafetyTimeout(m.result)) this.onSafetyTimeout(t, m.result);
+        else this.deliver(t, m.result);
+        if (this.shouldRecycle(s)) this.recycleSlot(s);
         this.pump();
         break;
       }
@@ -418,6 +599,7 @@ export class WorkerPool implements EvalBackend {
           if (t && !t.batch.settled) this.queue.unshift(t);
         }
         if (s.cancelPending.size === 0 && s.cancelTimer != null) { this.clock.clearTimeout(s.cancelTimer); s.cancelTimer = null; }
+        if (this.shouldRecycle(s)) this.recycleSlot(s);
         this.pump();
         break;
       case 'fatal': this.failAll(new Error(`Evaluation worker failed: ${m.message}`)); break;
@@ -432,10 +614,13 @@ export class WorkerPool implements EvalBackend {
     if (cur) {
       this.consecutiveCrashes = 0;
       const msg = err instanceof Error ? err.message : err != null ? String(err) : '';
-      const res = kind === 'timeout'
-        ? invalidResult(cur.genome, cur.spec.id, ['timeout'], { id: 'runtime:hard-timeout', label: `Evaluation exceeded ${cur.opts.maxWallMs} ms and its worker was restarted` })
-        : invalidResult(cur.genome, cur.spec.id, ['invalid-genome'], { id: 'runtime:worker-crash', label: `Evaluation worker crashed${msg ? `: ${msg}` : ''}` });
-      this.deliver(cur, res);
+      if (kind === 'timeout') {
+        // Requeued (retry on a fresh worker) or surfaced per policy; never a silent fitness value.
+        s.tasks.delete(cur.id);
+        this.onSafetyTimeout(cur, null);
+      } else {
+        this.deliver(cur, invalidResult(cur.genome, cur.spec.id, ['invalid-genome'], { id: 'runtime:worker-crash', label: `Evaluation worker crashed${msg ? `: ${msg}` : ''}` }));
+      }
     } else {
       this.consecutiveCrashes++;
     }
@@ -456,6 +641,7 @@ export class WorkerPool implements EvalBackend {
     for (const s of this.slots) { s.tasks.clear(); s.current = null; }
     for (const b of batches) this.settle(b, err);
     this.stopWatchdog();
+    this.checkReady();
   }
 
   // ───────────────────────── watchdog ─────────────────────────
@@ -478,7 +664,10 @@ export class WorkerPool implements EvalBackend {
       if (s.cancelPending.size) continue; // handled by the cancel timer
       if (s.current) {
         const t = s.tasks.get(s.current.taskId);
-        const limit = (t?.opts.maxWallMs ?? this.o.taskTimeoutMs) + this.o.hardTimeoutGraceMs;
+        // maxWallMs is busy time in the worker; under a throttle duty cycle (battery / hidden tab)
+        // the same work takes (slice + sleep) / slice longer in real time.
+        const duty = (this.throttle.sliceMs + this.throttle.sleepMs) / Math.max(1, this.throttle.sliceMs);
+        const limit = (t?.opts.maxWallMs ?? this.o.taskTimeoutMs) * duty * 1.25 + this.o.hardTimeoutGraceMs;
         if (now - s.current.start > limit) this.onCrash(s, 'timeout');
       } else if (s.tasks.size && !s.startedAny && now - s.dispatchedAt > this.o.startTimeoutMs) {
         this.onCrash(s, 'stuck', new Error('worker did not start'));

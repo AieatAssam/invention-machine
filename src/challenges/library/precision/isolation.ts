@@ -37,7 +37,7 @@ export const isolation: ChallengeSpec = {
   formatVersion: 1,
   id: 'prec-vibration-isolation',
   title: 'Vibration Isolation Mount',
-  summary: 'Carry a sensitive instrument on a shaking table and keep its vibration below a tenth of the table\'s.',
+  summary: 'Carry a sensitive instrument on a shaking table and keep its vibration below a sixth of the table\'s.',
   description:
     'A shaker table vibrates at about 5 Hz with a 6 mm amplitude along a slightly inclined axis (peak velocity about 0.19 m/s). ' +
     'Your machine stands on the table (no anchors) and must catch the 3 kg instrument lowered onto it, carry it at least 0.3 m above ' +
@@ -45,7 +45,9 @@ export const isolation: ChallengeSpec = {
     'the fraction of time it is high and quiet (|vertical velocity| below 3 cm/s), and its mean height (up to 0.5 m above the table). ' +
     'Whenever the instrument is not carried high its vibration counts as 0.3 m/s, so dropping it onto the table never pays. A rigid ' +
     'stand transmits everything; an isolator must have a natural frequency well below 5 Hz (a soft spring with a little damping, or a ' +
-    'pendulum hanger). Solved when the vertical RMS is below 0.012 m/s (≈10 % transmissibility) and the instrument stays high 98 % of the time. ' +
+    'pendulum hanger); springs are soft mounts (up to 1000 N/m or N·m/rad). The first 3 s (catching the instrument and letting the suspension settle under its weight) are not scored. ' +
+    'Solved when the vertical RMS is below 0.02 m/s (≈15 % transmissibility) and the instrument stays high 98 % of the time; the "precise" ' +
+    'level asks for 0.012 m/s. ' +
     'The instrument falling off the table or the machine leaving the table disqualifies.',
   category: 'precision',
   tags: ['vibration', 'isolation', 'springs', 'damping', 'disturbance-rejection'],
@@ -78,9 +80,9 @@ export const isolation: ChallengeSpec = {
     allowMotors: true,
     allowSensors: true,
     allowGears: false,
-    limits: { maxParts: 10, maxJoints: 14, maxMass: 25, maxMotors: 2, maxMotorTorque: 60, maxMotorSpeed: 8, maxPower: 200, maxSprings: 6 },
+    limits: { maxParts: 10, maxJoints: 14, maxMass: 25, maxMotors: 2, maxMotorTorque: 60, maxMotorSpeed: 8, maxPower: 200, maxSprings: 6, maxSpringStiffness: 1000 },
   },
-  simulation: { duration: 10, timestep: 1 / 240, settleTime: 1.0 },
+  simulation: { duration: 10, timestep: 1 / 240, settleTime: 3.0 },
   events: [],
   variations: {
     count: 4,
@@ -104,13 +106,14 @@ export const isolation: ChallengeSpec = {
     { id: 'quiet', label: 'Fraction of time high and quiet', goal: 'maximize', weight: 1, expr: fractionWhere(QUIET), normalize: { worst: 0.1, best: 0.95 } },
     { id: 'height', label: 'Mean instrument height (capped)', unit: 'm', goal: 'maximize', weight: 0.5, expr: meanOver(min(posY(BOX), TABLE_TOP + 0.5)), normalize: { worst: TABLE_TOP + 0.1, best: TABLE_TOP + 0.5 } },
   ],
-  success: and(lt(rms(VY), 0.012), ge(fractionWhere(raised), 0.98)),
+  success: and(lt(rms(VY), 0.02), ge(fractionWhere(raised), 0.98)),
   penalties: [],
   disqualify: [
     { id: 'instrument-dropped', label: 'Instrument fell off the table', when: lt(posY(BOX), TABLE_TOP - 0.2) },
     { id: 'machine-lost', label: 'Machine fell off the table', when: machineOutside(-2, TABLE_TOP - 0.3, 2, 4.5) },
   ],
   difficultyLevels: [
+    { id: 'precise', label: 'Precision isolation (vertical RMS < 0.012 m/s)', patch: { success: and(lt(rms(VY), 0.012), ge(fractionWhere(raised), 0.98)) } },
     { id: 'low-rumble', label: 'Low rumble (2.5 Hz, 15 mm)', patch: { objects: [table(0.015, 2.5), { id: 'instrument', label: 'Instrument (3 kg)', body: 'dynamic', material: 'instrument', mass: 3, shapes: [{ type: 'box', width: 0.4, height: 0.15 }], pose: { x: 0, y: 1.75, angle: 0 }, tags: ['payload'] }] } },
   ],
   reference: {

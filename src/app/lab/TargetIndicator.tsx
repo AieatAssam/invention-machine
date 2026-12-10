@@ -27,6 +27,9 @@ export function machineCentre(scene: SceneDescription, f: Frame | null): { x: nu
   return m > 0 ? { x: x / m, y: y / m } : null;
 }
 
+/** Views this small get the compact, edge-pinned target label (it must not cover the machine). */
+export function isNarrowView(w: number, h: number): boolean { return w < 560 || h < 260; }
+
 /** Distance from a point to a region's outline (0 when inside). */
 export function distanceToRegion(p: { x: number; y: number }, r: Region, at: { x: number; y: number; angle: number }): number {
   const dx = p.x - at.x, dy = p.y - at.y;
@@ -51,11 +54,15 @@ export function TargetIndicator({ renderer, scene, idleFrame }: { renderer: View
     const out = { x: 0, y: 0 };
     const kind = target.role === 'target' ? 'Target' : 'Checkpoint';
     const name = target.label && target.label.toLowerCase() !== kind.toLowerCase() ? `${kind} (${target.label})` : kind;
-    let lastText = '';
+    let lastText = '', lastTf = '';
+    // cache the overlay size: reading clientWidth every tick forced a layout 10x a second (M12)
+    let w = box.clientWidth, h = box.clientHeight;
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { w = box.clientWidth; h = box.clientHeight; }) : null;
+    ro?.observe(box);
     const update = () => {
       const f = frameBus.latest() ?? idleFrame;
+      if (!ro) { w = box.clientWidth; h = box.clientHeight; }
       const at = regionWorld(scene, target, f);
-      const w = box.clientWidth, h = box.clientHeight;
       // projected bounding box of the region (rotation-safe: half-diagonal for boxes)
       const ext = target.shape.type === 'circle' ? { x: target.shape.radius, y: target.shape.radius } : (() => {
         const c = Math.abs(Math.cos(at.angle)), s2 = Math.abs(Math.sin(at.angle)), hw = target.shape.width / 2, hh = target.shape.height / 2;
@@ -72,22 +79,34 @@ export function TargetIndicator({ renderer, scene, idleFrame }: { renderer: View
       const cx = w / 2, cy = h / 2;
       const vx = out.x - cx, vy = out.y - cy;
       const k = Math.min((w / 2 - 34) / Math.max(1e-6, Math.abs(vx)), (h / 2 - 22) / Math.max(1e-6, Math.abs(vy)));
-      const px = cx + vx * k, py = cy + vy * k;
+      let px = cx + vx * k, py = cy + vy * k;
+      // Small views (phones): the followed machine fills the middle of the drawing, so an edge label
+      // at mid-height would sit on top of it. Pin the label to the bottom band instead (top-right holds
+      // the camera buttons), on the target's side.
+      const narrow = isNarrowView(w, h);
+      if (narrow && Math.abs(vy) * w <= Math.abs(vx) * h) { py = h - 14; px = vx > 0 ? w - 12 : 12; }
+      else if (narrow) { py = vy > 0 ? h - 14 : 14; }
       const ang = Math.atan2(vy, vx);
       const mc = machineCentre(scene, f);
       const d = mc ? distanceToRegion(mc, target, at) : null;
-      const text = d === null ? name : d < 0.05 ? `${name}: reached` : `${name} · ${d < 10 ? d.toFixed(1) : d.toFixed(0)} m away`;
+      const dist = d === null ? '' : d < 10 ? d.toFixed(1) : d.toFixed(0);
+      const text = d === null ? name : d < 0.05 ? `${name}: reached` : narrow ? `${kind} · ${dist} m` : `${name} · ${dist} m away`;
       tag.hidden = false;
       // keep the label inside the view: on the right edge it sits left of the arrow
       const right = vx > 0;
       tag.dataset.side = right ? 'right' : 'left';
-      tag.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)${right ? ' translateX(calc(-100% + 22px))' : ''}`;
-      (tag.firstElementChild as HTMLElement).style.transform = `rotate(${ang.toFixed(3)}rad)`;
+      tag.dataset.narrow = narrow ? 'true' : 'false';
+      const tf = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)${right ? ' translateX(calc(-100% + 22px))' : ''}`;
+      if (tf !== lastTf) {
+        lastTf = tf;
+        tag.style.transform = tf;
+        (tag.firstElementChild as HTMLElement).style.transform = `rotate(${ang.toFixed(3)}rad)`;
+      }
       if (text !== lastText) { lastText = text; (tag.lastElementChild as HTMLElement).textContent = text; tag.setAttribute('aria-label', `${text}, off screen`); }
     };
     update();
     const id = window.setInterval(update, 100);
-    return () => window.clearInterval(id);
+    return () => { window.clearInterval(id); ro?.disconnect(); };
   }, [renderer, scene, target, idleFrame]);
 
   if (!target) return null;

@@ -1,10 +1,10 @@
 /** Compact form controls for inspector panels (design-system classes from app.css + editor.css). */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Vec2 } from '@/core';
-import { Icon } from '@/app/components/Icon';
+import { Icon, useFocusTrap } from '@/app';
 
 export { Icon };
-export { Switch, Segmented, Tabs, TabPanel } from '@/app/components/controls';
+export { Switch, Segmented, Tabs, TabPanel } from '@/app';
 
 /** Numeric input that tolerates intermediate text ("-", "1.") and only commits finite numbers. */
 export function Num({ label, value, onChange, step = 0.01, min, max, unit, disabled, hint, compact, id: idIn }: {
@@ -157,22 +157,8 @@ export function IssueList({ issues, onPick, empty = 'No problems found.', max = 
 export function Dialog({ title, children, onClose, actions, wide }: { title: string; children: ReactNode; onClose: () => void; actions?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const id = useId();
-  useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    const first = ref.current?.querySelector<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
-    (first ?? ref.current)?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
-      if (e.key === 'Tab' && ref.current) {
-        const els = [...ref.current.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input:not(:disabled), select, textarea, [tabindex]:not([tabindex="-1"])')];
-        if (!els.length) return;
-        const a = els[0], b = els[els.length - 1];
-        if (e.shiftKey && document.activeElement === a) { e.preventDefault(); b.focus(); } else if (!e.shiftKey && document.activeElement === b) { e.preventDefault(); a.focus(); }
-      }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => { window.removeEventListener('keydown', onKey, true); prev?.focus?.(); };
-  }, [onClose]);
+  // the app's dialog focus trap: focus in, Tab cycles, focus that escapes is pulled back, Escape closes
+  useFocusTrap(ref, true, onClose, 'first');
   return (
     <div className="edialog-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={ref} className={`edialog${wide ? ' edialog--wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}>
