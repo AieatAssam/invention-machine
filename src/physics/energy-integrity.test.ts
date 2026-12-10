@@ -211,7 +211,7 @@ describe('D8: motors on joints locked by other joints', () => {
 });
 
 describe('D7 / D11: power and energy measured at the actuators; caps hold', () => {
-  const flat = (limits: Partial<ChallengeSpec['build']['limits']>) => challenge({ simulation: { duration: 3, timestep: 1 / 60, settleTime: 0.2 } }, limits);
+  const flat = (limits: Partial<ChallengeSpec['build']['limits']>, settleTime = 0.2) => challenge({ simulation: { duration: 3, timestep: 1 / 60, settleTime } }, limits);
 
   it('Σ power·dt equals energyUsed; peakPower is the largest step power', () => {
     const sim = createSimulation(flat({}), genome([plate('c', 0, 0.55, 1.6, 0.2), wheel('wl', -0.6, 0.3, 0.3), wheel('wr', 0.6, 0.3, 0.3)], [
@@ -225,9 +225,9 @@ describe('D7 / D11: power and energy measured at the actuators; caps hold', () =
   });
 
   /** Three motors coupled by two gears on a light carrier; `world` = zero-g space or a flat floor. */
-  const gearTrain = (rng: Rng, floor: boolean) => {
+  const gearTrain = (rng: Rng, floor: boolean, settleTime = 0.2) => {
     const maxPower = rng.range(50, 600), energyBudget = rng.range(20, 400);
-    const spec = floor ? flat({ maxPower, energyBudget }) : space({ maxPower, energyBudget }, 3);
+    const spec = floor ? flat({ maxPower, energyBudget }, settleTime) : space({ maxPower, energyBudget }, 3);
     const r1 = rng.range(0.25, 0.5), r2 = rng.range(0.25, 0.5), sg = rng.next() < 0.5 ? 1 : -1;
     const g = genome([
       plate('c', 0, 1.2, 2, 0.3, { density: rng.range(30, 300) }),
@@ -282,5 +282,34 @@ describe('D7 / D11: power and energy measured at the actuators; caps hold', () =
     expect(valid).toBeGreaterThan(9);
     expect(over / steps).toBeLessThan(0.005);
     expect(worstE).toBeLessThanOrEqual(1.02);
+  });
+  it('geared vehicles that have landed: every step within 15 % of maxPower; large overshoot needs a landing at actuation onset', () => {
+    // The vehicles above start 0.05–0.3 m above the floor and fall for ≈ 0.25 s, i.e. past the 0.2 s settle phase: the
+    // wheels land while the motors start. The landing friction impulse spins a wheel within that step, which no
+    // pre-step prediction sees, and the measured step power τ·Δq/dt can then reach ≈ 2.2 × maxPower on that one step
+    // (3.4 × with the old fixed 0.02 m speculative-contact distance). Settled for 1 s, the same 30 machines never
+    // exceed 1.15 × on any step.
+    const settledWorst = (settle: number) => {
+      const rng = new Rng(12);
+      let worst = 0, valid = 0;
+      for (let i = 0; i < 30; i++) {
+        const { spec, g, maxPower } = gearTrain(rng, true, settle);
+        const sim = createSimulation(spec, g, { seed: i });
+        let pk = 0;
+        while (!sim.done) { if (!sim.step()) break; if (sim.time > 0) pk = Math.max(pk, sim.probe.measure('power')); }
+        const ok = sim.integrity.length === 0;
+        sim.dispose();
+        if (!ok) continue;
+        valid++;
+        worst = Math.max(worst, pk / maxPower);
+      }
+      return { worst, valid };
+    };
+    const settled = settledWorst(1);
+    expect(settled.valid).toBe(30);
+    expect(settled.worst).toBeLessThan(1.15);
+    const landing = settledWorst(0.2);
+    expect(landing.worst).toBeGreaterThan(1.15); // the documented contact-onset limitation (not hidden by the test)
+    expect(landing.worst).toBeLessThan(2.5);
   });
 });
