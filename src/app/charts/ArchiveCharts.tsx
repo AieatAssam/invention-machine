@@ -89,8 +89,13 @@ export function ParetoScatter({ population, archive, spec, objectiveIds, onFeatu
   const a = ids[ax], b = ids[ay] ?? ids[0];
   const label = (id: string) => spec?.objectives.find((o) => o.id === id)?.label ?? id;
   const H = 240, M = { l: 44, r: 12, t: 10, b: 36 };
-  const x = linear([0, 1], [M.l, width - M.r], 5, false), y = linear([0, 1], [H - M.b, M.t], 5, false);
+  const [fit, setFit] = useState(true);
   const front = useMemo(() => archive.filter((i) => i.result.valid).slice().sort((p, q) => (p.result.score.normalized[a] ?? 0) - (q.result.score.normalized[a] ?? 0)), [archive, a]);
+  const valid = population.filter((i) => i.result.valid);
+  const dx = fit ? fitDomain([...valid, ...front].map((i) => i.result.score.normalized[a] ?? 0)) : [0, 1] as [number, number];
+  const dy = fit ? fitDomain([...valid, ...front].map((i) => i.result.score.normalized[b] ?? 0)) : [0, 1] as [number, number];
+  const x = linear(dx, [M.l, width - M.r], 5, false), y = linear(dy, [H - M.b, M.t], 5, false);
+  const tickFmt = (d: [number, number]) => (v: number) => v.toFixed(d[1] - d[0] < 0.2 ? 3 : d[1] - d[0] < 0.6 ? 2 : 1);
   const [hover, setHover] = useState<Individual | null>(null);
   const [cur, setCur] = useState<number | null>(null);
   const shown = hover ?? (cur !== null ? front[cur] : null);
@@ -101,7 +106,8 @@ export function ParetoScatter({ population, archive, spec, objectiveIds, onFeatu
     <figure style={{ margin: 0 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
         <figcaption className="chart-title">Trade-off front (normalised, 1 = best)</figcaption>
-        <span style={{ display: 'flex', gap: 6 }}>
+        <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          <label className="ltl__filter" title="Zoom the axes to the designs present instead of the full 0–1 range"><input type="checkbox" checked={fit} onChange={(e) => setFit(e.target.checked)} /> Zoom to data</label>
           <select className="select" style={{ minHeight: 26, width: 'auto' }} aria-label="X objective" value={ax} onChange={(e) => setAx(Number(e.target.value))}>{ids.map((id, i) => <option key={id} value={i}>{label(id)}</option>)}</select>
           <select className="select" style={{ minHeight: 26, width: 'auto' }} aria-label="Y objective" value={ay} onChange={(e) => setAy(Number(e.target.value))}>{ids.map((id, i) => <option key={id} value={i}>{label(id)}</option>)}</select>
         </span>
@@ -119,10 +125,10 @@ export function ParetoScatter({ population, archive, spec, objectiveIds, onFeatu
             else if (e.key === 'ArrowLeft') { e.preventDefault(); setCur((c) => Math.max(0, (c ?? front.length) - 1)); }
             else if (e.key === 'Enter' && cur !== null) onFeature(front[cur].genome.id);
           }} onBlur={() => setCur(null)}>
-          <AxisLeft y={y} x={M.l} width={width - M.l - M.r} format={(v) => v.toFixed(1)} />
-          <AxisBottom x={x} y={H - M.b} label={label(a)} format={(v) => v.toFixed(1)} />
+          <AxisLeft y={y} x={M.l} width={width - M.l - M.r} format={tickFmt(dy)} />
+          <AxisBottom x={x} y={H - M.b} label={label(a)} format={tickFmt(dx)} />
           <text className="label" x={M.l + 4} y={M.t + 10}>{label(b)} ↑</text>
-          {population.filter((i) => i.result.valid).map((i) => { const [px, py] = pt(i); return <circle key={i.genome.id} cx={px} cy={py} r={3} fill="var(--ink-3)" opacity={0.55} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} onClick={() => onFeature(i.genome.id)} style={{ cursor: 'pointer' }} />; })}
+          {valid.map((i) => { const [px, py] = pt(i); return <circle key={i.genome.id} cx={px} cy={py} r={3} fill="var(--ink-3)" opacity={0.55} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} onClick={() => onFeature(i.genome.id)} style={{ cursor: 'pointer' }} />; })}
           {front.length > 1 && <path d={stepPath(front.map(pt))} fill="none" stroke="var(--cyan)" strokeOpacity={0.6} strokeWidth={1.2} />}
           {front.map((i, k) => { const [px, py] = pt(i); return <circle key={i.genome.id} cx={px} cy={py} r={i.genome.id === featuredId || k === cur ? 6 : 4.5} fill="var(--cyan)" stroke="var(--bg-1)" strokeWidth={2} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} onClick={() => onFeature(i.genome.id)} style={{ cursor: 'pointer' }} />; })}
         </svg>
@@ -135,6 +141,19 @@ export function ParetoScatter({ population, archive, spec, objectiveIds, onFeatu
       </div>
     </figure>
   );
+}
+
+/** Axis domain around the values present (8% padding, at least 0.05 wide), kept inside 0–1. */
+export function fitDomain(vals: number[]): [number, number] {
+  const v = vals.filter(Number.isFinite);
+  if (!v.length) return [0, 1];
+  let lo = Math.min(...v), hi = Math.max(...v);
+  const span = Math.max(hi - lo, 0.05), pad = span * 0.08;
+  const mid = (lo + hi) / 2;
+  lo = Math.min(lo, mid - span / 2) - pad; hi = Math.max(hi, mid + span / 2) + pad;
+  if (lo < 0) { hi = Math.min(1, hi - lo); lo = 0; }
+  if (hi > 1) { lo = Math.max(0, lo - (hi - 1)); hi = 1; }
+  return [lo, hi];
 }
 
 function stepPath(pts: [number, number][]): string {

@@ -70,4 +70,9 @@ export const expThreeRoutes = spec({
   difficultyLevels: [
     { id: 'heavy-flap', label: 'Stiff flap (spring ×3) — through is harder', patch: { joints: [{ id: 'hinge', kind: 'revolute', a: 'ground', b: 'flap', anchorA: PIVOT, anchorB: { x: 0, y: 0 }, limits: [-1.3, 1.3], stiffness: 360, damping: 10 }] } },
   ],
+  reference: {
+    baselineFitness: 0.5859,
+    targetFitness: 0.7964,
+    notes: "challenge-lab GA 10x24: GA converges on the UNDER route (low wheeled crawlers, COM ~13 cm while crossing, flap barely touched). A plain 2-wheel cart pushes THROUGH the flap; OVER needs a jumper — use novelty / MAP-Elites to populate the other routes.",
+  },
 });

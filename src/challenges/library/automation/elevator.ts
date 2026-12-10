@@ -128,6 +128,11 @@ export const elevator: ChallengeSpec = {
     { id: 'fast-cycle', label: 'Fast cycle (1.5 s)', patch: { events: cans.map((c, i) => ({ at: i * 1.5, type: 'releaseObject', object: c.id })) } },
     { id: 'eggshell', label: 'Eggshell cans (3 N·s)', patch: { objects: cans.map((c) => ({ ...c, fragile: { maxImpulse: 3 } })) } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.003,
+    targetFitness: 0.008,
+    notes:
+      'Lab (nominal, 10 gens x 24): weak gradient: random machines rarely reach the cradle. The lift/peak-lift terms reward any can raised past x 1.1; a timed lifting arm (oscillator on the pivot mount) is the intended solution.',
+  },
 };
 

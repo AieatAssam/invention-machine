@@ -31,7 +31,7 @@ export const steadyHold: ChallengeSpec = {
     'still held at the end.',
   category: 'handling',
   tags: ['holding', 'disturbance', 'stiffness', 'anchored', 'events'],
-  difficulty: 3,
+  difficulty: 4,
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
@@ -106,5 +106,9 @@ export const steadyHold: ChallengeSpec = {
       { at: 11, type: 'impulse', target: 'ingot', impulse: { x: 0, y: -12 }, jitter: 0.6 },
     ] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.015,
+    targetFitness: 0.067,
+    notes: 'GA 20 gen × 32: arms lift the ingot off the stand to ~0.6 m; a sustained hold in the zone (needs a rigid cradle or a position-controlled two-link arm) is not yet found.',
+  },
 };

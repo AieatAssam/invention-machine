@@ -67,5 +67,10 @@ export const energySlowRelease = define({
     { id: 'over-preload', label: `Pre-load above ${PRELOAD_CAP} J`, when: gt(initial(m('elasticEnergy')), PRELOAD_CAP) },
     { id: 'out-of-bounds', label: 'Machine left the site', when: or(machineOutside(-2.8, -0.5, 4.8, 3.8), lt(m('minY'), -0.5)) },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.0,
+    targetFitness: 0.134,
+    notes:
+      'challenge-lab 10x24: 0.000 -> 0.134 (escapement streak 2.3 s). Difficulty 4; see 30x40 run in the final report.',
+  },
 });

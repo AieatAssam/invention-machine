@@ -117,5 +117,10 @@ export const feeder: ChallengeSpec = {
     { id: 'tall-wall', label: 'Tall bin wall (1.1 m)', patch: { terrain: TERRAIN(1.1) } },
     { id: 'one-motor', label: 'Single motor, 300 W', patch: { build: { limits: { maxMotors: 1, maxPower: 300 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.011,
+    targetFitness: 0.167,
+    notes:
+      'Lab (nominal, 10 gens x 24): inert machines score 0 because progress only counts parts past the end stop. Evolution first finds a motorised sweeper arm on the base mount that flicks the queued front part over the stop; clearing the 0.7 m wall into the bin needs a timed lifting paddle (not found in short runs).',
+  },
 };

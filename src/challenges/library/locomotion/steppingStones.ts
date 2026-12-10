@@ -71,4 +71,9 @@ export const locoSteppingStones = spec({
   difficultyLevels: [
     { id: 'soft', label: 'Soft mounts (half stiffness)', patch: { joints: joints.map((j) => ({ ...j, stiffness: (j.stiffness ?? 0) / 2 })) } },
   ],
+  reference: {
+    baselineFitness: 0.2021,
+    targetFitness: 0.241,
+    notes: "challenge-lab GA 10x24: light beam/polygon crawlers reach the first see-saw pad then tip into the pit; a 1.6 m 2-wheel cart crosses all five pads (success).",
+  },
 });

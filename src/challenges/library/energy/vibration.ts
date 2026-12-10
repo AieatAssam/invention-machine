@@ -73,5 +73,10 @@ export const energyVibration = define({
   success: and(lt(shake, 0.02), gt(rotorMean, 7)),
   penalties: [{ id: 'floor', label: 'Leaning on the floor', expr: fractionWhere(touching('machine', 'terrain')), weight: 1 }],
   disqualify: [{ id: 'out-of-bounds', label: 'Parts thrown off', when: machineOutside(-2.8, -0.5, 2.8, 3.8) }],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.505,
+    targetFitness: 0.94,
+    notes:
+      'challenge-lab 10x24: 0.505 -> 0.578 (frame RMS 0.20 -> 0.05 m/s in nominal). A hand-built balance mass welded opposite the lump (2.2 kg) scores 0.84-0.94. Loose-mass probes score <= 0.34 (maxMass 6 kg prevents detuning by dead weight).',
+  },
 });

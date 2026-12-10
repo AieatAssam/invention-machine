@@ -71,5 +71,10 @@ export const transIntermittent = define({
   difficultyLevels: [
     { id: 'heavy-index', label: 'Heavy indexing load', patch: { joints: [...input.joints, { ...index.joints[0], load: { viscous: 6, coulomb: 10 } }] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.41,
+    targetFitness: 0.95,
+    notes:
+      'challenge-lab 10x24: 0.41 -> 0.95; first successes appear by generation 10 (8% of the population) after tightening the success test (advance > 8 spokes, >= 6 steps, dwell > 0.5). Difficulty 2: a pin on the input hub engaging the star-wheel spokes.',
+  },
 });

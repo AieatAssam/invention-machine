@@ -70,4 +70,9 @@ export const locoStairs = spec({
     ], regions: [{ id: 'landing', label: 'Landing', role: 'target', shape: { type: 'box', width: 15, height: 3 }, pose: { x: TOP_X + 7.5, y: 2 + 1.5, angle: 0 } }] } },
     { id: 'weak', label: 'Weak drive (2 motors, 60 N·m)', patch: { build: { limits: { maxMotors: 2, maxMotorTorque: 60 } } } },
   ],
+  reference: {
+    baselineFitness: 0.0448,
+    targetFitness: 0.7927,
+    notes: "challenge-lab GA 30x40: compact cam/gear crawlers with a motorised prismatic foot bump up each step and reach the landing (success from gen 5); the remaining headroom is speed. A plain 2-wheel cart with 0.3 m motorised wheels also climbs.",
+  },
 });

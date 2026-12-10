@@ -1,8 +1,9 @@
-import { useDeferredValue, useId, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useId, useMemo, useState } from 'react';
 import { CHALLENGE_CATEGORIES, type ChallengeCategory, type ChallengeSpec } from '@/core';
 import { Icon } from '../components/Icon';
 import { href, navigate, useRoute } from '../router';
 import { useLab } from '../state/labStore';
+import { getDb } from '../state/persistence';
 import { SchematicPreview } from './SchematicPreview';
 
 const CAT_LABEL: Record<ChallengeCategory, string> = {
@@ -31,6 +32,13 @@ export function ChallengesScreen() {
   const counts = useMemo(() => Object.fromEntries(CHALLENGE_CATEGORIES.map((c) => [c, challenges.filter((x) => x.category === c).length])), [challenges]);
   const sid = useId();
   const busy = status === 'running' || status === 'paused';
+  // ids of the user's own (stored) challenges: those can be edited in place
+  const [customIds, setCustomIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let alive = true;
+    void getDb().then((db) => db.challenges.list()).then((l) => { if (alive) setCustomIds(new Set(l.map((r) => r.id))); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [challenges]);
 
   const open = (c: ChallengeSpec) => {
     if (!busy) setChallengeId(c.id);
@@ -44,7 +52,10 @@ export function ChallengesScreen() {
           <h1 className="page__title">Challenges</h1>
           <p className="page__sub">{challenges.length} physical problems across ten disciplines. Each one defines a world, build rules and how a design is scored. Pick one to evolve solutions for it.</p>
         </div>
-        <a className="btn" href={href('editor')}><Icon name="editor" />Create a challenge</a>
+        <div className="page__actions">
+          <a className="btn" href={`${href('editor')}?new`}><Icon name="editor" />New challenge</a>
+          <a className="btn btn--ghost" href={href('editor')} title="Import a challenge JSON file, a challenge pack or a share link in the editor"><Icon name="upload" />Import…</a>
+        </div>
       </header>
       <div className="page__body">
         <div className="lib-filters">
@@ -79,8 +90,8 @@ export function ChallengesScreen() {
         ) : (
           <ul className="lib-grid" role="list" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {list.map((c) => (
-              <li key={c.id} style={{ display: 'flex' }}>
-                <a className="cc" href={href('lab')} onClick={(e) => { e.preventDefault(); open(c); }} style={{ flex: 1 }}>
+              <li key={c.id} className="cc-item">
+                <a className="cc" href={href('lab')} onClick={(e) => { e.preventDefault(); open(c); }} style={{ flex: 1 }} aria-label={`${c.title}: open in the Lab`}>
                   <SchematicPreview spec={c} className="cc__schem" />
                   <div className="cc__body">
                     <h2 className="cc__title" style={{ fontSize: 'var(--fs-md)' }}>{c.title}</h2>
@@ -92,6 +103,11 @@ export function ChallengesScreen() {
                     </div>
                   </div>
                 </a>
+                <div className="cc__actions">
+                  {customIds.has(c.id) && <span className="badge">Yours</span>}
+                  <a className="btn btn--sm btn--ghost" href={`${href('editor')}?clone=${encodeURIComponent(c.id)}`} aria-label={`Clone and edit ${c.title}`}>Clone &amp; edit</a>
+                  {customIds.has(c.id) && <a className="btn btn--sm btn--ghost" href={`${href('editor')}?edit=${encodeURIComponent(c.id)}`} aria-label={`Edit ${c.title}`}>Edit</a>}
+                </div>
               </li>
             ))}
           </ul>

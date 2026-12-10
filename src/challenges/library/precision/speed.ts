@@ -96,5 +96,10 @@ export const speed: ChallengeSpec = {
   difficultyLevels: [
     { id: 'heavy-cut', label: 'Heavy cut (brake up to 90 N)', patch: { joints: [{ id: 'trolley-rail', kind: 'prismatic', a: 'ground', b: 'trolley', anchorA: { x: 2.0, y: 0.6 }, anchorB: { x: 0, y: 0 }, axis: { x: 1, y: 0 }, limits: [-0.5, 12], load: { viscous: 10 }, drive: { speed: 0, maxTorque: 90, onTime: 1, offTime: 1.5 } }] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.439,
+    targetFitness: 0.724,
+    notes:
+      'Lab (nominal, 10 gens x 24): random pushers already get coarse credit; champions keep a steady push through a compliant (spring) linkage that rides over the periodic brake. Holding +-3 cm/s through the brake pulses is the hard part.',
+  },
 };

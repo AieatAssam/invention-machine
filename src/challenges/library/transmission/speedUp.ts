@@ -3,6 +3,8 @@ import {
 } from './kit';
 
 const ratio = abs(div(jp('output'), jp('input')));
+/** Ratio only counts once the input has really turned (a jammed input makes the quotient meaningless). */
+const ratioScored = iff(lt(abs(jp('input')), 2), 0, min(ratio, 6));
 const outRad = abs(jp('output'));
 /** Coefficient of variation of the output speed (0 = perfectly steady). */
 const unsteady = iff(lt(outRad, 5), 1, div(std(js('output')), meanOver(abs(js('output'))), 1));
@@ -50,14 +52,19 @@ export const transSpeedUp = define({
     unsteady: { label: 'Output speed variation (std/mean)', expr: unsteady },
   },
   objectives: [
-    { id: 'ratio', label: 'Speed ratio', goal: 'maximize', weight: 3, expr: min(ratio, 6), normalize: { worst: 0, best: 4 } },
+    { id: 'ratio', label: 'Speed ratio', goal: 'maximize', weight: 3, expr: ratioScored, normalize: { worst: 0, best: 4 } },
     { id: 'steady', label: 'Output speed variation', goal: 'minimize', weight: 1, expr: unsteady, normalize: { worst: 1, best: 0.1 } },
   ],
-  success: and(gt(ratio, 3), lt(unsteady, 0.5)),
+  success: and(gt(ratioScored, 3), lt(unsteady, 0.5)),
   penalties: [],
   disqualify: [{ id: 'out-of-rig', label: 'Mechanism left the rig', when: machineOutside(-2.5, -0.5, 3.5, 3.5) }],
   difficultyLevels: [
     { id: 'five-to-one', label: 'Heavier output load', patch: { joints: [...input.joints, { ...output.joints[0], load: { viscous: 1, coulomb: 1.5 } }] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.059,
+    targetFitness: 0.069,
+    notes:
+      'challenge-lab 10x24: 0.059 -> 0.069 (ratio 0.37 of the 3:1 target). Gradient is weak: the step-up needs a linkage/friction drive that bridges the two shafts; documented as hard for gen-0.',
+  },
 });

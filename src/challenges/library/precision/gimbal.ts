@@ -115,5 +115,10 @@ export const gimbal: ChallengeSpec = {
       { id: 'tray', label: 'Tray (2 kg)', body: 'dynamic', material: 'tray', mass: 2, shapes: [{ type: 'box', width: 0.6, height: 0.05 }], pose: { x: 0, y: 1.75, angle: 0 }, tags: ['payload'] },
     ] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.167,
+    targetFitness: 0.225,
+    notes:
+      'Lab (nominal, 10 gens x 24): a rigid tower copies the deck rocking (tilt RMS ~0.1 rad, scored 0). Champions hang the tray from a pendulous pivot; active levelling with a tilt sensor is the intended high-score answer.',
+  },
 };

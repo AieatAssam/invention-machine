@@ -23,7 +23,7 @@ export const openDoor: ChallengeSpec = {
     'when the flap stays open past 1.2 rad for 3 continuous seconds AND is still open at the end of the run.',
   category: 'dexterity',
   tags: ['door', 'hinge', 'spring', 'world-joint', 'anchored'],
-  difficulty: 2,
+  difficulty: 3,
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
@@ -94,5 +94,9 @@ export const openDoor: ChallengeSpec = {
     { id: 'heavy-door', label: 'Heavy door (stiff 60 N·m/rad spring)', patch: { joints: [{ id: 'hinge', kind: 'revolute', a: 'ground', b: 'flap', anchorA: { x: 1.0, y: 1.2 }, anchorB: { x: 0, y: 0 }, limits: [-0.1, 1.9], stiffness: 60, damping: 2, rest: 0 }] } },
     { id: 'weak', label: 'Weak drives (80 N·m)', patch: { build: { limits: { maxMotorTorque: 80 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.078,
+    targetFitness: 0.262,
+    notes: 'GA 20 gen × 32: a motorised strut with a powered slider pushes the flap to ~0.8 rad; the 1.2 rad hold needs a longer prop or a wedging linkage.',
+  },
 };

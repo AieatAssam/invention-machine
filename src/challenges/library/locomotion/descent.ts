@@ -65,4 +65,9 @@ export const locoDescent = spec({
   difficultyLevels: [
     { id: 'big-drops', label: 'Big drops (1 m)', patch: { terrain: ledges(1.0), success: and(ge(M('minX'), 13.05), le(M('minY'), -3.9), { op: 'lt', args: [M('maxAcceleration'), 60] }) } },
   ],
+  reference: {
+    baselineFitness: 0.3123,
+    targetFitness: 0.7228,
+    notes: "challenge-lab GA 30x40: wheeled machines with a long beam outrigger and prismatic suspension roll off each ledge and reach the valley floor (descent 1.0) but still land at ~200 m/s² peak COM deceleration; the soft-landing objective is the headroom.",
+  },
 });

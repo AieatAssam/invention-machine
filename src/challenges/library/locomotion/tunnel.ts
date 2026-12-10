@@ -76,4 +76,9 @@ export const locoTunnel = spec({
   difficultyLevels: [
     { id: 'tight', label: 'Tight duct (55 cm)', patch: { terrain: [{ id: 'duct-floor', shape: { type: 'heightfield', heights, spacing: SP }, pose: { x: -6, y: 0, angle: 0 }, material: 'ground' }, slab('bedrock', -6, 30, -1.5, 0.5), endWall(28, 0.9), { id: 'duct-ceiling', label: 'Duct ceiling', shape: { type: 'polyline', points: ceiling(0.55) }, pose: { x: 0, y: 0, angle: 0 }, material: 'duct' }], regions: [{ id: 'exit', label: 'Final level', role: 'target', shape: { type: 'box', width: 3, height: 0.55 }, pose: { x: 17.5, y: 1.175, angle: 0 } }], build: { envelope: { min: { x: -0.2, y: 0 }, max: { x: 2.4, y: 0.5 } }, spawn: { x: 1.2, y: 0.25, angle: 0 } } } },
   ],
+  reference: {
+    baselineFitness: 0.1213,
+    targetFitness: 0.1925,
+    notes: "challenge-lab GA 10x24: small low wheel-and-beam crawlers (< 5 kg) get into the duct and stall at the first ramp crest; a 2-wheel cart that fits the 65 cm envelope drives through (fitness 0.88).",
+  },
 });

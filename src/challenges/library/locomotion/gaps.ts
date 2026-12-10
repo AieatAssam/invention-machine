@@ -72,4 +72,9 @@ export const locoGaps = spec({
     { id: 'chasm', label: 'Wider gaps (1.2 / 1.6 / 2.0 m)', patch: { terrain: [slab('start', -6, 4, 0, 2.5), slab('island-1', 5.2, 8.4, 0, 2.5), slab('island-2', 10.0, 13.2, 0, 2.5), slab('far-side', 15.2, 40, 0, 2.5), slab('pit-floor', -6, 40, -2.5, 1, 'pit'), endWall(38)], success: ge(M('minX'), 15.3) } },
     { id: 'short-frame', label: 'Short frame (1.6 m envelope)', patch: { build: { envelope: { min: { x: 0.8, y: 0 }, max: { x: 2.4, y: 1.6 } } } } },
   ],
+  reference: {
+    baselineFitness: 0.1784,
+    targetFitness: 0.3161,
+    notes: "challenge-lab GA 30x40: evolution crosses the 0.4 m gap with multi-part wheel/cam crawlers but stalls at the 0.8 m gap. Hand-built reference: a 3.3 m chassis with two 0.55 m motorised wheels crosses all three gaps.",
+  },
 });

@@ -232,20 +232,27 @@ export function partAdjacency(g: Genome): Map<string, { joint: JointGene; other:
   return adj;
 }
 
-/** Number of independent closed loops among parts (+ mount bodies). */
+/**
+ * Number of independent closed kinematic loops among parts (+ mount bodies):
+ * the cycle rank E − V + C of the SIMPLE body graph. Several joints between
+ * the same two bodies (e.g. a revolute plus a weld) are one redundant
+ * connection, not a loop, and a joint whose ends sit on the same body is
+ * ignored.
+ */
 export function loopCount(g: Genome, mounts: Map<string, MountSpec>): number {
   const nodes = new Set<string>();
-  let e = 0;
+  const edges = new Set<string>();
   const dsu = new DSU();
   for (const p of g.parts) { nodes.add(`part:${p.id}`); dsu.find(`part:${p.id}`); }
   for (const j of g.joints) {
     const a = refNode(j.a, mounts), b = refNode(j.b, mounts);
-    if (!a || !b) continue;
-    nodes.add(a); nodes.add(b); dsu.union(a, b); e++;
+    if (!a || !b || a === b) continue;
+    nodes.add(a); nodes.add(b); dsu.union(a, b);
+    edges.add(a < b ? `${a}|${b}` : `${b}|${a}`);
   }
   const roots = new Set<string>();
   for (const n of nodes) roots.add(dsu.find(n));
-  return Math.max(0, e - nodes.size + roots.size);
+  return Math.max(0, edges.size - nodes.size + roots.size);
 }
 
 /**

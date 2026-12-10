@@ -78,4 +78,9 @@ export const expChangingWorld = spec({
       { at: 10, type: 'setGravity', gravity: { x: 0, y: -20 } },
     ] } },
   ],
+  reference: {
+    baselineFitness: 0.0907,
+    targetFitness: 0.2435,
+    notes: "challenge-lab GA 10x24: light 3-part polygon/beam walkers with two motorised hinges cover ~5 m across the gravity changes.",
+  },
 });

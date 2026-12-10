@@ -97,5 +97,9 @@ export const retrieveAlcove: ChallengeSpec = {
   difficultyLevels: [
     { id: 'lean', label: 'Lean build (10 parts, 2 motors)', patch: { build: { limits: { maxParts: 10, maxMotors: 2 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.092,
+    targetFitness: 0.328,
+    notes: 'GA 30 gen × 40: a light geared beam linkage (2.5 kg) reaches 2.7 m into the alcove and drags the puck toward the mouth (final x 1.66) but not yet out onto the floor.',
+  },
 };

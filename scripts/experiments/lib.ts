@@ -94,6 +94,13 @@ export function operatorClass(op: string): { crossover: boolean; mutation: strin
   if (name in PARAMETER_OPERATORS) return { crossover, mutation: name, cls: 'parameter' };
   if (name in TOPOLOGY_OPERATORS) return { crossover, mutation: name, cls: 'topology' };
   if (name === 'mutate') return { crossover, mutation: 'mutate', cls: 'mixed' };
+  // composite mutation arm, labelled with the operators it applied (e.g. mutate:addPart+perturbPose)
+  const parts = name.split('+');
+  if (m.startsWith('mutate:') && parts.length > 1 && parts.every((p) => p in PARAMETER_OPERATORS || p in TOPOLOGY_OPERATORS)) {
+    const cls = parts.every((p) => p in PARAMETER_OPERATORS) ? 'parameter' : parts.every((p) => p in TOPOLOGY_OPERATORS) ? 'topology' : 'mixed';
+    return { crossover, mutation: 'mutate', cls };
+  }
+  if (name === 'none') return { crossover, mutation: 'mutate', cls: 'mixed' };
   return { crossover, mutation: name, cls: 'other' };
 }
 

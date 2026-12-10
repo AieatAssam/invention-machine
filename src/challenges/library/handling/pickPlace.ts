@@ -33,7 +33,7 @@ export const pickPlace: ChallengeSpec = {
     'Solved when the box stays placed for 2 continuous seconds.',
   category: 'handling',
   tags: ['pick-and-place', 'manipulator', 'arm', 'anchored'],
-  difficulty: 3,
+  difficulty: 4,
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
@@ -116,5 +116,9 @@ export const pickPlace: ChallengeSpec = {
     { id: 'two-axis', label: 'Two motors only', patch: { build: { limits: { maxMotors: 2 } } } },
     { id: 'weak', label: 'Weak drives (120 N·m, 300 W)', patch: { build: { limits: { maxMotorTorque: 120, maxPower: 300 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.071,
+    targetFitness: 0.093,
+    notes: 'GA 20 gen × 32: evolution learns to reach the pick-up table and nudge/lift the box (peak 0.71 m) but no placement yet. Intended solution: a two-link arm on the pedestal with a scoop that swings the box over and tips it into the tray. Shaping terms (reach, lift) carry the early gradient.',
+  },
 };

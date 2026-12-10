@@ -116,6 +116,10 @@ export const stack: ChallengeSpec = {
     { id: 'two-high', label: 'Two-block tower is enough', patch: { success: { op: 'heldFor', seconds: 2, args: [{ op: 'ge', args: [towerTop, 0.4] }] } } },
     { id: 'slippery', label: 'Slippery blocks', patch: { materials: { wood: { friction: 0.25 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.018,
+    targetFitness: 0.312,
+    notes: 'GA 30 gen × 40: a pillar-mounted swinging arm flips block 2 onto block 1 and a two-high tower stands for ~5.7 s (the machine still touches it at the end). A three-high tower has not been found.',
+  },
 };
 

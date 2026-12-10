@@ -50,7 +50,7 @@ export const separateHooks: ChallengeSpec = {
     '0.25 m, moved clear and put down. The latch is fragile: an impact over 4 N·s breaks it, which zeroes the ' +
     'separation score and costs a small penalty; so does flinging it faster than 2 m/s. The machine is built above the latch and may anchor to the pillar mount. Scored on the final distance of ' +
     'the unbroken latch from the cradle (weight 2), the time it rests separated, still and released (weight 3) and a ' +
-    'shaping terms for touching the latch and for the largest separation reached. Solved when the unbroken latch rests at least 0.9 m ' +
+    'shaping terms for touching the latch and for the largest separation reached. Solved when the unbroken, never-flung latch rests at least 0.9 m ' +
     'from the cradle, released, for 2 continuous seconds.',
   category: 'dexterity',
   tags: ['unhooking', 'interlock', 'fragile', 'lift-and-clear', 'anchored'],
@@ -123,5 +123,9 @@ export const separateHooks: ChallengeSpec = {
   difficultyLevels: [
     { id: 'brittle', label: 'Brittle latch (2 N·s)', patch: { objects: parts(2) } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.125,
+    targetFitness: 0.316,
+    notes: 'GA 30 gen × 40: a pillar-mounted arm levers the tab up over the cradle lip and drags the latch 0.83 m clear (peak speed 1.8 m/s, unbroken). An earlier version without the 2 m/s fling limit and with a 1 s settle phase was \'solved\' by machines falling onto the latch and knocking it 3 m away — closed by the fling rule and a 0.3 s settle.',
+  },
 };

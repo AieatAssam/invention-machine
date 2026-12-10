@@ -64,4 +64,9 @@ export const roboSensorDocking = spec({
   difficultyLevels: [
     { id: 'tight', label: 'Tight tolerance (gap 15–35 cm)', patch: { success: and(not(hitWall), between(gap, 0.15, 0.35), lt({ op: 'abs', args: [M('comVx')] }, 0.1)) } },
   ],
+  reference: {
+    baselineFitness: 0.035,
+    targetFitness: 0.0941,
+    notes: "Nominal only (GA 10x24): an open-loop wheel cart that stops at the right time scores 0.99 — that is why robust evaluation is required. Robust (all 6 wall positions, GA 15x24): 0.035 -> 0.094; no closed-loop docking found yet (distance sensor + threshold/neuron controller needed).",
+  },
 });

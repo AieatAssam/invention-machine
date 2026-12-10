@@ -82,5 +82,10 @@ export const civilDeployableBridge = define({
   difficultyLevels: [
     { id: 'wide', label: 'Low energy (1.5 kJ budget)', patch: { build: { limits: { energyBudget: 1500 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.083,
+    targetFitness: 0.096,
+    notes:
+      'challenge-lab 10x24: 0.083 -> 0.096 (deploy objective improving, no crossing). Difficulty 4; see 30x40 run in the final report.',
+  },
 });

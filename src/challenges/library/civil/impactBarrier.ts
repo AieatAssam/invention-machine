@@ -100,5 +100,10 @@ export const civilImpactBarrier = define({
     ] } },
     { id: 'featherweight', label: 'Featherweight barrier (≤ 10 kg)', patch: { build: { limits: { maxMass: 10 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.318,
+    targetFitness: 0.87,
+    notes:
+      'challenge-lab 10x24 (crash-cushion design): 0.318 -> 0.357, no evolved success. A hand-built cushion (post welded to anchor C, 0.7 m ram on a damped prismatic slide k=200 N/m, c=900 N s/m, face plate; 11.4 kg) scores 0.85-0.87 and succeeds on all 4 variations. Trivial probes: heavy block 0.17, welded posts 0.29 (rigid stops break the instruments).',
+  },
 });

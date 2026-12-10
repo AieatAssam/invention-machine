@@ -74,5 +74,10 @@ export const civilLightTower = define({
     { id: 'pins-only', label: 'Pins and ties only (no welds)', patch: { build: { allowedJoints: ['revolute', 'distance'] } } },
     { id: 'ultralight', label: 'Ultralight (≤ 1 m² of material)', patch: { build: { limits: { maxMaterialArea: 1 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.106,
+    targetFitness: 0.151,
+    notes:
+      'challenge-lab 10x24: 0.106 -> 0.151 (height 0.67 of target). No success in 10 generations; heavy-block probe 0.32.',
+  },
 });

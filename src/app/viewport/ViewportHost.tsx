@@ -43,12 +43,15 @@ export function ViewportHost({ scene, overlays, selection, onSelect, onRenderer,
     if (wanted || !scene) return;
     const host = hostRef.current;
     if (!host) return;
-    let idle = 0, done = false;
+    // idle-callback and timer ids share no namespace with each other but timer ids are shared with
+    // setInterval: only ever cancel an id with the API that created it.
+    let idle = 0, timer: ReturnType<typeof setTimeout> | null = null, done = false;
     const go = () => {
       if (done) return;
       done = true;
       const ric = (globalThis as { requestIdleCallback?: Idle }).requestIdleCallback;
-      idle = ric ? ric(() => setWanted(true), { timeout: 250 }) : (setTimeout(() => setWanted(true), 30) as unknown as number);
+      if (ric) idle = ric(() => setWanted(true), { timeout: 250 });
+      else timer = setTimeout(() => setWanted(true), 30);
     };
     if (typeof IntersectionObserver === 'undefined') { go(); return; }
     const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); go(); } });
@@ -56,7 +59,8 @@ export function ViewportHost({ scene, overlays, selection, onSelect, onRenderer,
     return () => {
       io.disconnect();
       const cic = (globalThis as { cancelIdleCallback?: (h: number) => void }).cancelIdleCallback;
-      if (idle) { if (cic) cic(idle); clearTimeout(idle); }
+      if (idle && cic) cic(idle);
+      if (timer !== null) clearTimeout(timer);
     };
   }, [scene, wanted]);
 

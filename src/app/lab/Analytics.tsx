@@ -1,7 +1,13 @@
 import { ParetoScatter, MapElitesHeatmap } from '../charts/ArchiveCharts';
 import { DiversityChart } from '../charts/DiversityChart';
 import { FitnessChart } from '../charts/FitnessChart';
+import { useEffect, useRef, useState } from 'react';
+import type { Genome } from '@/core';
+import { LineageTimeline } from '../charts/LineageTimeline';
 import { LineageTree } from '../charts/LineageTree';
+import { Segmented } from '../components/controls';
+import { useServices } from '../services/context';
+import { useUi } from '../state/uiStore';
 import { fmtFit, fmtPct } from '../format';
 import { selectChallenge, selectFeatured, useLab } from '../state/labStore';
 
@@ -46,8 +52,42 @@ export function LineageView() {
   const version = useLab((s) => s.lineageVersion);
   const featured = useLab(selectFeatured);
   const feature = useLab((s) => s.feature);
+  const featureIndividual = useLab((s) => s.featureIndividual);
   const individuals = useLab((s) => s.individuals);
-  return <LineageTree lineage={lineage} version={version} focusId={featured?.genome.id ?? null} onFeature={feature} canFeature={(id) => individuals.has(id)} />;
+  const genomeCache = useLab((s) => s.genomeCache);
+  const challengeId = useLab((s) => s.challengeId);
+  const services = useServices();
+  const showToast = useUi((s) => s.showToast);
+  const [view, setView] = useState<'timeline' | 'tree'>('timeline');
+  // the candidate whose ancestry is listed; showing an ancestor does not re-root the list
+  const [subject, setSubject] = useState<string | null>(featured?.genome.id ?? null);
+  const fromList = useRef(false);
+  const fid = featured?.genome.id ?? null;
+  useEffect(() => { if (fromList.current) { fromList.current = false; return; } setSubject(fid); }, [fid]);
+
+  const show = async (id: string, genome: Genome | null) => {
+    fromList.current = true;
+    if (!genome) { feature(id); return; }
+    if (!services || !challengeId) return;
+    try {
+      const result = await services.evaluate(genome, challengeId);
+      featureIndividual({ genome, result, score: result.fitness });
+    } catch (e) { fromList.current = false; showToast(`Could not re-simulate that ancestor: ${e instanceof Error ? e.message : String(e)}`); }
+  };
+
+  return (
+    <div className="lineage-view">
+      <div className="lineage-view__bar">
+        <Segmented label="Lineage view" value={view} onChange={setView} options={[{ value: 'timeline', label: 'Timeline' }, { value: 'tree', label: 'Family tree' }]} />
+        {subject && fid !== subject && <button type="button" className="btn btn--sm btn--ghost" onClick={() => feature(subject)} disabled={!individuals.has(subject)}>Back to descendant</button>}
+      </div>
+      <div className="lineage-view__body">
+        {view === 'timeline'
+          ? <LineageTimeline lineage={lineage} version={version} focusId={subject} canFeature={(id) => individuals.has(id)} onFeature={show} genomeCache={genomeCache} />
+          : <LineageTree lineage={lineage} version={version} focusId={featured?.genome.id ?? null} onFeature={feature} canFeature={(id) => individuals.has(id)} />}
+      </div>
+    </div>
+  );
 }
 
 export function StatsView() {

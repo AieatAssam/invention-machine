@@ -63,4 +63,9 @@ export const locoSlope = spec({
     { id: 'steeper', label: 'Steeper (32°)', patch: { terrain: hill(32) } },
     { id: 'loose', label: 'Loose gravel (friction 0.5)', patch: { materials: { ground: { friction: 0.5 } } } },
   ],
+  reference: {
+    baselineFitness: 0.0502,
+    targetFitness: 0.1248,
+    notes: "challenge-lab GA 10x24: two-to-three motorised wheels on a beam frame crawl a few tens of cm up the 25° slope; a low 2-wheel cart with 0.3 m wheels and full torque reaches the plateau (success).",
+  },
 });

@@ -66,5 +66,10 @@ export const transLinearToRotary = define({
   success: { op: 'and', args: [gt(net, 50.3), gt(forward, 0.7)] },
   penalties: [],
   disqualify: [{ id: 'out-of-rig', label: 'Mechanism left the rig', when: machineOutside(-2.5, -0.5, 3.5, 3.5) }],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.056,
+    targetFitness: 0.2,
+    notes:
+      'challenge-lab 10x24: 0.056 -> 0.075 (earlier design iterations reached ~0.20). The piston only gives contact-based pushes, so evolution must discover a crank/ratchet that converts them into continuous rotation; slow gradient, no success seen.',
+  },
 });

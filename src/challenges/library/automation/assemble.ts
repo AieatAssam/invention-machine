@@ -112,5 +112,10 @@ export const assemble: ChallengeSpec = {
       { id: 'chamfer-r', shape: { type: 'polygon', vertices: [{ x: 3.07, y: 0.3 }, { x: 3.37, y: 0.3 }, { x: 3.37, y: 0.42 }] }, material: 'fixture' },
     ] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.002,
+    targetFitness: 0.199,
+    notes:
+      'Lab (nominal, 10 gens x 24): champions push the peg along the floor into the chamfer; seating it upright requires a guided stroke (prismatic joint with a motor) and was rare.',
+  },
 };

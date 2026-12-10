@@ -88,5 +88,10 @@ export const civilEvenPads = define({
   disqualify: [
     { id: 'out-of-bounds', label: 'Structure left the site', when: machineOutside(-3.8, -2.5, 3.8, 3.8) },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.186,
+    targetFitness: 0.204,
+    notes:
+      'challenge-lab 10x24: 0.186 -> 0.204. Redesigned against the rigid-block loophole: pad tops differ by up to 8 cm, so a rigid frame (heavy-block probe 0.43) rests on 2-3 pads (evenness ~0). Needs a whiffletree / rocker beams with point feet; difficulty 4.',
+  },
 });

@@ -69,5 +69,10 @@ export const energyPowerClimb = define({
     { id: 'twenty-watts', label: '20 W budget', patch: { build: { limits: { maxPower: 20 } } } },
     { id: 'steep', label: 'Heavier class (≥ 15 kg)', patch: { build: { limits: { minMass: 15 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.044,
+    targetFitness: 0.06,
+    notes:
+      'challenge-lab 10x24: 0.044 -> 0.060; climbing the slope is slow to evolve (height gained 0). The motorised cart probe scores 0.65 here, which is the intended class of solution.',
+  },
 });

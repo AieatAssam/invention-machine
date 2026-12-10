@@ -1,5 +1,5 @@
 import {
-  abs, always, and, box, define, gt, iff, lt, m, machineOutside, mats, maxOver, meanOver, min, or, pose, posX, posY, std, sub, time, timeWhere, v,
+  abs, always, and, box, define, gt, iff, lt, m, machineOutside, mats, maxOver, meanOver, or, pose, posX, posY, std, sub, time, timeWhere, v,
 } from '../transmission/kit';
 
 const nx = posX('object:nacelle');
@@ -88,5 +88,10 @@ export const civilWindTower = define({
   difficultyLevels: [
     { id: 'storm', label: 'Storm (wind and blows × 1.5)', patch: { events: gusts(1.5) } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.034,
+    targetFitness: 0.065,
+    notes:
+      'challenge-lab 10x24: 0.034 -> 0.065 (mean height and time-up rising). The nacelle must be carried 2.4 m up through gusts; slow but positive gradient, no success.',
+  },
 });

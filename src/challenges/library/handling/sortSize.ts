@@ -48,7 +48,7 @@ export const sortSize: ChallengeSpec = {
     'disqualifies. Solved when all four balls end in their correct bins.',
   category: 'handling',
   tags: ['sorting', 'sieve', 'ramp', 'events', 'anchored'],
-  difficulty: 3,
+  difficulty: 4,
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
@@ -134,5 +134,9 @@ export const sortSize: ChallengeSpec = {
   difficultyLevels: [
     { id: 'passive', label: 'Passive sorter (no motors)', patch: { build: { allowMotors: false, limits: { maxMotors: 0 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.090,
+    targetFitness: 0.106,
+    notes: 'GA 20 gen × 32: deflectors on the ramp-end post change where balls land but none are binned yet. Intended mechanism: a chute from the ramp end with a 0.2 m slot over the near bin (a sieve) so small balls drop through and large ones roll on.',
+  },
 };

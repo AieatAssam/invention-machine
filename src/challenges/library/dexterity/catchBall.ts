@@ -29,7 +29,7 @@ export const catchBall: ChallengeSpec = {
     'the unbroken ball rests caught for 2 continuous seconds.',
   category: 'dexterity',
   tags: ['catching', 'moving-target', 'damping', 'fragile', 'events'],
-  difficulty: 3,
+  difficulty: 2,
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
@@ -100,5 +100,9 @@ export const catchBall: ChallengeSpec = {
   difficultyLevels: [
     { id: 'egg', label: 'Egg (breaks above 1.2 N·s)', patch: { objects: [{ id: 'ball', label: 'Egg (0.6 kg, very delicate)', body: 'static', material: 'rubber', mass: 0.6, shapes: [{ type: 'circle', radius: 0.12 }], pose: { x: 3.6, y: 0.6, angle: 0 }, tags: ['ball'], fragile: { maxImpulse: 1.2 }, color: '#f0e6d0' }] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.241,
+    targetFitness: 1.000,
+    notes: 'GA 20 gen × 32: a 14-part arm with two spring-damped joints intercepts the lob and holds the ball at rest (7.7 s caught, unbroken). Solved on the nominal condition; check robustness across launch variations with --robust.',
+  },
 };

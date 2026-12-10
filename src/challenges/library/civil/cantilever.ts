@@ -87,5 +87,10 @@ export const civilCantilever = define({
     { id: 'pins-only', label: 'Pinned joints only', patch: { build: { allowedJoints: ['revolute', 'distance'] } } },
     { id: 'lean', label: 'Lean (≤ 1.2 m² material)', patch: { build: { limits: { maxMaterialArea: 1.2 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.0056,
+    targetFitness: 0.022,
+    notes:
+      'challenge-lab 10x24: 0.006 -> 0.018-0.022; evolved structures project ~0.9 m but do not yet catch a block. Hard passive brief (difficulty 3): catching requires a stiff horizontal arm under the blocks from the face anchors.',
+  },
 });

@@ -63,4 +63,9 @@ export const expDisturbances = spec({
   difficultyLevels: [
     { id: 'hurricane', label: 'Hurricane (double shoves)', patch: { events: events.map((e) => (e.type === 'impulse' ? { ...e, impulse: { x: e.impulse.x * 2, y: e.impulse.y * 2 } } : e)) } },
   ],
+  reference: {
+    baselineFitness: 0.3596,
+    targetFitness: 0.5836,
+    notes: "challenge-lab GA 10x24: heavy (~78 kg, near the mass limit) low cam/beam crawlers shrug off the shoves and stay upright, ~8 m; mass is the main defence evolution finds.",
+  },
 });

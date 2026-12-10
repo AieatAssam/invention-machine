@@ -5,7 +5,7 @@ import {
 const w = js('shaft');
 const meanW = meanOver(abs(w));
 /** Coefficient of variation of shaft speed; a slow or stalled shaft counts as maximally unsteady. */
-const cv = iff(lt(meanW, 1.5), 1, div(std(w), meanW, 1));
+const cv = iff(lt(meanW, 1.5), 3, div(std(w), meanW, 3));
 const stalled = fractionWhere(lt(abs(w), 0.5));
 const SETTLE_IN = 4;
 
@@ -58,9 +58,9 @@ export const energyFlywheel = define({
     mass: { label: 'Flywheel mass', unit: 'kg', expr: m('mass') },
   },
   objectives: [
-    { id: 'steady', label: 'Speed variation std/mean', goal: 'minimize', weight: 3, expr: min(cv, 3), normalize: { worst: 1.8, best: 0.05 } },
-    { id: 'mean', label: 'Mean speed', unit: 'rad/s', goal: 'maximize', weight: 1, expr: min(meanW, 6), normalize: { worst: 0, best: 4 } },
-    { id: 'stall', label: 'Time nearly stalled', goal: 'minimize', weight: 1, expr: stalled, normalize: { worst: 0.6, best: 0 } },
+    { id: 'steady', label: 'Speed variation std/mean', goal: 'minimize', weight: 3, expr: min(cv, 3), normalize: { worst: 1.4, best: 0.05 } },
+    { id: 'mean', label: 'Mean speed', unit: 'rad/s', goal: 'maximize', weight: 0.5, expr: min(meanW, 6), normalize: { worst: 0, best: 4 } },
+    { id: 'stall', label: 'Time nearly stalled', goal: 'minimize', weight: 0.5, expr: stalled, normalize: { worst: 0.6, best: 0 } },
   ],
   success: and(lt(cv, 0.12), always(or(lt(time(), SETTLE_IN), gt(abs(w), 1.5)))),
   penalties: [],
@@ -69,5 +69,10 @@ export const energyFlywheel = define({
     { id: 'sparse', label: 'Sparse pulses (0.6 s on, 2 s off)', patch: { joints: [{ ...shaftRig.joints[0], drive: { speed: 6, maxTorque: 25, onTime: 0.6, offTime: 2 } }] } },
     { id: 'light', label: 'Light flywheel (≤ 10 kg)', patch: { build: { limits: { maxMass: 10 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.434,
+    targetFitness: 0.64,
+    notes:
+      'challenge-lab 10x24 (before reweighting): 0.62 -> 0.64; after reweighting (speed variation dominates) gen-0 best is 0.43. Difficulty 2: add rotating inertia to the hub.',
+  },
 });

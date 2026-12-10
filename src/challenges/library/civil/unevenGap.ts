@@ -88,5 +88,10 @@ export const civilUnevenGap = define({
   difficultyLevels: [
     { id: 'lean', label: 'Lean budget (50 kg)', patch: { build: { limits: { maxMass: 50, maxMaterialArea: 1.5 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.163,
+    targetFitness: 0.174,
+    notes:
+      'challenge-lab 10x24: 0.163 -> 0.174; only 42% valid (uneven banks make random parts overlap terrain). No crossing yet.',
+  },
 });

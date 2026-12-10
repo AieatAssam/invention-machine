@@ -69,5 +69,10 @@ export const energyTransmissionEfficiency = define({
   success: and(gt(efficiency, 0.8)),
   penalties: [],
   disqualify: [{ id: 'out-of-rig', label: 'Mechanism left the bench', when: machineOutside(-2.5, -0.5, 3.5, 3.5) }],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.017,
+    targetFitness: 0.029,
+    notes:
+      'challenge-lab 10x24: 0.017 -> 0.029 (output turned 4.5 rad; efficiency counted from 10 rad). Weak gradient: a coupling between the two shafts must be found.',
+  },
 });

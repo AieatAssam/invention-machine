@@ -60,4 +60,9 @@ export const roboSelfRighting = spec({
     { id: 'weak', label: 'Weak actuators (35 N·m, 2 motors)', patch: { build: { limits: { maxMotors: 2, maxMotorTorque: 35 } } } },
     { id: 'heavy', label: 'Heavy world (g = 15 m/s²)', patch: { world: { gravity: { x: 0, y: -15 } } } },
   ],
+  reference: {
+    baselineFitness: 0.3866,
+    targetFitness: 0.705,
+    notes: "challenge-lab GA 10x24: beam frames with a motorised cam/arm lever themselves over within ~1 s and stay righted; driving away 3 m afterwards is the remaining step.",
+  },
 });

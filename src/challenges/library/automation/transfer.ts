@@ -122,5 +122,10 @@ export const transfer: ChallengeSpec = {
       { id: 'tote', label: 'Tote (2 kg, fragile)', body: 'dynamic', material: 'tote', mass: 2, shapes: [{ type: 'box', width: 0.3, height: 0.22 }], pose: { x: 0.9, y: 1.06, angle: 0 }, tags: ['cargo'], fragile: { maxImpulse: 25 } },
     ] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.214,
+    targetFitness: 0.25,
+    notes:
+      'Lab (nominal, 10 gens x 24): riding/reach credit comes from keeping the tote on platform A; champions add a pusher that shoves it across when the platforms line up. Crossing onto platform B intact was not reached in short runs.',
+  },
 };

@@ -177,6 +177,11 @@ export interface LabServices {
   registerChallenge?(spec: ChallengeSpec): Promise<{ ok: boolean; issues: string[] }>;
   /** (optional) Forget cached specs, replays and previews of a challenge (call after saving an edit). Also drops a registered draft. */
   invalidateChallenge?(id: string): void;
+  /**
+   * (optional) Which challenges a genome can be built in: checks it against each challenge's build
+   * rules (part counts, mass, allowed kinds, mounts, envelope) without simulating. Returns ids.
+   */
+  compatibleChallenges?(genome: Genome): Promise<string[]>;
   /** (optional) Real worker counts per performance mode on this device (for Settings). */
   workerCounts?(): Record<PerfMode, number>;
 }

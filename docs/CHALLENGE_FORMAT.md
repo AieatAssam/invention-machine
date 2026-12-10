@@ -161,6 +161,19 @@ Rule of thumb: **sub-expressions always go in `args`; everything else on the nod
 
 **Limits.** At most 200 nodes (literals count) and depth 16 per expression. Variadic operators (`add`, `mul`, `min`, `max`, `and`, `or`) take up to 16 args, so you rarely need deep nesting.
 
+**Evaluation cost.** Besides the node limits, every challenge has a static **per-step evaluation budget** of `CHALLENGE_LIMITS.maxExprCost` = **18 000 cost units, for all expressions of the challenge combined** (objectives, metrics, penalties, success, disqualify rules — after any difficulty patch). One unit is ≈ 0.01 µs of evaluation, so the worst accepted challenge costs ≈ 0.2 ms of expression evaluation per physics step. The estimate (`challengeExprCost`, `src/challenge/expr/cost.ts`) is deliberately simple:
+
+| construct | cost |
+|---|---|
+| literal | 0 |
+| arithmetic / logic / comparison node, `time`, `const` | 1 + cost of its args (`if`: 1 + condition + the more expensive branch) |
+| world query (`posX`, `speed`, `inRegion`, …) | 8 (`distanceToRegion` 18; `touching`, `contactForce`, `inRegion`, `fractionInRegion` 12); +⌈n/4⌉ when it reads `"machine"` (n = 40 parts) or a `"tag:…"` set (n = members) |
+| `measure` iterating over parts (`minX`, `maxY`, `kineticEnergy`, `activeMotors`, …) | +10 |
+| tag aggregation over T members | 2 + T × (1 + cost of the argument) — **nesting multiplies** |
+| temporal operator | 4 + cost of its args (+8 for `pathLength`; `trackingError` / `pathCoverage` + ⌈segments or bins / 2⌉) |
+
+A challenge over budget is rejected with an error on its most expensive expression that names the driver (e.g. *"nested tag aggregations over "t" (120 objects) × …"*). Typical challenges use a few hundred to ~3 300 units; the usual culprit is a nested aggregation (pairwise tests over a big tag) — compute per-item values once, aggregate over a smaller tag, or move the work to the end of the run. The tracker and `compileExpression` refuse over-budget input too (defence in depth).
+
 **Safety & evaluation.** Expressions are compiled once into a closure tree: references, region geometry and tag member lists are resolved at compile time, so per-step evaluation does no string dispatch and no allocation. `div` by ~0 returns `ifZero` (default 0), `sqrt` of negatives is 0, `pow` is bounded, and any non-finite result becomes 0 (counted). Missing entities read as 0 / false.
 
 **When is a value taken?** An expression without temporal operators, used in an objective/metric/success, is evaluated **at the end** of the run (the final state). Temporal operators observe **every scored step** (the settle phase is not observed) — including steps where they sit in a branch of `if` that is not taken.
@@ -327,17 +340,19 @@ Evolution finds every loophole. Checklist:
 2. **Score the end state, not the best moment** for delivery tasks (`distanceToRegion` at the end, `timeWhere`/`heldFor` of a *resting* condition) — otherwise throwing cargo through the target scores (see `crate-lift`: in region AND touching the platform AND slow).
 3. **Disqualify** leaving the world, launching, or losing the cargo; it stops the run early and saves compute.
 4. **Use `fragile`** objects plus a penalty or disqualification to punish violent handling.
-5. **Zero out failures**: `{"op": "if", "args": [fellIntoGap, 0, progress]}` instead of rewarding partial progress before a fall (see `gap-bridge`).
-6. **Remove actuation where it is not needed** (`allowMotors: false` for structures) so nothing can throw the test loads.
-7. **Pair accuracy with coverage** for tracing tasks.
-8. **Add variations** (friction, masses, positions) so open-loop tricks tuned to one exact world do not generalise.
-9. **Normalise to realistic ranges**: `best` should be achievable but hard; a saturated objective stops guiding evolution.
+5. **Only pay for the real thing.** Quality terms that read a default when the task never happened are loopholes: gate them on the event (`{"op": "if", "args": [crossed, sag, -1]}`), so blocking the load cannot earn a "no sag" score (see `gap-bridge`: deck sag, peak joint force and mass only count once the wheel reached the far side).
+6. **…but keep a gradient.** A hard failure as a disqualification or a 0/1 objective gives evolution nothing to climb: random designs all score the same. Charge it as a penalty and add a *ladder* of shaping objectives instead — e.g. `crate-lift`: touch the crate → highest crate position → height × horizontal progress towards the deck → time at rest on the deck; doing nothing scores ≈ 0. `gap-bridge` credits how far the wheel rolls while near deck level (a free fall earns nothing) and how high the dropped block is caught.
+7. **Make trivial solutions impossible, not just unrewarded.** If one rigid part can span a gap, a slab wins; `gap-bridge` makes the gap wider than any allowed part can reach and allows only pins and struts, so a bridge must be a truss, propped or hung.
+8. **Remove actuation where it is not needed** (`allowMotors: false` for structures) so nothing can throw the test loads.
+9. **Pair accuracy with coverage** for tracing tasks.
+10. **Add variations** (friction, masses, positions) so open-loop tricks tuned to one exact world do not generalise.
+11. **Normalise to realistic ranges**: `best` should be achievable but hard; a saturated objective stops guiding evolution.
 
 ## 13. Limits
 
 | limit | value |
 |---|---|
-| JSON size | 512 KiB per challenge (8 MiB per pack), checked **before** parsing |
+| JSON size | 512 KiB per challenge (8 MiB per pack), checked **before** parsing; every challenge — also one passed as an object, a pack member or a difficulty-patched spec — is re-checked as compact JSON (≤ 512 KiB) |
 | strings | ≤ 4000 characters (titles 200) |
 | terrain / objects / joints | 200 / 120 / 120 |
 | regions / mounts | 40 / 40 |
@@ -345,6 +360,7 @@ Evolution finds every loophole. Checklist:
 | events / variation params / variation count | 40 / 24 / 8 |
 | objectives / metrics / penalties / disqualify rules | 12 / 24 / 16 / 16 |
 | expression | 200 nodes, depth 16, literals ±10⁹ |
+| expression evaluation cost | 18 000 units per step for all expressions combined (`CHALLENGE_LIMITS.maxExprCost`, ≈ 0.2 ms; see §11 "Evaluation cost") |
 | duration | ≤ 60 s; world ≤ 400 m per axis |
 | difficulty patches / reference genomes | depth ≤ 32, ≤ 20 000 values / ≤ 50 000 values each |
 | challenges per pack | 300 |
@@ -356,7 +372,7 @@ Imported challenges (files, packs, share links) are **untrusted**:
 - **No code.** Nothing in a challenge is executed; there is no `eval`, `new Function`, dynamic `import`, regex built from input, or runtime code generation (the JSON Schema is only used by tests with ajv).
 - **Hand-written validator** (`validateChallenge`) interprets a fixed descriptor, checks exact types, finite numbers, ranges, enums, unknown keys, id uniqueness, references, geometry and expressions, and **builds a fresh clean copy from known keys only**. It never throws (also not on proxies, getters, cycles or non-JSON values) and caps the number of issues reported.
 - **Prototype pollution**: `__proto__`, `constructor`, `prototype` keys are rejected everywhere (records, opaque JSON, expression nodes, patches, variation paths); reference lookups use own-property checks; merge patches skip those keys.
-- **Resource exhaustion**: size limit before `JSON.parse`, array lengths checked before iterating, recursion bounded by descriptor depth / explicit depth caps (no stack overflow on 200 000-deep nesting), expression node budgets, bounded per-step evaluation cost.
+- **Resource exhaustion**: size limit before `JSON.parse`, array lengths checked before iterating, recursion bounded by descriptor depth / explicit depth caps (no stack overflow on 200 000-deep nesting), expression node budgets, and a static per-step **evaluation-cost budget** for all expressions combined (nested tag aggregations multiply; see §11), enforced by the validator, the tracker and `compileExpression`.
 - **Share links** (`encodeChallengeToFragment` / `decodeChallengeFromFragment`): `c1.` + base64url(DEFLATE(JSON)). Decoding enforces an input length cap, strict base64url, streaming inflate that aborts beyond 512 KiB (zip-bomb guard), fatal UTF-8 decoding, and full validation.
 - **Rendering**: strings are plain text (React escapes them); colours must be hex.
 
@@ -405,7 +421,7 @@ A "deliver the ball to the basket" challenge, compact form (validate with `{ nor
 
 Walk-through: the ball reference `object:ball` and region `basket` are checked against the spec; `distanceToRegion` is evaluated at the end (no temporal operator), `timeWhere` accumulates every scored step; with final distance 0.4 m and 6 s inside, fitness = (1·(1 − 0.4/6) + 2·0.6)/3 ≈ 0.71.
 
-See `docs/examples/` for complete, strict examples: locomotion (`sprint`), handling with fragile cargo (`crate-lift`), a passive structure on mounts with a release event (`gap-bridge`), precision tracing (`trace-circle`), and tag-based sorting with timed releases (`sort-cargo`).
+See `docs/examples/` for complete, strict examples: locomotion (`sprint`), handling with fragile cargo (`crate-lift`), a pinned truss on mounts loaded by released objects, with joint-force and mass objectives (`gap-bridge`), precision tracing (`trace-circle`), and tag-based sorting with timed releases (`sort-cargo`).
 
 ---
 

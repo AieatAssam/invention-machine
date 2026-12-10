@@ -21,7 +21,7 @@ const driveA = (speed: number, onTime: number, offTime: number) => ({
   drive: { speed, maxTorque: 25, onTime, offTime }, load: { coulomb: 0.3, viscous: 0.1 },
 });
 const axleB = (coulomb: number) => ({
-  id: 'axle-b', kind: 'revolute' as const, a: 'ground', b: 'wheel-b', anchorA: { x: 1.3, y: 0.9 }, anchorB: { x: 0, y: 0 }, load: { coulomb, viscous: 0.3 },
+  id: 'axle-b', kind: 'revolute' as const, a: 'ground', b: 'wheel-b', anchorA: { x: 1.6, y: 0.9 }, anchorB: { x: 0, y: 0 }, load: { coulomb, viscous: 0.3 },
 });
 
 /**
@@ -38,9 +38,9 @@ export const sync: ChallengeSpec = {
   title: 'Synchronised Wheels',
   summary: 'Make a loaded wheel follow a bursty driven wheel in exact phase, using only contact to couple them.',
   description:
-    'Wheel A (left) is driven in bursts: 3 rad/s for 2 s, then it coasts for 1 s, repeatedly. Wheel B (right, 1.3 m away) carries a 1.5 N·m ' +
-    'friction load. Build a coupling in the gap between them so that B turns exactly with A: an idler wheel pressed against both rims, a chain of ' +
-    'friction rollers or any other contact drive. Either direction of B counts. Scoring: coarse RMS phase error (6 → 0.5 rad), fine RMS phase ' +
+    'Wheel A (left) is driven in bursts: 3 rad/s for 2 s, then it coasts for 1 s, repeatedly. Wheel B (right, 1.6 m away) carries a 1.5 N·m ' +
+    'friction load. Build a coupling above them (the build zone starts just above the wheel tops) so that B turns exactly with A: an idler wheel pressed against both rims, a chain of ' +
+    'friction rollers or any other contact drive. Either direction of B counts. Scoring: coarse RMS phase error (20 → 0.5 rad), fine RMS phase ' +
     'error (0.5 → 0.02 rad) and the fraction of time the two wheel speeds match within 0.1 rad/s. Wheel A must keep turning: any shortfall below an ' +
     'average of 1.5 rad/s is added to the phase error, so braking A does not help. Solved when the RMS phase error is below 0.08 rad and the speeds ' +
     'match at least 80 % of the time.',
@@ -49,28 +49,28 @@ export const sync: ChallengeSpec = {
   difficulty: 3,
   ...AUTHOR,
   visual: {
-    description: 'Two spoked wheels on ground axles 1.3 m apart, A in orange, B in teal, with index marks to compare their phase.',
-    camera: { center: { x: 0.65, y: 0.9 }, width: 3.6 },
+    description: 'Two spoked wheels on ground axles 1.6 m apart, A in orange, B in teal, with index marks to compare their phase.',
+    camera: { center: { x: 0.8, y: 1.3 }, width: 4 },
     accent: '#d35400',
   },
-  world: { bounds: { min: { x: -3, y: -2 }, max: { x: 4, y: 4 } }, gravity: { x: 0, y: -9.81 } },
+  world: { bounds: { min: { x: -3, y: -2 }, max: { x: 4.5, y: 4.5 } }, gravity: { x: 0, y: -9.81 } },
   materials: {
     ground: MAT.ground,
     orange: { friction: 0.9, restitution: 0.05, density: 1000, color: '#d35400' },
     teal: { friction: 0.9, restitution: 0.05, density: 1000, color: '#16a085' },
   },
-  terrain: [{ id: 'floor', shape: { type: 'box', width: 7, height: 1 }, pose: { x: 0.65, y: -0.5, angle: 0 }, material: 'ground' }],
-  objects: [wheel('wheel-a', 'Driven wheel A', 0, 'orange'), wheel('wheel-b', 'Loaded wheel B', 1.3, 'teal')],
+  terrain: [{ id: 'floor', shape: { type: 'box', width: 7, height: 1 }, pose: { x: 0.8, y: -0.5, angle: 0 }, material: 'ground' }],
+  objects: [wheel('wheel-a', 'Driven wheel A', 0, 'orange'), wheel('wheel-b', 'Loaded wheel B', 1.6, 'teal')],
   joints: [driveA(3, 2, 1), axleB(1.5)],
   regions: [],
   mounts: [
-    { id: 'idler', label: 'Idler bracket (midway)', on: 'ground', position: { x: 0.65, y: 0.9 }, capacity: 2 },
-    { id: 'low', label: 'Low bracket', on: 'ground', position: { x: 0.65, y: 0.3 }, capacity: 2 },
-    { id: 'high', label: 'High bracket', on: 'ground', position: { x: 0.65, y: 1.5 }, capacity: 2 },
+    { id: 'arm', label: 'Idler-arm bracket (above the gap)', on: 'ground', position: { x: 0.8, y: 2.0 }, capacity: 2 },
+    { id: 'left', label: 'Left bracket', on: 'ground', position: { x: -0.1, y: 1.6 }, capacity: 2 },
+    { id: 'right', label: 'Right bracket', on: 'ground', position: { x: 1.7, y: 1.6 }, capacity: 2 },
   ],
   build: {
-    spawn: { x: 0.65, y: 0.9, angle: 0 },
-    envelope: { min: { x: 0.32, y: 0.05 }, max: { x: 0.98, y: 1.75 } },
+    spawn: { x: 0.8, y: 1.8, angle: 0 },
+    envelope: { min: { x: -0.4, y: 1.23 }, max: { x: 2.0, y: 2.6 } },
     allowedParts: ['beam', 'plate', 'wheel', 'polygon', 'weight'],
     allowedJoints: ALL_JOINTS,
     allowedControllers: ALL_CONTROLLERS,
@@ -97,7 +97,7 @@ export const sync: ChallengeSpec = {
     stall: { label: 'Wheel A stall deficit (final)', unit: 'rad', expr: STALL },
   },
   objectives: [
-    { id: 'coarse', label: 'RMS phase error (coarse)', unit: 'rad', goal: 'minimize', weight: 1, expr: rms(ERR), normalize: { worst: 6, best: 0.5 } },
+    { id: 'coarse', label: 'RMS phase error (coarse)', unit: 'rad', goal: 'minimize', weight: 1, expr: rms(ERR), normalize: { worst: 20, best: 0.5 } },
     { id: 'fine', label: 'RMS phase error (fine)', unit: 'rad', goal: 'minimize', weight: 2, expr: rms(min(ERR, 0.5)), normalize: { worst: 0.5, best: 0.02 } },
     { id: 'speed', label: 'Fraction of time speeds match (±0.1 rad/s)', goal: 'maximize', weight: 1, expr: fractionWhere(lt(SPEED_ERR, 0.1)), normalize: { worst: 0.1, best: 0.9 } },
   ],
@@ -107,5 +107,10 @@ export const sync: ChallengeSpec = {
   difficultyLevels: [
     { id: 'jerky', label: 'Jerky driver (5 rad/s bursts of 1 s)', patch: { joints: [driveA(5, 1, 1), axleB(1.5)] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.044,
+    targetFitness: 0.088,
+    notes:
+      'Lab (nominal, 10 gens x 24): champions drop a wheel or linkage onto both rims so B is dragged along with slip. The intended answer is a gravity- or spring-loaded idler resting in the valley between the wheels (radius about 0.6 m) on a hinged arm from the idler-arm bracket.',
+  },
 };

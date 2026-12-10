@@ -1,10 +1,12 @@
 import {
-  abs, add, box, clamp, define, div, gt, iff, jp, js, lt, machineOutside, mats, meanOver, passiveBuild, pose, rig, shaft, sub, v,
+  abs, add, box, clamp, define, div, gt, iff, jp, js, lt, machineOutside, mats, meanOver, min, mul, passiveBuild, pose, rig, shaft, sub, v,
 } from './kit';
 
 const ratio = div(jp('output'), jp('input'));
 /** 1 at ratio −1, 0 at ratio 0 or ≤ −2 / ≥ 0 — zero output earns nothing. */
-const closeness = clamp(sub(1, abs(add(ratio, 1))), 0, 1);
+const rawCloseness = clamp(sub(1, abs(add(ratio, 1))), 0, 1);
+/** Scaled by how far both shafts really turned (full credit from 4 rad): a jammed pair cannot fake the ratio. */
+const closeness = mul(rawCloseness, clamp(div(min(abs(jp('output')), abs(jp('input'))), 4), 0, 1));
 /** Mean |ω_out + ω_in| relative to the input speed (0 = perfectly mirrored at every instant). */
 const slipError = iff(lt(abs(jp('output')), 3), 1, div(meanOver(abs(add(js('output'), js('input')))), meanOver(abs(js('input'))), 1));
 
@@ -70,5 +72,10 @@ export const transReverser = define({
   difficultyLevels: [
     { id: 'heavy-load', label: 'Heavy output load', patch: { joints: [...input.joints, { ...output.joints[0], load: { viscous: 6, coulomb: 8 } }] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.057,
+    targetFitness: 0.128,
+    notes:
+      'challenge-lab 10x24: 0.057 -> 0.128 (ratio objective improving, mirror error 0.88). Needs a crossed linkage or friction-wheel pair between the two hubs; no success in 10 generations.',
+  },
 });

@@ -77,5 +77,10 @@ export const civilOffCentreLoad = define({
   difficultyLevels: [
     { id: 'lean', label: 'Lean (≤ 20 kg)', patch: { build: { limits: { maxMass: 20 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.102,
+    targetFitness: 0.145,
+    notes:
+      'challenge-lab 10x24: 0.102 -> 0.145 (mean deck height objective gives the early gradient); 63% valid. No success yet.',
+  },
 });

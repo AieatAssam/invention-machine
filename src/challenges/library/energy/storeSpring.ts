@@ -75,5 +75,10 @@ export const energyStoreSpring = define({
   difficultyLevels: [
     { id: 'tight-budget', label: 'Tight budget (300 J)', patch: { build: { limits: { energyBudget: 300 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.012,
+    targetFitness: 0.074,
+    notes:
+      'challenge-lab 10x24: 0.012 -> 0.074 (peak stored ~92 J, but released before the end). No success.',
+  },
 });

@@ -92,5 +92,10 @@ export const comTrace: ChallengeSpec = {
       },
     },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.263,
+    targetFitness: 0.489,
+    notes:
+      'Lab (nominal, 10 gens x 24): zero gravity, so the machine COM moves only through internal motion. Champions are two-body linkages on the hub with an oscillating motor; true circles need two phase-shifted oscillators.',
+  },
 };

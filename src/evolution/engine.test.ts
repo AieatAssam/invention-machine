@@ -272,3 +272,40 @@ describe('engine: stagnation recovery, speciation, islands', () => {
     }
   });
 });
+
+describe('engine: lineage of the composite mutation arm', () => {
+  /** Toy ops whose composite mutate stamps a detailed label (as src/genome's mutate does). */
+  function labelledOps() {
+    const base = createToyOps({ minParts: 6, maxParts: 6, fixedTopology: true });
+    let n = 0;
+    return {
+      ...base,
+      mutate(g: Parameters<typeof base.mutate>[0], ctx: Parameters<typeof base.mutate>[1], rng: Parameters<typeof base.mutate>[2], s: number) {
+        const m = base.mutate(g, ctx, rng, s);
+        return { ...m, id: `lab-${n++}`, lineage: { parents: [g.id], generation: 0, operator: 'mutate:jitter+point' } };
+      },
+    };
+  }
+
+  for (const adaptiveMutation of [false, true]) {
+    it(`keeps the genome module's detailed operator label (adaptiveMutation=${adaptiveMutation})`, async () => {
+      const ops = labelledOps();
+      const engine = createEngine(normalizeConfig({ algorithm: 'ga', populationSize: 20, crossoverRate: 0, adaptiveMutation }), ops, TOY_CONTEXT, createSyntheticEvaluator({ problem: 'sphere', dims: 6 }));
+      await engine.init();
+      const births = [];
+      for (let g = 0; g < 4; g++) births.push(...(await engine.step()).births);
+      const labels = births.map((b) => b.operator);
+      expect(labels).toContain('mutate:jitter+point');
+      expect(labels).not.toContain('mutate');
+      for (const b of births) expect(b.operator.startsWith('mutate:') || b.operator === 'random:dedup' || b.operator === 'immigrant').toBe(true);
+    });
+  }
+
+  it('does not inherit a stale label when the operator module does not restamp lineage', async () => {
+    // plain toy ops copy the parent's lineage in mutate(): the engine must not reuse it
+    const { reports } = await run({ algorithm: 'ga', adaptiveMutation: false, crossoverRate: 0 }, 4);
+    const ops = new Set(reports.slice(1).flatMap((r) => r.births.map((b) => b.operator)));
+    expect(ops.has('mutate')).toBe(true);
+    expect([...ops].every((o) => o === 'mutate' || o === 'random:dedup' || o === 'immigrant')).toBe(true);
+  });
+});

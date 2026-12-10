@@ -108,5 +108,10 @@ export const indexing: ChallengeSpec = {
   difficultyLevels: [
     { id: 'heavy', label: 'Heavy turret (14 kg, 5 N·m)', patch: { objects: [turret(14)], joints: [axle(5)] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.061,
+    targetFitness: 0.586,
+    notes:
+      'Lab (nominal): 10 gens x 24 reached 0.153; 30 gens x 40 reached 0.586 (RMS lag 0.52 stations, all 8 stations, but locked on station only 15 % of the time) with a motorised arm that kicks one peg per turn (a crude star-wheel drive). Dwelling exactly on station needs a well-timed single-peg engagement or a sensed stop.',
+  },
 };

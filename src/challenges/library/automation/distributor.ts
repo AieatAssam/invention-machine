@@ -110,5 +110,10 @@ export const distributor: ChallengeSpec = {
     { id: 'fast-stream', label: 'Fast stream (0.8 s between balls)', patch: { events: balls.map((b, i) => ({ at: 0.3 + i * 0.8, type: 'releaseObject', object: b.id })) } },
     { id: 'passive', label: 'No motors (ball-powered flip-flop)', patch: { build: { allowMotors: false, limits: { maxMotors: 0 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.056,
+    targetFitness: 0.647,
+    notes:
+      'Lab (nominal, 10 gens x 24): static deflectors cannot split a stream evenly; champions use an oscillator-driven flap on one of the two pivots outside the stream that tips successive balls left/right. Fixed after adversarial probes: the former stream-centre mount let three welded plates score 0.667.',
+  },
 };

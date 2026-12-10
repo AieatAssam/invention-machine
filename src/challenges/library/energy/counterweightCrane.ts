@@ -76,5 +76,10 @@ export const energyCounterweightCrane = define({
       { id: 'hook', kind: 'weld', a: 'boom', b: 'hook-load', anchorA: v(1.65, -0.1), anchorB: v(0, 0.15) },
     ] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.522,
+    targetFitness: 0.74,
+    notes:
+      'challenge-lab 10x24: 0.52 -> 0.74 (55 kg counterweight, boom up; success needs <= 55 kg with the boom held). Difficulty 2: the optimisation is putting mass as far back as possible.',
+  },
 });

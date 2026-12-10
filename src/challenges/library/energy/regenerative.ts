@@ -82,5 +82,10 @@ export const energyRegenerative = define({
   success: and(gt(recovered, 0.6), gt(jp('rise'), 1.2), lt(speed('object:riser'), 0.1)),
   penalties: [],
   disqualify: [{ id: 'out-of-bounds', label: 'Machine left the site', when: machineOutside(-2.8, -0.5, 4.8, 4.8) }],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.0008,
+    targetFitness: 0.0062,
+    notes:
+      'challenge-lab 10x24: 0.0008 -> 0.006 (riser peak 0.14 m via its lug). Very weak gradient: needs a lever on a fulcrum mount that the falling weight strikes; no success.',
+  },
 });

@@ -78,5 +78,10 @@ export const transLeverPress = define({
       { id: 'press', kind: 'prismatic', a: 'ground', b: 'block', anchorA: v(0.85, 0.78), anchorB: v(0, 0), axis: v(0, 1), limits: [-0.05, 0.3], stiffness: K, rest: 0.044, damping: 400 },
     ] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.019,
+    targetFitness: 0.207,
+    notes:
+      'challenge-lab 10x24: 0.019 -> 0.21; 63% valid. Evolved levers lift the 90 kg spring-loaded block ~1-1.4 cm (success needs > 3 cm for 2 s). A hand-built lever on the far fulcrum reached 2-3 cm.',
+  },
 });

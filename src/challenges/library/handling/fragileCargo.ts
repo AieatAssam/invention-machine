@@ -1,10 +1,10 @@
 import type { ChallengeSpec, Expr } from '../../../core';
 import { ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, and, broken, inRegion, machineOutside, not, obj, outside, pick, posX, slow } from './shared';
 
-/** Progress of the crate toward the target, wiped out if it ever broke. */
+/** Progress toward the dock centre (overshooting counts against it), wiped out if the crate ever broke. */
 const progress: Expr = {
   op: 'if',
-  args: [broken('vase'), 0, { op: 'clamp', args: [{ op: 'sub', args: [posX('vase'), 1.0] }, 0, 4] }],
+  args: [broken('vase'), 0, { op: 'clamp', args: [{ op: 'sub', args: [4, { op: 'abs', args: [{ op: 'sub', args: [posX('vase'), 5.0] }] }] }, 0, 4] }],
 };
 const delivered = and(inRegion('vase', 'dock'), slow('vase', 0.05), not(broken('vase')));
 
@@ -24,8 +24,8 @@ export const fragileCargo: ChallengeSpec = {
     'A 3 kg crate of glassware sits on the floor just ahead of the machine. Deliver it 4 m down the corridor into the ' +
     'dock and bring it to rest there. The crate breaks if its acceleration (averaged over three physics steps) ever ' +
     'exceeds 18 m/s², or a single contact delivers more than 4 N·s of impulse — so no ramming, no dropping, no sudden ' +
-    'stops. A broken crate scores no progress and costs a heavy penalty. Scored on the distance the unbroken crate has ' +
-    'advanced (weight 2), the time it rests in the dock (weight 3) how quickly it first arrives (weight 1), plus a small shaping term for reaching the crate. Leaving ' +
+    'stops. A broken crate scores no progress and costs a heavy penalty. Scored on how close the unbroken crate ends to the dock ' +
+    'centre (weight 2; overshooting counts against it), the time it rests in the dock (weight 3) how quickly it first arrives (weight 1), plus a small shaping term for reaching the crate. Leaving ' +
     'the corridor disqualifies. Solved when the unbroken crate rests in the dock for 1.5 continuous seconds.',
   category: 'handling',
   tags: ['fragile', 'smooth-motion', 'mobile', 'transport'],
@@ -76,14 +76,14 @@ export const fragileCargo: ChallengeSpec = {
     ],
   },
   metrics: {
-    advance: { label: 'Unbroken advance', unit: 'm', expr: progress },
+    advance: { label: 'Closeness to dock centre (4 − |x − 5|, unbroken)', unit: 'm', expr: progress },
     broken: { label: 'Crate broken', expr: { op: 'num', args: [broken('vase')] } },
     dockTime: { label: 'Time resting in dock', unit: 's', expr: { op: 'timeWhere', args: [delivered] } },
     arrival: { label: 'First rest in dock', unit: 's', expr: { op: 'firstTime', args: [delivered] } },
     peakSpeed: { label: 'Peak crate speed', unit: 'm/s', expr: { op: 'maxOver', args: [{ op: 'speed', ref: obj('vase') }] } },
   },
   objectives: [
-    { id: 'advance', label: 'Unbroken advance', unit: 'm', goal: 'maximize', weight: 2, expr: progress, normalize: { worst: 0, best: 4 } },
+    { id: 'advance', label: 'Closeness to dock centre (unbroken)', unit: 'm', goal: 'maximize', weight: 2, expr: progress, normalize: { worst: 0, best: 4 } },
     { id: 'docked', label: 'Time resting in dock', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [delivered] }, normalize: { worst: 0, best: 8 } },
     {
       id: 'approach', label: 'Machine reaches the crate (shaping)', unit: 'm', goal: 'maximize', weight: 0.25,

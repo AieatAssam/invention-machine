@@ -49,16 +49,25 @@ export function TargetIndicator({ renderer, scene, idleFrame }: { renderer: View
     const box = boxRef.current, tag = tagRef.current;
     if (!box || !tag || !target || !renderer?.project) return;
     const out = { x: 0, y: 0 };
-    const name = target.label || (target.role === 'target' ? 'Target' : 'Checkpoint');
+    const kind = target.role === 'target' ? 'Target' : 'Checkpoint';
+    const name = target.label && target.label.toLowerCase() !== kind.toLowerCase() ? `${kind} (${target.label})` : kind;
     let lastText = '';
     const update = () => {
       const f = frameBus.latest() ?? idleFrame;
       const at = regionWorld(scene, target, f);
       const w = box.clientWidth, h = box.clientHeight;
-      if (!w || !h || !renderer.project!(at.x, at.y, out)) { tag.hidden = true; return; }
-      const m = 14;
-      const inside = out.x >= m && out.x <= w - m && out.y >= m && out.y <= h - m;
-      if (inside) { tag.hidden = true; return; }
+      // projected bounding box of the region (rotation-safe: half-diagonal for boxes)
+      const ext = target.shape.type === 'circle' ? { x: target.shape.radius, y: target.shape.radius } : (() => {
+        const c = Math.abs(Math.cos(at.angle)), s2 = Math.abs(Math.sin(at.angle)), hw = target.shape.width / 2, hh = target.shape.height / 2;
+        return { x: c * hw + s2 * hh, y: s2 * hw + c * hh };
+      })();
+      const a = { x: 0, y: 0 }, b = { x: 0, y: 0 };
+      if (!w || !h || !renderer.project!(at.x - ext.x, at.y - ext.y, a) || !renderer.project!(at.x + ext.x, at.y + ext.y, b)) { tag.hidden = true; return; }
+      const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+      const m = 6;
+      if (x1 >= m && x0 <= w - m && y1 >= m && y0 <= h - m) { tag.hidden = true; return; }
+      // aim at the point of the region's projected box nearest to the view centre
+      out.x = Math.max(x0, Math.min(x1, w / 2)); out.y = Math.max(y0, Math.min(y1, h / 2));
       // clamp onto the view's edge along the ray from the view centre
       const cx = w / 2, cy = h / 2;
       const vx = out.x - cx, vy = out.y - cy;
@@ -67,9 +76,12 @@ export function TargetIndicator({ renderer, scene, idleFrame }: { renderer: View
       const ang = Math.atan2(vy, vx);
       const mc = machineCentre(scene, f);
       const d = mc ? distanceToRegion(mc, target, at) : null;
-      const text = d === null ? name : d < 0.05 ? `${name}: reached` : `${name} ${d < 10 ? d.toFixed(1) : d.toFixed(0)} m`;
+      const text = d === null ? name : d < 0.05 ? `${name}: reached` : `${name} · ${d < 10 ? d.toFixed(1) : d.toFixed(0)} m away`;
       tag.hidden = false;
-      tag.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+      // keep the label inside the view: on the right edge it sits left of the arrow
+      const right = vx > 0;
+      tag.dataset.side = right ? 'right' : 'left';
+      tag.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)${right ? ' translateX(calc(-100% + 22px))' : ''}`;
       (tag.firstElementChild as HTMLElement).style.transform = `rotate(${ang.toFixed(3)}rad)`;
       if (text !== lastText) { lastText = text; (tag.lastElementChild as HTMLElement).textContent = text; tag.setAttribute('aria-label', `${text}, off screen`); }
     };

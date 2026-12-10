@@ -75,5 +75,10 @@ export const transReciprocator = define({
       { id: 'ram', kind: 'prismatic', a: 'ground', b: 'ram', anchorA: v(0.75, 1), anchorB: v(0, 0), axis: v(1, 0), limits: [-0.3, 0.3], load: { viscous: 120, coulomb: 60 } },
     ] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.028,
+    targetFitness: 0.95,
+    notes:
+      'challenge-lab 10x24: 0.028 -> 0.13; 30 gens x 40: 0.285, no evolved success. A hand-built slider-crank (single rod, distance joint input-pin -> ram-pin) scores 0.83-0.95 and succeeds on all variations, so the brief is solvable; evolution struggles because random genomes never bridge two mount bodies at gen 0.',
+  },
 });

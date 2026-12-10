@@ -62,4 +62,9 @@ export const expVibrobot = spec({
       pose: { x: 4, y: -0.1, angle: 0 }, motion: { type: 'oscillate', axis: { x: 0, y: 1 }, amplitude: 0.006, frequency: 8 },
     }] } },
   ],
+  reference: {
+    baselineFitness: 0.3473,
+    targetFitness: 0.6452,
+    notes: "challenge-lab GA 10x24 (no round parts): springy beam/polygon frames with a prismatic or spring element ratchet 4+ m on the shaker but flip upside down early (uprightness -0.95), so the no-tumbling success condition is not yet met.",
+  },
 });

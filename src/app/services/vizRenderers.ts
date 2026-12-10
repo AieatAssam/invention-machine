@@ -107,7 +107,6 @@ export const vizViewportFactory: ViewportRendererFactory = (host, opts) => {
     return v;
   };
   let vp = make();
-  if (typeof location !== 'undefined' && location.search.includes('debugvp')) (globalThis as Record<string, unknown>).__imvp = () => vp;
 
   /** Replace the renderer (2D ↔ 3D or after degrading), carrying scene, frame, overlays and selection over. */
   const swap = (next: Level) => {

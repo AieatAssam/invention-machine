@@ -88,5 +88,10 @@ export const transCrankLift = define({
     { id: 'heavy-world', label: 'Heavy world (g = 16 m/s²)', patch: { world: { gravity: { x: 0, y: -16 } } } },
     { id: 'lean', label: 'Lean mechanism (≤ 4 parts, ≤ 8 kg)', patch: { build: { limits: { maxParts: 4, maxMass: 8 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.0012,
+    targetFitness: 0.6,
+    notes:
+      'challenge-lab 10 gens x 24 (GA): gen-0 best 0.001 -> 0.60 (peak lift reached, not yet the held/stroke counts); 83% of random genomes valid; no success yet. Empty machine is invalid. Intended solution: a crank on the input hub with a connecting rod (distance joint) to the lift pin.',
+  },
 });

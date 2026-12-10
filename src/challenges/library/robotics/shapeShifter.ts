@@ -67,4 +67,9 @@ export const roboShapeShifter = spec({
     { id: 'higher', label: 'Higher mark (2.2 m)', patch: { success: heldFor(2, and(past, ge(M('maxY'), 2.2))) } },
     { id: 'lean', label: 'Lean build (≤ 25 kg, 3 motors)', patch: { build: { limits: { maxMass: 25, maxMotors: 3 } } } },
   ],
+  reference: {
+    baselineFitness: 0.0745,
+    targetFitness: 0.4,
+    notes: "challenge-lab GA 30x40: low wheeled crawlers get through the 50 cm passage; none has yet learned to erect a mast to 1.7 m (reach objective stays 0) — the reconfiguration step is the hard part.",
+  },
 });

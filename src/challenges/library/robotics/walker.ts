@@ -64,4 +64,9 @@ export const roboWalker = spec({
     { id: 'two-motors', label: 'Two motors only', patch: { build: { limits: { maxMotors: 2 } } } },
     { id: 'tall', label: 'Tall walker (COM ≥ 55 cm to succeed)', patch: { success: and(ge(progress, 8), ge(stance, 0.55)) } },
   ],
+  reference: {
+    baselineFitness: 0.1826,
+    targetFitness: 0.2936,
+    notes: "challenge-lab GA 10x24: sprawling multi-beam linkages with 3-4 motorised hinges shuffle forward ~5-6 m but drag the body (COM ~10 cm); carrying the body high is the open problem.",
+  },
 });

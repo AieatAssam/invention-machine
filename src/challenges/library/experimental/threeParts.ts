@@ -54,4 +54,9 @@ export const expThreeParts = spec({
   difficultyLevels: [
     { id: 'two-parts', label: 'Two parts, one joint', patch: { build: { limits: { maxParts: 2, maxJoints: 1 } } } },
   ],
+  reference: {
+    baselineFitness: 0.008,
+    targetFitness: 0.1633,
+    notes: "challenge-lab GA 10x24: plate + motorised wheel (2 parts) drives to the first 12 cm curb and stalls; a larger wheel or a 3-part flipper is needed.",
+  },
 });

@@ -50,6 +50,7 @@ export interface RunRecord {
   algorithm: AlgorithmId;
   seed: number;
   curve: CurvePoint[];
+  /** Best-ever fitness at the end of the run, or after ≤ evaluationBudget evaluations when a budget is set. */
   finalBest: number;
   evaluations: number;
   success: boolean;
@@ -122,8 +123,17 @@ export async function compareAlgorithms(opts: CompareOptions): Promise<Compariso
       }
       const last = curve[curve.length - 1];
       const state = engine.getState();
-      const success = opts.successThreshold !== undefined ? last.best >= opts.successThreshold : evaluationsToSuccess !== null || !!state.bestEver?.result.score.success;
-      list.push({ algorithm, seed, curve, finalBest: last.best, evaluations: last.evaluations, success, evaluationsToSuccess });
+      // With an evaluation budget, score best-so-far after ≤ budget evaluations: the last
+      // generation may overshoot the budget by up to one batch, which would favour
+      // algorithms with large batches.
+      const budget = opts.evaluationBudget;
+      const finalBest = budget !== undefined ? bestAt(curve, budget) : last.best;
+      const success = opts.successThreshold !== undefined
+        ? finalBest >= opts.successThreshold
+        : budget !== undefined
+          ? evaluationsToSuccess !== null && evaluationsToSuccess <= budget
+          : evaluationsToSuccess !== null || !!state.bestEver?.result.score.success;
+      list.push({ algorithm, seed, curve, finalBest, evaluations: last.evaluations, success, evaluationsToSuccess });
       runsDone++;
     }
     runs.set(algorithm, list);

@@ -55,4 +55,9 @@ export const expHighGravity = spec({
     { id: 'five-g', label: 'Crushing (5 g)', patch: { world: { gravity: { x: 0, y: -49 } } } },
     { id: 'weak', label: 'Weak motors (70 N·m)', patch: { build: { limits: { maxMotorTorque: 70 } } } },
   ],
+  reference: {
+    baselineFitness: 0.0383,
+    targetFitness: 0.3757,
+    notes: "challenge-lab GA 10x24: heavy, low, many-part frames with cams and motorised hinges grind forward ~7 m at 3 g; a 2-wheel cart with 0.3 m wheels completes 10 m.",
+  },
 });

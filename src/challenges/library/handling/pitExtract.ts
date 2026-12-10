@@ -97,6 +97,10 @@ export const pitExtract: ChallengeSpec = {
     { id: 'slippery', label: 'Low-grip yard (friction 0.45)', patch: { materials: { ground: { friction: 0.45 } } } },
     { id: 'weak', label: 'Weak drives (120 N·m, 500 W)', patch: { build: { limits: { maxMotorTorque: 120, maxPower: 500 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.008,
+    targetFitness: 0.385,
+    notes: 'GA 20 gen × 32: a rocking lever/catapult scoops the sack out of the pit onto the near rim; moving it on to the far rim is not yet found.',
+  },
 };
 

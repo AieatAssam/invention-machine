@@ -30,7 +30,7 @@ export const twoControls: ChallengeSpec = {
     'lever is pulled and later the button is pressed, without the button ever being pressed first.',
   category: 'dexterity',
   tags: ['sequence', 'controls', 'ordering', 'world-joint', 'anchored'],
-  difficulty: 3,
+  difficulty: 2,
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
@@ -112,5 +112,9 @@ export const twoControls: ChallengeSpec = {
       { id: 'button-slide', kind: 'prismatic', a: 'ground', b: 'button', anchorA: { x: 0.95, y: 0.33 }, anchorB: { x: 0, y: 0 }, axis: { x: 1, y: 0 }, limits: [0, 0.15], stiffness: 300, damping: 4, rest: 0 },
     ] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.167,
+    targetFitness: 0.961,
+    notes: 'GA 20 gen × 32: a 7-part motorised linkage (three motors, wheels and beams) on the central mount sweeps left to tip the lever (t = 2.4 s) and then right to press the button (t = 4.3 s), never pressing the button first. Solved on the nominal condition.',
+  },
 };

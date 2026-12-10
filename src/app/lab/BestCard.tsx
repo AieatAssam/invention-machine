@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { fmtFit, fmtSi, isDisqualified, shortId } from '../format';
 import { useRenderers, useServices } from '../services/context';
+import { editInWorkshop, editorAvailable } from '../state/editorBridge';
 import { saveToGallery } from '../state/labActions';
 import { selectChallenge, selectFeatured, useLab } from '../state/labStore';
 import { analyse } from './explain';
@@ -13,6 +14,7 @@ export function BestCard() {
   const setFollowBest = useLab((s) => s.setFollowBest);
   const pinned = useLab((s) => (ind ? s.pinned.includes(ind.genome.id) : false));
   const togglePin = useLab((s) => s.togglePin);
+  const experimentId = useLab((s) => s.experimentId);
   const services = useServices();
   const { mini } = useRenderers();
   const [saving, setSaving] = useState(false);
@@ -46,6 +48,12 @@ export function BestCard() {
         </button>
         <button type="button" className="btn btn--sm" aria-pressed={pinned} onClick={() => togglePin(ind.genome.id)}><Icon name="pin" />{pinned ? 'Pinned' : 'Pin'}</button>
         {!isBest && <button type="button" className="btn btn--sm" onClick={() => setFollowBest(true)}><Icon name="trophy" />Show best</button>}
+        {editorAvailable() && (
+          <button type="button" className="btn btn--sm" title="Open this design in the Invention Workshop to edit it by hand; from there you can send it back into evolution"
+            onClick={() => void editInWorkshop(ind.genome, spec?.id ?? null, 'lab', { experiment: experimentId ?? undefined, label: ind.genome.name ?? `candidate ${shortId(ind.genome.id)}` })}>
+            <Icon name="workshop" />Edit in workshop
+          </button>
+        )}
       </div>
 
       {!a.rejected && (

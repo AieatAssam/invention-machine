@@ -73,5 +73,10 @@ export const energyEfficientLift = define({
   difficultyLevels: [
     { id: 'heavy', label: 'Heavy payload (50 kg)', patch: { objects: [{ id: 'payload', label: 'Payload (50 kg)', body: 'dynamic', material: 'steel', mass: 50, shapes: PAYLOAD_SHAPES, pose: pose(1.2, 0.15), tags: ['load'] }] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.0009,
+    targetFitness: 0.013,
+    notes:
+      'challenge-lab 10x24: 0.0009 -> 0.013 (peak lift 0.1 m). Weak gradient: the payload lug gives contact-based lifting, but a ground-anchored motorised arm has to be found first.',
+  },
 });

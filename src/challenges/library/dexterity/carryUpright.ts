@@ -18,8 +18,8 @@ export const carryUpright: ChallengeSpec = {
   title: 'Keep It Upright',
   summary: 'Move a tall, slender bottle 2.8 m across the floor without ever tipping it past 0.5 rad.',
   description:
-    'A 2 kg bottle, 0.9 m tall and only 0.12 m wide, stands on the floor in front of a free-roaming machine (no anchors). ' +
-    'Move it into the target zone 2.8 m away and leave it standing there. If its tilt ever exceeds 0.5 rad it counts as ' +
+    'A 2 kg bottle, 0.9 m tall with a 0.2 m wide base and a slender 0.1 m neck, stands on the floor in front of a free-roaming machine (no anchors). ' +
+    'Move it into the target zone 2.8 m away (push low, or carry it) and leave it standing there. If its tilt ever exceeds 0.5 rad it counts as ' +
     'toppled: the progress score drops to zero for the rest of the run and a penalty applies. Scored on the distance the ' +
     'never-toppled bottle has moved (weight 3) and the time it stands still and upright (tilt < 0.15 rad) in the target ' +
     'zone (weight 2), plus a small shaping term for the machine reaching the bottle. Leaving the arena disqualifies. Solved when the ' +
@@ -40,7 +40,7 @@ export const carryUpright: ChallengeSpec = {
     { id: 'floor', shape: { type: 'box', width: 13, height: 1 }, pose: { x: 1.5, y: -0.5, angle: 0 }, material: 'concrete' },
   ],
   objects: [
-    { id: 'bottle', label: 'Bottle (2 kg, 0.9 m)', body: 'dynamic', material: 'glass', mass: 2, shapes: [{ type: 'box', width: 0.12, height: 0.9 }], pose: { x: 1.0, y: 0.45, angle: 0 }, tags: ['cargo'] },
+    { id: 'bottle', label: 'Bottle (2 kg, 0.9 m)', body: 'dynamic', material: 'glass', mass: 2, shapes: [{ type: 'box', width: 0.2, height: 0.24, offset: { x: 0, y: -0.33, angle: 0 } }, { type: 'box', width: 0.1, height: 0.66, offset: { x: 0, y: 0.12, angle: 0 } }], pose: { x: 1.0, y: 0.45, angle: 0 }, tags: ['cargo'] },
   ],
   joints: [],
   regions: [

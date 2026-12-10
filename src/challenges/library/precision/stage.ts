@@ -95,5 +95,10 @@ export const stage: ChallengeSpec = {
     { id: 'micron', label: 'Tight tolerance (±1 mm)', patch: { success: { op: 'and', args: [heldFor(3, lt(ERR, 0.001)), lt(ERR, 0.001)] } } },
     { id: 'slippery', label: 'Low-friction rail (4 N)', patch: { joints: [{ id: 'stage-rail', kind: 'prismatic', a: 'ground', b: 'carriage', anchorA: { x: 1.0, y: 0.62 }, anchorB: { x: 0, y: 0 }, axis: { x: 1, y: 0 }, limits: [-0.3, 1.9], load: { coulomb: 4, viscous: 4 } }] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.017,
+    targetFitness: 0.124,
+    notes:
+      'Lab (nominal, 10 gens x 24): champions are motorised levers that shove the carriage; the fine/hold terms need a sensed stop or a closed loop on a distance sensor and were not reached in short runs.',
+  },
 };

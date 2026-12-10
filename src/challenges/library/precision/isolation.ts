@@ -113,5 +113,10 @@ export const isolation: ChallengeSpec = {
   difficultyLevels: [
     { id: 'low-rumble', label: 'Low rumble (2.5 Hz, 15 mm)', patch: { objects: [table(0.015, 2.5), { id: 'instrument', label: 'Instrument (3 kg)', body: 'dynamic', material: 'instrument', mass: 3, shapes: [{ type: 'box', width: 0.4, height: 0.15 }], pose: { x: 0, y: 1.75, angle: 0 }, tags: ['payload'] }] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.148,
+    targetFitness: 0.234,
+    notes:
+      'Lab (nominal, 10 gens x 24): a rigid stand transmits ~0.13 m/s RMS (scored 0 on the main term); partial credit for carrying the instrument high. Real isolation needs a soft spring + damper stage with a natural frequency well below 5 Hz.',
+  },
 };

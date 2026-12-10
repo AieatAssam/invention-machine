@@ -75,5 +75,10 @@ export const civilFoldingMast = define({
       { id: 'reach', label: 'Reach height', role: 'target', shape: { type: 'box', width: 1.6, height: 0.2 }, pose: pose(0, 3) },
     ] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.034,
+    targetFitness: 0.075,
+    notes:
+      'challenge-lab 10x24: 0.034 -> 0.075 (peak deployed height 0.59 m of 2.5 m). Requires a timed motor sequence to raise then fold; no success in 10 generations.',
+  },
 });

@@ -123,5 +123,10 @@ export const spacing: ChallengeSpec = {
       { id: 'on-takt', label: 'Fraction of time on schedule', goal: 'maximize', weight: 1, expr: fractionWhere(eq(DELIVERED, dueFor(1.0), 0.1)), normalize: { worst: 0.5, best: 0.97 } },
     ], success: and(ge(DELIVERED, N), ge(fractionWhere(eq(DELIVERED, dueFor(1.0), 0.1)), 0.9)) } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.182,
+    targetFitness: 0.479,
+    notes:
+      'Lab (nominal, 10 gens x 24): an empty hopper scores some schedule credit early on; champions are oscillating gates whose period evolves towards the 1.5 s takt so balls leave one at a time.',
+  },
 };

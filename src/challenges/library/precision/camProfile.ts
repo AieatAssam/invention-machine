@@ -108,5 +108,10 @@ export const camProfile: ChallengeSpec = {
       { id: 'rms', label: 'RMS lift error', unit: 'm', goal: 'minimize', weight: 3, expr: rms(abs(sub(Q, profile(LIFT, 1)))), normalize: { worst: 0.13, best: 0.005 } },
     ], success: lt(rms(abs(sub(Q, profile(LIFT, 1)))), 0.012) } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.009,
+    targetFitness: 0.252,
+    notes:
+      'Lab: 10 gens x 24 only reached 0.016; 30 gens x 40 reached 0.252 with a motor-driven crank under the follower that lifts it once per turn. Matching the dwells needs a shaped cam or a sequence-controlled lever.',
+  },
 };

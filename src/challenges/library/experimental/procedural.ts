@@ -64,4 +64,9 @@ export const expProcedural = spec({
   difficultyLevels: [
     { id: 'legged', label: 'No round parts', patch: { build: { allowedParts: ['beam', 'plate', 'polygon'], allowGears: false } } },
   ],
+  reference: {
+    baselineFitness: 0.0875,
+    targetFitness: 0.1927,
+    notes: "challenge-lab GA 10x24 (nominal course): cam + beam crawlers with three motorised joints cover ~6 m; a 2-wheel cart clears the nominal course, robust (8-course) evaluation is the real test.",
+  },
 });

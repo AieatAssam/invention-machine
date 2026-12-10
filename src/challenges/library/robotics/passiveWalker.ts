@@ -12,7 +12,9 @@ function incline(deg: number): TerrainSpec[] {
 }
 const upright = meanOver(M('uprightness'));
 /** Distance that only counts while the main body stays steady: tumbling / rolling bodies earn nothing here. */
-const walked = mul(progress, clamp(div(sub(upright, 0.2), 0.5), 0, 1));
+/** Steps: rising edges of "exactly one part on the ground" (double → single support). A rigid slider or roller never changes support. */
+const steps = { op: 'eventCount', args: [{ op: 'eq', args: [M('groundContacts'), 1], tol: 0.1 }] };
+const walked = mul(progress, clamp(div(sub(upright, 0.2), 0.5), 0, 1), clamp(div(steps, 10), 0, 1));
 
 export const roboPassiveWalker = spec({
   id: 'robo-passive-walker',
@@ -24,10 +26,11 @@ export const roboPassiveWalker = spec({
     'are forbidden (beams, plates, polygons; hinges, sliders, welds, springs and links allowed). The slope is 4° — too ' +
     'shallow for anything to slide, so the machine has to rock and step. A gentle 20 N·s nudge starts it moving at t = 0. ' +
     'Score: distance travelled down the slope by the whole machine (smaller of the advance of the rearmost point and of the ' +
-    'centre of mass), distance covered with a steady torso (zero for a body that tumbles or rolls), and how upright the main ' +
+    'centre of mass), distance covered with a steady torso while actually stepping (zero for a body that tumbles, rolls or slides without ' +
+    'changing its ground support; full credit needs ≥ 10 steps, counted as changes from several to exactly one part on the ground), and how upright the main ' +
     '(heaviest) body stays, scaled by distance so that standing still earns nothing. The machine must weigh at least 10 kg so ' +
     'the start nudge cannot simply launch it, and no part may ever exceed 4 m/s (no runaway rolling). Solved after 8 m with the main ' +
-    'body averaging uprightness ≥ 0.6 and no part faster than 4 m/s. Variations change the slope friction and the size of the nudge.',
+    'body averaging uprightness ≥ 0.6, at least 10 steps and no part faster than 4 m/s. Variations change the slope friction and the size of the nudge.',
   category: 'robotics',
   tags: ['passive', 'walking', 'no-motors', 'gravity'],
   difficulty: 4,
@@ -55,6 +58,8 @@ export const roboPassiveWalker = spec({
     distance: { label: 'Distance down the slope', unit: 'm', expr: progress },
     upright: { label: 'Mean uprightness of the main body', expr: upright },
     meanSpeed: { label: 'Mean speed', unit: 'm/s', expr: div(progress, { op: 'const', name: 'duration' }) },
+    steps: { label: 'Steps (double → single support)', expr: steps },
+    maxSpeed: { label: 'Fastest part speed', unit: 'm/s', expr: M('maxSpeed') },
     descent: { label: 'Height lost', unit: 'm', expr: { op: 'neg', args: [{ op: 'delta', args: [M('comY')] }] } },
   },
   objectives: [
@@ -62,7 +67,7 @@ export const roboPassiveWalker = spec({
     { id: 'walked', label: 'Distance with a steady torso', unit: 'm', goal: 'maximize', weight: 2, expr: walked, normalize: { worst: 0, best: 12 } },
     { id: 'posture', label: 'Steady torso (× fraction of 8 m)', goal: 'maximize', weight: 1.5, expr: mul(upright, clamp(div(progress, 8), 0, 1)), normalize: { worst: 0, best: 1 } },
   ],
-  success: and(ge(progress, 8), ge(upright, 0.6), le(M('maxSpeed'), 4)),
+  success: and(ge(progress, 8), ge(upright, 0.6), ge(steps, 10), le(M('maxSpeed'), 4)),
   disqualify: [leftWorld(), launched(2)],
   difficultyLevels: [
     { id: 'shallow', label: 'Shallower slope (2.5°)', patch: { terrain: incline(2.5) } },

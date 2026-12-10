@@ -103,5 +103,10 @@ export const corner: ChallengeSpec = {
     { id: 'deep-shelf', label: 'Parcel 1.4 m from the edge (deep shelf)', patch: { objects: [{ id: 'parcel', label: 'Parcel (3 kg, fragile)', body: 'dynamic', material: 'cargo', mass: 3, shapes: [{ type: 'box', width: 0.3, height: 0.24 }], pose: { x: 0.6, y: 1.32, angle: 0 }, tags: ['cargo'], fragile: { maxImpulse: 6 } }] } },
     { id: 'eggshell', label: 'Eggshell parcel (3 N·s)', patch: { objects: [{ id: 'parcel', label: 'Parcel (3 kg, very fragile)', body: 'dynamic', material: 'cargo', mass: 3, shapes: [{ type: 'box', width: 0.3, height: 0.24 }], pose: { x: 1.4, y: 1.32, angle: 0 }, tags: ['cargo'], fragile: { maxImpulse: 3 } }] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.011,
+    targetFitness: 0.124,
+    notes:
+      'Lab (nominal, 10 gens x 24): delivery is zeroed if the parcel cracks, so champions are slow pushers/levers that nudge the parcel off the ledge rather than flinging it; resting on the pad was not reached in short runs.',
+  },
 };

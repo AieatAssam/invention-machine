@@ -33,7 +33,7 @@ export const irregularLift: ChallengeSpec = {
     'leaving it disqualifies. Solved when the bracket is held lifted and level for 3 continuous seconds.',
   category: 'handling',
   tags: ['lifting', 'irregular', 'balance', 'anchored'],
-  difficulty: 3,
+  difficulty: 4,
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
@@ -108,5 +108,9 @@ export const irregularLift: ChallengeSpec = {
     { id: 'heavy', label: 'Heavier world (g = 13 m/s²)', patch: { world: { gravity: { x: 0, y: -13 } } } },
     { id: 'strict', label: 'Strict level (tilt from a 2-motor budget)', patch: { build: { limits: { maxMotors: 2, maxPower: 700 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.052,
+    targetFitness: 0.197,
+    notes: 'GA 20 gen × 32: levers wedge under the bracket and raise it to ~0.5 m, but it tilts (0.95 rad) because the knob end is heavier. A level hold needs two lift points or a cradle placed under the centre of mass.',
+  },
 };

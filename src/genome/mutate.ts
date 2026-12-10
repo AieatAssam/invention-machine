@@ -342,10 +342,17 @@ const splitBeam: RawOp = (g, ctx, rng) => {
 
 const addJoint: RawOp = (g, ctx, rng) => {
   if (g.parts.length < 2 || g.joints.length >= effectiveLimits(ctx).maxJoints) return false;
+  // Only join parts that are not already directly joined: a second joint between
+  // the same two parts is a redundant constraint (wasted solver effort, inflated
+  // loop counts), not a new closed kinematic loop.
+  const joined = new Set<string>();
+  for (const j of g.joints) {
+    if (isPartRef(j.a) && isPartRef(j.b)) { joined.add(`${j.a.part}|${j.b.part}`); joined.add(`${j.b.part}|${j.a.part}`); }
+  }
   let best: { p: PartGene; q: PartGene; ap: Vec2; W: Vec2; d: number } | null = null;
   for (let t = 0; t < 8; t++) {
     const p = rng.pick(g.parts), q = rng.pick(g.parts);
-    if (p === q) continue;
+    if (p === q || joined.has(`${p.id}|${q.id}`)) continue;
     const ap = rng.pick(attachmentPoints(p));
     const W = toWorld(p, ap);
     const qq = projectOntoPart(q, toLocal(q, W));
@@ -436,7 +443,16 @@ const rewireJoint: RawOp = (g, ctx, rng) => {
     j[key] = { x: 0, y: 0 };
     return true;
   }
-  const cands = g.parts.filter((p) => !(isPartRef(otherRef) && otherRef.part === p.id) && !(isPartRef(j[side]) && (j[side] as { part: string }).part === p.id));
+  // parts already joined directly to the other end would make this joint redundant (parallel)
+  const neighbours = new Set<string>();
+  if (isPartRef(otherRef)) {
+    for (const x of g.joints) {
+      if (x === j || !isPartRef(x.a) || !isPartRef(x.b)) continue;
+      if (x.a.part === otherRef.part) neighbours.add(x.b.part);
+      if (x.b.part === otherRef.part) neighbours.add(x.a.part);
+    }
+  }
+  const cands = g.parts.filter((p) => !(isPartRef(otherRef) && otherRef.part === p.id) && !(isPartRef(j[side]) && (j[side] as { part: string }).part === p.id) && !neighbours.has(p.id));
   if (!cands.length) return false;
   const p = rng.pick(cands);
   const ap = rng.pick(attachmentPoints(p));

@@ -265,7 +265,58 @@ export class LabViewport {
     this.buildScene(scene);
     this.fittedOnce = false;
     this.envLaid = false;
+    this.warmPrograms();
     this.invalidate();
+  }
+
+  /**
+   * Compile the shader programs the new scene needs one at a time, in separate tasks, before
+   * the first draw. Under software GL a single first render that compiles everything blocks the
+   * main thread for seconds; per-program slices keep each task short. No-op once programs exist.
+   */
+  private warming = 0;
+  private warmPrograms(): void {
+    if (!this.renderer || this.disposed) return;
+    const token = ++this.warming;
+    const props = this.renderer.properties;
+    const seen = new Set<string>();
+    const todo: THREE.Object3D[] = [];
+    this.root.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (!m || Array.isArray(m)) return;
+      const key = `${m.type}|${(o as THREE.Mesh).isMesh ? 'm' : (o as THREE.LineSegments).isLineSegments ? 's' : (o as THREE.Line).isLine ? 'l' : (o as THREE.Points).isPoints ? 'p' : 'o'}|${o.receiveShadow}|${m.transparent}|${(m as THREE.MeshBasicMaterial).vertexColors}|${m.side}|${m.uuid}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      if (props.get(m) && (props.get(m) as { currentProgram?: unknown }).currentProgram) return;
+      todo.push(o);
+    });
+    if (!todo.length) { this.warming = 0; return; }
+    const scratch = new THREE.Scene();
+    const step = () => {
+      if (token !== this.warming || this.disposed || this.lost) return;
+      const t0 = performance.now();
+      // compile until ~40 ms of work, then yield
+      while (todo.length && performance.now() - t0 < 40) {
+        const o = todo.shift()!;
+        const mat = (o as THREE.Mesh).material as THREE.Material;
+        const proxy = (o as THREE.Mesh).isMesh ? new THREE.Mesh((o as THREE.Mesh).geometry, mat)
+          : (o as THREE.LineSegments).isLineSegments ? new THREE.LineSegments((o as THREE.Line).geometry, mat)
+            : (o as THREE.Line).isLine ? new THREE.Line((o as THREE.Line).geometry, mat) : null;
+        if (!proxy) continue;
+        proxy.receiveShadow = o.receiveShadow; proxy.castShadow = o.castShadow;
+        scratch.add(proxy);
+        try {
+          this.renderer.compile(scratch, this.rig.camera, this.root);
+          // force the synchronous link/uniform query now, inside this slice
+          const prog = (props.get(mat) as { currentProgram?: { getUniforms(): unknown } }).currentProgram;
+          prog?.getUniforms();
+        } catch { /* a failed compile surfaces on the real render */ }
+        scratch.remove(proxy);
+      }
+      if (todo.length) setTimeout(step, 0);
+      else { this.warming = 0; this.invalidate(); }
+    };
+    setTimeout(step, 0);
   }
 
   getScene(): SceneDescription | null { return this.scene; }
@@ -559,8 +610,8 @@ export class LabViewport {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.applyQuality();
     this.softwareGL = detectSoftwareGL(this.renderer);
+    this.applyQuality();
     this.applyLightRig();
     const onLost = (e: Event) => {
       e.preventDefault(); this.lost = true;
@@ -603,7 +654,9 @@ export class LabViewport {
     if (this.envMode === 'off') return false;
     if (this.envMode === 'on') return true;
     if (this.quality === 'low') return false;
-    return !this.softwareGL || this.quality === 'high';
+    // On software GL, adding an environment recompiles every standard material (seconds of main-thread
+    // time under SwiftShader); the brighter hemisphere + fill rig looks close enough.
+    return !this.softwareGL;
   }
 
   /** Light rig: brighter hemisphere + front fill stand in for the environment map until (unless) it exists. */
@@ -645,7 +698,9 @@ export class LabViewport {
     this.keyLight.castShadow = q.shadows;
     this.shadowCatcher.visible = q.shadows;
     if (q.shadows) {
-      this.keyLight.shadow.mapSize.set(q.map, q.map);
+      // software GL renders the shadow pass on the CPU: a 1024² map is ~4× cheaper than 2048²
+      const size = this.softwareGL ? Math.min(q.map, 1024) : q.map;
+      this.keyLight.shadow.mapSize.set(size, size);
       this.keyLight.shadow.map?.dispose();
       this.keyLight.shadow.map = null;
     }
@@ -658,6 +713,8 @@ export class LabViewport {
   private renderFrame = (now: number): void => {
     this.raf = 0;
     if (this.disposed || this.lost) return;
+    // nothing to show before the first scene; the first draw waits for the sliced shader warm-up (it re-invalidates)
+    if (!this.scene || this.warming) return;
     if (typeof document !== 'undefined' && document.hidden) return;
     const dt = this.lastNow ? Math.min(0.05, (now - this.lastNow) / 1000) : 1 / 60;
     this.lastNow = now;

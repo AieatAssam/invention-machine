@@ -10,21 +10,23 @@ export function Switch({ checked, onChange, label, disabled, hint }: { checked: 
 }
 
 export function Segmented<T extends string>({ value, options, onChange, label, block, disabled }: {
-  value: T; options: { value: T; label: ReactNode; title?: string }[]; onChange: (v: T) => void; label: string; block?: boolean; disabled?: boolean;
+  value: T; options: { value: T; label: ReactNode; title?: string; disabled?: boolean }[]; onChange: (v: T) => void; label: string; block?: boolean; disabled?: boolean;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKey = (e: KeyboardEvent, i: number) => {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
     if (!d) return;
     e.preventDefault();
-    const n = (i + d + options.length) % options.length;
+    let n = i;
+    for (let k = 0; k < options.length; k++) { n = (n + d + options.length) % options.length; if (!options[n].disabled) break; }
+    if (options[n].disabled) return;
     onChange(options[n].value); refs.current[n]?.focus();
   };
   return (
     <div role="radiogroup" aria-label={label} className={`seg${block ? ' seg--block' : ''}`}>
       {options.map((o, i) => (
         <button key={o.value} ref={(el) => { refs.current[i] = el; }} type="button" role="radio" aria-checked={o.value === value} tabIndex={o.value === value ? 0 : -1}
-          title={o.title} disabled={disabled} onClick={() => onChange(o.value)} onKeyDown={(e) => onKey(e, i)}>{o.label}</button>
+          title={o.title} disabled={disabled || o.disabled} onClick={() => onChange(o.value)} onKeyDown={(e) => onKey(e, i)}>{o.label}</button>
       ))}
     </div>
   );

@@ -1,10 +1,13 @@
 import {
-  abs, and, box, clamp, define, div, fractionInRegion, gt, iff, jp, js, lt, machineOutside, mats, maxOver, meanOver, min, passiveBuild, pose, rig, shaft, sub, v,
+  abs, and, box, clamp, define, div, fractionInRegion, gt, iff, jp, js, lt, machineOutside, mats, maxOver, meanOver, min, mul, passiveBuild, pose, rig, shaft, sub, v,
 } from './kit';
 
 const ratio = div(jp('output'), jp('input'));
 /** |ratio| close to 1 (either direction); 0 when the output does not move. */
-const transfer = clamp(sub(1, abs(sub(abs(ratio), 1))), 0, 1);
+const rawTransfer = clamp(sub(1, abs(sub(abs(ratio), 1))), 0, 1);
+/** Scaled by how far both shafts actually turned (a jammed input makes the ratio meaningless): full credit from 6 rad on. */
+const turned = clamp(div(min(abs(jp('output')), abs(jp('input'))), 6), 0, 1);
+const transfer = mul(rawTransfer, turned);
 const mismatch = iff(lt(abs(jp('output')), 3), 1, div(meanOver(abs(sub(abs(js('output')), abs(js('input'))))), meanOver(abs(js('input'))), 1));
 
 const input = shaft({ id: 'input', x: 0, y: 0.6, radius: 0.1, mass: 3, pin: 0.15, pinAngle: Math.PI / 2, drive: { speed: 1.5, maxTorque: 120 }, label: 'Input' });
@@ -75,5 +78,10 @@ export const transAroundObstacle = define({
       { id: 'wall', label: 'Wall', shape: box(0.2, 1.6), pose: pose(0.8, 0.8), material: 'concrete' },
     ] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.175,
+    targetFitness: 0.233,
+    notes:
+      'challenge-lab 10x24: 0.175 -> 0.233; 58% valid (the wall leaves little room). See 30x40 run in the final report.',
+  },
 });

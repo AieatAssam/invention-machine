@@ -68,5 +68,10 @@ export const energyCostOfTransport = define({
     { id: 'heavy', label: 'Heavy payload class (≥ 30 kg)', patch: { build: { limits: { minMass: 30 } } } },
     { id: 'legs-only', label: 'No wheels', patch: { build: { allowedParts: ['beam', 'plate', 'polygon', 'weight', 'cam'] } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.427,
+    targetFitness: 0.67,
+    notes:
+      'challenge-lab 10x24: 0.427 -> 0.670; random wheeled machines cover 8 m easily, so scoring is dominated by cost of transport (gen-0 COT ~0.15, success needs <= 0.08).',
+  },
 });

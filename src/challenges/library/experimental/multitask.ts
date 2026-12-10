@@ -67,4 +67,9 @@ export const expMultitask = spec({
       success: and(crateParked, and(ge(M('minY'), 0.47), ge(M('minX'), STEP_X + 0.05))),
     } },
   ],
+  reference: {
+    baselineFitness: 0.1239,
+    targetFitness: 0.3214,
+    notes: "challenge-lab GA 10x24: heavy wheeled pushers shove the crate to ~1 m short of the bay and stop; none yet climbs the step afterwards — the generalist trade-off shows.",
+  },
 });

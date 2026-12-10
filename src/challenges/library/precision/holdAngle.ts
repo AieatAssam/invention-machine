@@ -1,6 +1,6 @@
 import type { ChallengeSpec, Expr } from '../../../core';
 import {
-  ALL_CONTROLLERS, ALL_JOINTS, AUTHOR, MAT, abs, and, fractionWhere, ge, iff, jointPos, touching, lt, machineOutside, maxOver, min, rms, sub, time,
+  ALL_CONTROLLERS, ALL_JOINTS, AUTHOR, MAT, abs, and, fractionWhere, ge, iff, jointPos, meanOver, clamp, lt, machineOutside, maxOver, min, rms, sub, time,
 } from '../automation/kit';
 
 const Q: Expr = jointPos('vane-axle');
@@ -17,7 +17,7 @@ const gusts = (down: number, up: number) => [
 
 /**
  * Hold an angle against gravity and disturbances. A heavy, off-centre vane
- * hangs on a pivot (it rests on its lower stop at −0.6 rad). The machine
+ * hangs on a pivot (it starts level and, unsupported, falls to its lower stop at −1.2 rad). The machine
  * below it must set it level, then raise it to 0.7 rad, then lower it to
  * 0.2 rad on a fixed schedule, rejecting three gust forces along the way.
  * Two RMS ranges (coarse, fine) give a gradient from "props it somewhere"
@@ -29,9 +29,9 @@ export const holdAngle: ChallengeSpec = {
   title: 'Hold the Vane',
   summary: 'Set a heavy pivoted vane to three angles on schedule and hold each within 0.03 rad through gusts.',
   description:
-    'A 4 kg vane hangs on a pivot 1.1 m above the floor and rests on its lower stop at −0.6 rad. Your machine, built in the bay to the left of the pivot, must hold it LEVEL ' +
+    'A 2.5 kg vane hangs on a pivot 1.3 m above the floor and starts level and, unsupported, falls to its lower stop at −1.2 rad. Your machine, built underneath it, must hold it LEVEL ' +
     '(0 rad) for t < 4 s, at +0.7 rad for 4–8 s and at +0.2 rad for 8–12 s. Gust forces press the vane down at 2.5 s and 10.5 s and lift it at 6.5 s. ' +
-    'Push it, prop it, crank it: the machine has no grip on the vane, only contact. Scoring: coarse RMS angle error (from 1 rad down to 0.3), fine RMS ' +
+    'Push it, prop it, crank it: the machine has no grip on the vane, only contact. Scoring: coarse RMS angle error (from 1.4 rad, the vane left on its stop, down to 0.2), fine RMS ' +
     'error (0.3 rad down to 0.01) and the fraction of time within ±0.03 rad of the current setpoint. Angle sensors allow closed-loop control. ' +
     'Solved when the RMS error is below 0.05 rad and the vane is within ±0.03 rad at least 75 % of the time.',
   category: 'precision',
@@ -39,8 +39,8 @@ export const holdAngle: ChallengeSpec = {
   difficulty: 4,
   ...AUTHOR,
   visual: {
-    description: 'A long red vane on a pivot post, with ghost lines at the three setpoint angles; the machine works from the bay on the left.',
-    camera: { center: { x: 1.2, y: 1.0 }, width: 4 },
+    description: 'A long red vane on a pivot post, with ghost lines at the three setpoint angles; the machine works underneath.',
+    camera: { center: { x: 0.6, y: 1.1 }, width: 4 },
     accent: '#e74c3c',
   },
   world: { bounds: { min: { x: -3, y: -2 }, max: { x: 5, y: 5 } }, gravity: { x: 0, y: -9.81 } },
@@ -50,23 +50,23 @@ export const holdAngle: ChallengeSpec = {
   ],
   objects: [
     {
-      id: 'vane', label: 'Vane (4 kg)', body: 'dynamic', material: 'vane', mass: 4,
+      id: 'vane', label: 'Vane (2.5 kg)', body: 'dynamic', material: 'vane', mass: 2.5,
       shapes: [{ type: 'box', width: 1.0, height: 0.06, offset: { x: 0.5, y: 0, angle: 0 } }, { type: 'circle', radius: 0.06 }],
-      pose: { x: 1.05, y: 1.1, angle: 0 },
+      pose: { x: 0.1, y: 1.3, angle: 0 },
     },
   ],
   joints: [
-    { id: 'vane-axle', kind: 'revolute', a: 'ground', b: 'vane', anchorA: { x: 1.05, y: 1.1 }, anchorB: { x: 0, y: 0 }, limits: [-0.6, 1.4], load: { coulomb: 0.3, viscous: 0.2 } },
+    { id: 'vane-axle', kind: 'revolute', a: 'ground', b: 'vane', anchorA: { x: 0.1, y: 1.3 }, anchorB: { x: 0, y: 0 }, limits: [-1.2, 1.4], load: { coulomb: 0.3, viscous: 0.2 } },
   ],
   regions: [],
   mounts: [
-    { id: 'base', label: 'Base', on: 'ground', position: { x: 0.2, y: 0.3 }, capacity: 2 },
-    { id: 'lever-pivot', label: 'Lever pivot beside the vane hub', on: 'ground', position: { x: 0.9, y: 0.75 }, capacity: 2 },
-    { id: 'upper', label: 'Upper bracket', on: 'ground', position: { x: 0.8, y: 1.5 }, capacity: 2 },
+    { id: 'base-left', label: 'Base (left)', on: 'ground', position: { x: -0.2, y: 0.3 }, capacity: 2 },
+    { id: 'lever-pivot', label: 'Lever pivot under the vane', on: 'ground', position: { x: 0.55, y: 0.9 }, capacity: 2 },
+    { id: 'base-right', label: 'Base (right)', on: 'ground', position: { x: 1.2, y: 0.3 }, capacity: 2 },
   ],
   build: {
-    spawn: { x: 0.4, y: 0.8, angle: 0 },
-    envelope: { min: { x: -0.6, y: 0.05 }, max: { x: 0.95, y: 1.7 } },
+    spawn: { x: 0.6, y: 0.6, angle: 0 },
+    envelope: { min: { x: -0.5, y: 0.05 }, max: { x: 1.7, y: 1.2 } },
     allowedParts: ['beam', 'plate', 'wheel', 'polygon', 'weight', 'cam'],
     allowedJoints: ALL_JOINTS,
     allowedControllers: ALL_CONTROLLERS,
@@ -80,7 +80,7 @@ export const holdAngle: ChallengeSpec = {
   variations: {
     count: 4,
     params: [
-      { path: 'objects[vane].mass', distribution: { type: 'uniform', min: 3, max: 6 } },
+      { path: 'objects[vane].mass', distribution: { type: 'uniform', min: 1.8, max: 4 } },
       { path: 'joints[vane-axle].load.coulomb', distribution: { type: 'uniform', min: 0.1, max: 1.0 } },
     ],
   },
@@ -92,10 +92,10 @@ export const holdAngle: ChallengeSpec = {
     peakError: { label: 'Peak error after 1 s', unit: 'rad', expr: maxOver(iff(lt(time, 1), 0, ERR)) },
   },
   objectives: [
-    { id: 'coarse', label: 'RMS angle error (coarse)', unit: 'rad', goal: 'minimize', weight: 1, expr: rms(ERR), normalize: { worst: 1.0, best: 0.3 } },
+    { id: 'coarse', label: 'RMS angle error (coarse)', unit: 'rad', goal: 'minimize', weight: 1, expr: rms(ERR), normalize: { worst: 1.4, best: 0.2 } },
     { id: 'fine', label: 'RMS angle error (fine)', unit: 'rad', goal: 'minimize', weight: 2, expr: rms(min(ERR, 0.3)), normalize: { worst: 0.3, best: 0.01 } },
     { id: 'within', label: 'Fraction within ±0.03 rad', goal: 'maximize', weight: 2, expr: fractionWhere(WITHIN), normalize: { worst: 0.34, best: 0.9 } },
-    { id: 'contact', label: 'Fraction of time in contact with the vane', goal: 'maximize', weight: 0.3, expr: fractionWhere(touching('object:vane', 'machine')), normalize: { worst: 0, best: 0.9 } },
+    { id: 'lift', label: 'Mean vane angle (clamped to the setpoint range)', unit: 'rad', goal: 'maximize', weight: 0.5, expr: meanOver(clamp(Q, -1.2, 0.7)), normalize: { worst: -1.2, best: 0.3 } },
   ],
   success: and(lt(rms(ERR), 0.05), ge(fractionWhere(WITHIN), 0.75)),
   penalties: [],
@@ -103,5 +103,10 @@ export const holdAngle: ChallengeSpec = {
   difficultyLevels: [
     { id: 'gusty', label: 'Strong gusts (100 N down, 60 N up)', patch: { events: gusts(100, 60) } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.017,
+    targetFitness: 0.058,
+    notes:
+      'Lab (nominal, 10 gens x 24): weak gradient: the vane is only reachable from the left bay and must be lifted against ~18 N·m. Champions touch the vane (shaping term) but do not lift it yet; the intended answer is a motorised lever under the vane hub with a sequence or angle-sensor controller.',
+  },
 };

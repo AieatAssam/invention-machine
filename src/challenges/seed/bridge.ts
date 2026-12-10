@@ -14,7 +14,8 @@ import type { ChallengeSpec, Expr } from '../../core';
  *
  * Loads are released by events: a 60 kg wheel rolls down a ramp and must end
  * on the far side; then a 150 kg block is dropped on the span and must end at
- * rest on the deck. A load touching the floor of the gap disqualifies.
+ * rest on the deck. A load touching the floor of the gap fails the run (penalty;
+ * success impossible) — not a disqualification, which removed all gradient.
  * Scored on wheel progress, block height, deck sag under the wheel (only
  * counted once the wheel actually crossed — blocking it earns nothing), peak
  * joint force (only once crossed) and mass (only once crossed).
@@ -22,10 +23,15 @@ import type { ChallengeSpec, Expr } from '../../core';
 
 const crossed: Expr = { op: 'ever', args: [{ op: 'inRegion', ref: 'object:roller', region: 'far-side' }] };
 
-/** Furthest x the wheel reached while still near deck level (falling into the gap ends progress). */
+/**
+ * Furthest x the wheel reached while still near deck level (centre above y = −1). The ramp is gentle (≈ 1.8 m/s at
+ * the edge), so a wheel in free flight drops below −1 within ≈ 0.95 m of the left edge (normalize.worst 1 → no
+ * credit); anything further needs support from the structure, and a deck that sags or ends early still earns
+ * partial credit (selection gradient). A part that merely blocks the wheel at the edge earns nothing.
+ */
 const rollerProgress: Expr = {
   op: 'maxOver',
-  args: [{ op: 'if', args: [{ op: 'gt', args: [{ op: 'posY', ref: 'object:roller' }, -0.5] }, { op: 'posX', ref: 'object:roller' }, -10] }],
+  args: [{ op: 'if', args: [{ op: 'gt', args: [{ op: 'posY', ref: 'object:roller' }, -1] }, { op: 'posX', ref: 'object:roller' }, 0] }],
 };
 
 /** Lowest wheel centre while it is over the gap (0.35 = no sag), counted only if the wheel made it across. */
@@ -39,7 +45,7 @@ const deckSag: Expr = {
 };
 
 const loadOnFloor: Expr = { op: 'touching', a: 'tag:load', b: 'object:gap-floor' };
-const ALLOWABLE_JOINT_FORCE = 12000;
+const ALLOWABLE_JOINT_FORCE = 20000;
 
 export const bridge: ChallengeSpec = {
   formatVersion: 1,
@@ -51,8 +57,8 @@ export const bridge: ChallengeSpec = {
     'joined only by pins and struts/cables (no welds, no motors), anchored to the four mounts on the two cliff edges (deck ' +
     'level and 2 m lower on the cliff faces). A chain of pinned parts is a mechanism: triangulate it into a truss, prop it ' +
     'from the lower anchors, or hang it. At t = 0.3 s a 60 kg wheel is released down a ramp and must cross to the far ' +
-    'side; at t = 6.5 s a 150 kg block is dropped onto the span and must come to rest on the deck. A load that touches ' +
-    'the floor of the gap disqualifies the design. Scored on how far the wheel gets, how high the block ends, how little ' +
+    'side; at t = 9 s a 150 kg block is dropped onto the span and must come to rest on the deck. A load that reaches ' +
+    'the floor of the gap fails the design (heavy penalty, no success). Scored on how far the wheel gets, how high the block ends, how little ' +
     'the deck sags under the wheel, the peak joint force and the bridge mass (the last three only count once the wheel ' +
     'has crossed). Solved when the wheel ends on the far side, the block rests on the deck, no load touched the gap floor ' +
     `and no joint carried more than ${ALLOWABLE_JOINT_FORCE / 1000} kN.`,
@@ -74,7 +80,7 @@ export const bridge: ChallengeSpec = {
   },
   terrain: [
     { id: 'left-cliff', shape: { type: 'box', width: 16, height: 8 }, pose: { x: -8, y: -4, angle: 0 }, material: 'ground' },
-    { id: 'ramp', label: 'Launch ramp', shape: { type: 'polygon', vertices: [{ x: -8, y: 0 }, { x: -2.5, y: 0 }, { x: -8, y: 1.1 }] }, material: 'ground' },
+    { id: 'ramp', label: 'Launch ramp', shape: { type: 'polygon', vertices: [{ x: -5, y: 0 }, { x: -1.5, y: 0 }, { x: -5, y: 0.3 }] }, material: 'ground' },
     { id: 'right-cliff', shape: { type: 'box', width: 13, height: 7.5 }, pose: { x: 13.5, y: -4.25, angle: 0 }, material: 'ground' },
     {
       id: 'far-ground', label: 'Run-out', material: 'ground',
@@ -85,7 +91,7 @@ export const bridge: ChallengeSpec = {
   objects: [
     {
       id: 'roller', label: 'Test wheel (60 kg)', body: 'static', material: 'rubber', mass: 60,
-      shapes: [{ type: 'circle', radius: 0.35 }], pose: { x: -7, y: 1.27, angle: 0 }, tags: ['load'],
+      shapes: [{ type: 'circle', radius: 0.35 }], pose: { x: -4.5, y: 0.61, angle: 0 }, tags: ['load'],
     },
     {
       id: 'block', label: 'Drop block (150 kg)', body: 'static', material: 'steel', mass: 150,
@@ -103,14 +109,15 @@ export const bridge: ChallengeSpec = {
     { id: 'span', label: 'Span', role: 'info', shape: { type: 'box', width: 7, height: 3 }, pose: { x: 3.5, y: 0, angle: 0 } },
   ],
   mounts: [
-    { id: 'left-top', label: 'Left deck anchor', on: 'ground', position: { x: 0, y: 0 }, allowedJoints: ['revolute', 'distance'], capacity: 3 },
-    { id: 'right-top', label: 'Right deck anchor', on: 'ground', position: { x: 7, y: 0 }, allowedJoints: ['revolute', 'distance'], capacity: 3 },
-    { id: 'left-low', label: 'Left strut anchor', on: 'ground', position: { x: 0, y: -2 }, allowedJoints: ['revolute', 'distance'], capacity: 3 },
-    { id: 'right-low', label: 'Right strut anchor', on: 'ground', position: { x: 7, y: -2 }, allowedJoints: ['revolute', 'distance'], capacity: 3 },
+    { id: 'left-top', label: 'Left deck anchor', on: 'ground', position: { x: 0.02, y: 0 }, allowedJoints: ['revolute', 'distance'], capacity: 3 },
+    { id: 'right-top', label: 'Right deck anchor', on: 'ground', position: { x: 6.98, y: 0 }, allowedJoints: ['revolute', 'distance'], capacity: 3 },
+    { id: 'left-low', label: 'Left strut anchor', on: 'ground', position: { x: 0.15, y: -2 }, allowedJoints: ['revolute', 'distance'], capacity: 3 },
+    { id: 'right-low', label: 'Right strut anchor', on: 'ground', position: { x: 6.85, y: -2 }, allowedJoints: ['revolute', 'distance'], capacity: 3 },
   ],
   build: {
     spawn: { x: 3.5, y: 0, angle: 0 },
-    envelope: { min: { x: -0.3, y: -2.6 }, max: { x: 7.3, y: 0.6 } },
+    // the envelope stops at the cliff faces, so no part can start inside the rock
+    envelope: { min: { x: 0, y: -2.6 }, max: { x: 7, y: 0.6 } },
     allowedParts: ['beam', 'plate'],
     allowedJoints: ['revolute', 'distance'],
     allowedControllers: [],
@@ -122,7 +129,7 @@ export const bridge: ChallengeSpec = {
   simulation: { duration: 14, timestep: 1 / 120, settleTime: 1.5 },
   events: [
     { at: 0.3, type: 'releaseObject', object: 'roller' },
-    { at: 6.5, type: 'releaseObject', object: 'block' },
+    { at: 9, type: 'releaseObject', object: 'block' },
   ],
   variations: {
     count: 4,
@@ -140,15 +147,39 @@ export const bridge: ChallengeSpec = {
     peakForce: { label: 'Peak joint force', unit: 'N', expr: { op: 'measure', name: 'peakJointForce' } },
   },
   objectives: [
-    { id: 'crossing', label: 'Wheel progress', unit: 'm', goal: 'maximize', weight: 3, expr: rollerProgress, normalize: { worst: 1.6, best: 9 } },
+    // Shaping only (small weights, ≤ 0.1 of fitness together, so a structure that carries nothing stays low):
+    // first anchor parts so they do not fall to the gap floor (centre-of-mass height), then stretch the structure
+    // across the gap without anything dangling deep into it (horizontal extent over the gap while the lowest
+    // point stays above y = −3.2) — the first steps towards a bridge.
+    {
+      id: 'standing', label: 'Structure held up', unit: 'm', goal: 'maximize', weight: 0.3,
+      expr: { op: 'meanOver', args: [{ op: 'min', args: [{ op: 'posY', ref: 'machine' }, 0] }] }, normalize: { worst: -5.5, best: -0.3 },
+    },
+    {
+      id: 'reach', label: 'Structure reaching across the gap', unit: 'm', goal: 'maximize', weight: 0.5,
+      expr: {
+        op: 'meanOver',
+        args: [{
+          op: 'if',
+          args: [
+            { op: 'gt', args: [{ op: 'measure', name: 'minY' }, -3.2] },
+            { op: 'clamp', args: [{ op: 'sub', args: [{ op: 'min', args: [{ op: 'measure', name: 'maxX' }, 7] }, { op: 'max', args: [{ op: 'measure', name: 'minX' }, 0] }] }, 0, 7] },
+            0,
+          ],
+        }],
+      },
+      normalize: { worst: 0, best: 6 },
+    },
+    { id: 'crossing', label: 'Wheel progress', unit: 'm', goal: 'maximize', weight: 3, expr: rollerProgress, normalize: { worst: 1, best: 9 } },
     {
       id: 'block-held', label: 'Block height at the end', unit: 'm', goal: 'maximize', weight: 2,
-      expr: { op: 'posY', ref: 'object:block' }, normalize: { worst: -1.5, best: 0.2 },
+      // the gap floor is at −6 (block centre −5.75): anything that catches the block earns partial credit
+      expr: { op: 'min', args: [{ op: 'posY', ref: 'object:block' }, 0.3] }, normalize: { worst: -5.5, best: 0.2 },
     },
     { id: 'stiffness', label: 'Deck sag under the wheel', unit: 'm', goal: 'maximize', weight: 1, expr: deckSag, normalize: { worst: -0.5, best: 0.3 } },
     {
       id: 'strength', label: 'Peak joint force', unit: 'N', goal: 'minimize', weight: 1,
-      expr: { op: 'if', args: [crossed, { op: 'measure', name: 'peakJointForce' }, 1e6] }, normalize: { worst: 30000, best: 3000 },
+      expr: { op: 'if', args: [crossed, { op: 'measure', name: 'peakJointForce' }, 1e6] }, normalize: { worst: 40000, best: 4000 },
     },
     {
       id: 'economy', label: 'Bridge mass', unit: 'kg', goal: 'minimize', weight: 0.5,
@@ -166,13 +197,22 @@ export const bridge: ChallengeSpec = {
     ],
   },
   penalties: [
+    // A load on the gap floor is a hard failure (success is impossible and the crossing / block objectives read ~0),
+    // charged as a penalty rather than a disqualification: as a DQ rule it disqualified 100 % of random designs for
+    // 12 generations (no selection gradient at all).
+    { id: 'load-on-floor', label: 'A load fell to the floor of the gap', expr: { op: 'num', args: [{ op: 'ever', args: [loadOnFloor] }] }, weight: 0.25 },
     {
       id: 'overstress', label: `Joints overstressed (per ${ALLOWABLE_JOINT_FORCE / 1000} kN above ${ALLOWABLE_JOINT_FORCE / 1000} kN)`,
-      expr: { op: 'div', args: [{ op: 'sub', args: [{ op: 'measure', name: 'peakJointForce' }, ALLOWABLE_JOINT_FORCE] }, ALLOWABLE_JOINT_FORCE] }, weight: 0.2,
+      // only once the wheel crossed (a collapsing random structure has huge impact forces; that is not "overstress"
+      // of a working bridge and would drown every other signal), and capped
+      expr: {
+        op: 'if',
+        args: [crossed, { op: 'clamp', args: [{ op: 'div', args: [{ op: 'sub', args: [{ op: 'measure', name: 'peakJointForce' }, ALLOWABLE_JOINT_FORCE] }, ALLOWABLE_JOINT_FORCE] }, 0, 2] }, 0],
+      },
+      weight: 0.2,
     },
   ],
   disqualify: [
-    { id: 'load-on-floor', label: 'A load fell to the floor of the gap', when: loadOnFloor },
     {
       id: 'out-of-bounds', label: 'Structure left the world',
       when: { op: 'or', args: [{ op: 'lt', args: [{ op: 'measure', name: 'minY' }, -9.5] }, { op: 'gt', args: [{ op: 'measure', name: 'maxY' }, 11] }] },

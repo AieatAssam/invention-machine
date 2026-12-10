@@ -62,4 +62,9 @@ export const roboCrawler = spec({
     { id: 'slick', label: 'Slick floor (friction 0.35)', patch: { materials: { floor: { friction: 0.35 } } } },
     { id: 'tiny', label: 'Tiny robot (≤ 6 parts, 10 kg)', patch: { build: { limits: { maxParts: 6, maxMass: 10, maxMotorTorque: 20 } } } },
   ],
+  reference: {
+    baselineFitness: 0.0129,
+    targetFitness: 0.2139,
+    notes: "challenge-lab GA 10x24: tiny two-plate inchworms with one motorised hinge and a spring crawl ~1.2 m; anchored inchworm/body-wave gaits are needed for 6 m.",
+  },
 });

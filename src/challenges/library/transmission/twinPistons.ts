@@ -75,5 +75,10 @@ export const transTwinPistons = define({
   success: and({ op: 'ge', args: [strokes, 6] }, gt(amp, 0.05), lt(phaseError, 0.25)),
   penalties: [],
   disqualify: [{ id: 'out-of-rig', label: 'Mechanism left the rig', when: machineOutside(-2.5, -0.5, 2.5, 3.5) }],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.0,
+    targetFitness: 0.236,
+    notes:
+      'challenge-lab 10x24: 0.000 -> 0.236 (phase objective found first, strokes not yet). Clear gradient; no success in 10 generations.',
+  },
 });

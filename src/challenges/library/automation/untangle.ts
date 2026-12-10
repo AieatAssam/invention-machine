@@ -124,5 +124,10 @@ export const untangle: ChallengeSpec = {
     { id: 'strong-bonds', label: 'Strong bonds (90 N)', patch: { joints: bonds.map((b) => ({ ...b, breakForce: 90 })) } },
     { id: 'delicate', label: 'Delicate castings (6 N·s)', patch: { objects: pieces.map((p) => ({ ...p, fragile: { maxImpulse: 6 } })) } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.072,
+    targetFitness: 0.43,
+    notes:
+      'Lab (nominal, 10 gens x 24): partial credit comes from breaking some of the 45 N welds by shaking; champions are motorised levers that hook a lip and pull castings apart without exceeding the 15 N·s crack impulse.',
+  },
 };

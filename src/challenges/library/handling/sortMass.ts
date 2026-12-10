@@ -137,5 +137,9 @@ export const sortMass: ChallengeSpec = {
   difficultyLevels: [
     { id: 'close-weights', label: 'Closer masses (light parcels 1.5 kg)', patch: { objects: parcels(1.5) } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.257,
+    targetFitness: 0.520,
+    notes: 'GA 30 gen × 40: a passive pivoting gate on the chute-end pivot with a counterweight drops heavy parcels into the near bin (2 correct, 0 wrong); light parcels are not yet carried on to the far bin.',
+  },
 };

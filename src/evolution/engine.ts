@@ -25,8 +25,16 @@ export const UNUSABLE_SCORE = -1e12;
 export const CROWDING_INF = Number.MAX_VALUE;
 
 const HYPER_GENERATIONS = 3;
+/** Per-generation decay of operator / crossover credit (≈ 5-generation memory). */
+const CREDIT_DECAY = 0.8;
+/** Pseudo-count of the shrinkage prior in credit estimates. */
+const CREDIT_PRIOR_N = 2;
 const HYPER_FACTOR = 2.5;
 const IMMIGRANT_FRACTION = 0.25;
+/** Bounds of the GA's adaptive random-immigrant rate. */
+const IMMIGRANT_BASE = 0.1;
+const IMMIGRANT_MIN = 0.02;
+const IMMIGRANT_MAX = 0.4;
 const YOUNG_SPECIES_AGE = 5;
 const YOUNG_SPECIES_BOOST = 1.5;
 
@@ -45,9 +53,22 @@ export interface EngineInternal {
   recoveries: number;
   /** Injected genomes waiting for a slot. */
   pending: Genome[];
-  /** Adaptive operator selection (probability matching). */
-  aos: { arms: string[]; q: number[]; uses: number[]; wins: number[] } | null;
-  ga?: { species: SpeciesRec[]; nextSpeciesId: number; threshold: number; migrations: number };
+  /**
+   * Adaptive operator selection (probability matching). `uses`/`wins` are
+   * lifetime totals; `du`/`dw` are exponentially decayed counts (recent
+   * evidence) from which `q` is estimated with shrinkage toward the pooled rate.
+   */
+  aos: { arms: string[]; q: number[]; uses: number[]; wins: number[]; du?: number[]; dw?: number[] } | null;
+  /** Decayed success counts of crossover children vs mutation-only children (adaptive crossover gate). */
+  xo?: { xu: number; xw: number; mu: number; mw: number };
+  ga?: {
+    species: SpeciesRec[]; nextSpeciesId: number; threshold: number; migrations: number;
+    /**
+     * Adaptive random-immigrant credit (decayed counts): how often fresh random
+     * genomes (iu/iw) vs. bred offspring (vu/vw) earned a place among the elites.
+     */
+    imm?: { iu: number; iw: number; vu: number; vw: number };
+  };
   es?: { sigma: Record<string, number>; factor: number; successRate: number };
   novelty?: { archive: { id: string; behavior: number[]; fitness: number; generation: number }[]; threshold: number | null; stale: number; added: number };
   mapElites?: { fitnessOffset: number | null; qdScore: number; coverage: number; filled: number; improved: number };
@@ -61,6 +82,8 @@ interface Birth {
   parentFitness: number;
   operator: string;
   arm: number;
+  /** Produced by recombination (then mutated). */
+  crossed?: boolean;
   island?: number;
   sigma?: number;
 }
@@ -114,6 +137,19 @@ function sanitizeResult(r: EvalResult, genomeId: string): EvalResult {
   };
   delete out.replay;
   return out;
+}
+
+/**
+ * Operator label of a genome produced by the composite `ops.mutate`: the
+ * genome module stamps the concrete operators it applied (e.g.
+ * `mutate:addPart+perturbPose`); keep that so lineage and credit stay
+ * attributable. Falls back to plain `mutate`.
+ */
+function composedOperator(child: Genome, parent: Genome): string {
+  const op = child?.lineage?.operator;
+  // only trust a label the genome module stamped for THIS mutation (not one inherited from the parent)
+  const fresh = Array.isArray(child?.lineage?.parents) && child.lineage.parents.length === 1 && child.lineage.parents[0] === parent.id && child.id !== parent.id;
+  return fresh && typeof op === 'string' && op.startsWith('mutate') ? op : 'mutate';
 }
 
 function structuralHash(g: Genome): number {
@@ -312,6 +348,26 @@ export class Engine implements EvolutionEngine {
     return clamp(base * (this.internal.hyperGens > 0 ? HYPER_FACTOR : 1), 0.005, 1);
   }
 
+  /**
+   * Effective crossover probability. With adaptive variation on, the
+   * configured rate is scaled down by how much worse recombined children
+   * fare than mutation-only children recently (success = beating the best
+   * parent): crossover is used where it helps and throttled (never below
+   * 10 % of the configured rate) where it mostly breaks working designs.
+   */
+  private crossoverProbability(): number {
+    const rate = this.config.crossoverRate;
+    const xo = this.internal.xo;
+    // Only for fitness-driven selection: novelty search and MAP-Elites value
+    // recombination for the new behaviours it produces, not for fitness gains.
+    const algo = this.config.algorithm;
+    if (!this.config.adaptiveMutation || !xo || rate <= 0 || algo === 'novelty' || algo === 'map-elites') return rate;
+    const pooled = (xo.xw + xo.mw + 0.2 * CREDIT_PRIOR_N) / (xo.xu + xo.mu + CREDIT_PRIOR_N);
+    const qx = (xo.xw + pooled * CREDIT_PRIOR_N) / (xo.xu + CREDIT_PRIOR_N);
+    const qm = (xo.mw + pooled * CREDIT_PRIOR_N) / (xo.mu + CREDIT_PRIOR_N);
+    return rate * clamp(qm > 0 ? qx / qm : 1, 0.1, 1);
+  }
+
   /** Mutate with adaptive operator selection when enabled. */
   private mutateOnce(g: Genome, strength: number): { genome: Genome; op: string; arm: number } {
     const aos = this.config.adaptiveMutation ? this.internal.aos : null;
@@ -326,9 +382,11 @@ export class Engine implements EvolutionEngine {
         const out = this.ops.applyOperator(name, g, this.ctx, this.rng, strength);
         if (out) return { genome: out, op: `mutate:${name}`, arm };
       }
-      return { genome: this.ops.mutate(g, this.ctx, this.rng, strength), op: 'mutate', arm: 0 };
+      const m = this.ops.mutate(g, this.ctx, this.rng, strength);
+      return { genome: m, op: composedOperator(m, g), arm: aos.arms.indexOf('mutate') };
     }
-    return { genome: this.ops.mutate(g, this.ctx, this.rng, strength), op: 'mutate', arm: -1 };
+    const m = this.ops.mutate(g, this.ctx, this.rng, strength);
+    return { genome: m, op: composedOperator(m, g), arm: -1 };
   }
 
   /**
@@ -350,7 +408,9 @@ export class Engine implements EvolutionEngine {
         seen.add(h);
         const parents = p2 ? [p1.genome.id, p2.genome.id] : [p1.genome.id];
         const pf = Math.max(rankFitness(p1), p2 ? rankFitness(p2) : -Infinity);
-        return this.mkBirth(m.genome, parents, pf, prefix + m.op, m.arm, gen);
+        const b = this.mkBirth(m.genome, parents, pf, prefix + m.op, m.arm, gen);
+        if (p2) b.crossed = true;
+        return b;
       }
       s = Math.min(1, s * 1.6 + 0.05);
     }
@@ -449,10 +509,17 @@ export class Engine implements EvolutionEngine {
       const scores = members.map((m) => m.score);
       const bySpecies = new Map<number, number[]>();
       if (cfg.speciation) members.forEach((m, i) => { const s = m.species ?? -1; const a = bySpecies.get(s) ?? []; a.push(i); bySpecies.set(s, a); });
+      const immRate = this.immigrantRate();
       for (let k = elites.length; k < size; k++) {
+        if (immRate > 0 && this.rng.next() < immRate) {
+          const imm = this.randomBirth('immigrant', this.generation + 1, seen);
+          if (sizes.length > 1) imm.island = isl;
+          births.push(imm);
+          continue;
+        }
         const a = tournamentSelect(scores, cfg.tournamentSize, this.rng);
         let partner: Individual | null = null;
-        if (members.length > 1 && this.rng.next() < cfg.crossoverRate) {
+        if (members.length > 1 && this.rng.next() < this.crossoverProbability()) {
           let cands: number[] | undefined;
           if (cfg.speciation) {
             const same = bySpecies.get(members[a].species ?? -1);
@@ -460,6 +527,13 @@ export class Engine implements EvolutionEngine {
           }
           let b = tournamentSelect(scores, cfg.tournamentSize, this.rng, cands);
           if (b === a) b = tournamentSelect(scores, cfg.tournamentSize, this.rng, cands);
+          if (cfg.adaptiveMutation && !cands) {
+            // mating restriction: of two selected candidates take the one genotypically closer
+            // to the first parent — related parents blend parameters instead of grafting
+            // unrelated sub-assemblies onto each other, which mostly breaks working machines
+            const c = tournamentSelect(scores, cfg.tournamentSize, this.rng);
+            if (c !== a && (b === a || this.ops.distance(members[a].genome, members[c].genome) < this.ops.distance(members[a].genome, members[b].genome))) b = c;
+          }
           if (b !== a) partner = members[b];
         }
         const birth = this.makeChild(members[a], partner, strength, seen);
@@ -469,6 +543,40 @@ export class Engine implements EvolutionEngine {
     }
     this.transient.carry = carry;
     return births;
+  }
+
+  /**
+   * GA random-immigrant rate (adaptive variation only): a base rate of 10 %
+   * scaled by how often fresh random genomes recently earned a place among the
+   * elites relative to bred offspring, clamped to [2 %, 40 %]. Where the random
+   * generator keeps producing designs better than refined ones (early, or on
+   * needle-like landscapes) more slots go to immigrants; once refinement wins,
+   * almost all slots are bred.
+   */
+  private immigrantRate(): number {
+    if (!this.config.adaptiveMutation || this.config.algorithm !== 'ga') return 0;
+    const m = this.gaState().imm ?? { iu: 0, iw: 0, vu: 0, vw: 0 };
+    const pooled = (m.iw + m.vw + 0.1 * CREDIT_PRIOR_N) / (m.iu + m.vu + CREDIT_PRIOR_N);
+    const qi = (m.iw + pooled * CREDIT_PRIOR_N) / (m.iu + CREDIT_PRIOR_N);
+    const qv = (m.vw + pooled * CREDIT_PRIOR_N) / (m.vu + CREDIT_PRIOR_N);
+    return clamp(IMMIGRANT_BASE * (qv > 0 ? qi / qv : 1), IMMIGRANT_MIN, IMMIGRANT_MAX);
+  }
+
+  /** Credit immigrants vs bred offspring by entry into the elite set of the new GA population. */
+  private creditImmigrants(births: Birth[]): void {
+    if (!this.config.adaptiveMutation) return;
+    const ga = this.gaState();
+    const m = ga.imm ?? { iu: 0, iw: 0, vu: 0, vw: 0 };
+    const E = Math.max(2, Math.min(this.config.elitism, this.population.length));
+    const elite = new Set([...this.population].sort(byFitness).slice(0, E).filter(usableInd).map((p) => p.genome.id));
+    let iu = 0, iw = 0, vu = 0, vw = 0;
+    for (const b of births) {
+      const win = elite.has(b.genome.id) ? 1 : 0;
+      if (b.operator === 'immigrant') { iu++; iw += win; } else if (b.arm >= 0 || b.operator.startsWith('mutate') || b.operator.startsWith('crossover')) { vu++; vw += win; }
+    }
+    m.iu = CREDIT_DECAY * m.iu + iu; m.iw = CREDIT_DECAY * m.iw + iw;
+    m.vu = CREDIT_DECAY * m.vu + vu; m.vw = CREDIT_DECAY * m.vw + vw;
+    ga.imm = m;
   }
 
   private esParents(): Individual[] {
@@ -509,7 +617,7 @@ export class Engine implements EvolutionEngine {
     for (let k = eCount; k < cfg.populationSize; k++) {
       const a = tournamentSelect(scores, cfg.tournamentSize, this.rng);
       let partner: Individual | null = null;
-      if (pop.length > 1 && this.rng.next() < cfg.crossoverRate) {
+      if (pop.length > 1 && this.rng.next() < this.crossoverProbability()) {
         const b = tournamentSelect(scores, cfg.tournamentSize, this.rng);
         if (b !== a) partner = pop[b];
       }
@@ -525,7 +633,7 @@ export class Engine implements EvolutionEngine {
       if (elites.length === 0) { births.push(this.randomBirth('random', this.generation + 1, seen)); continue; }
       const p1 = elites[this.rng.int(0, elites.length - 1)];
       let p2: Individual | null = null;
-      if (elites.length > 1 && this.rng.next() < this.config.crossoverRate) {
+      if (elites.length > 1 && this.rng.next() < this.crossoverProbability()) {
         const c = elites[this.rng.int(0, elites.length - 1)];
         if (c !== p1) p2 = c;
       }
@@ -542,7 +650,7 @@ export class Engine implements EvolutionEngine {
     for (let k = 0; k < this.config.populationSize; k++) {
       const a = crowdedTournament(rank, crowd, this.rng);
       let partner: Individual | null = null;
-      if (pop.length > 1 && this.rng.next() < this.config.crossoverRate) {
+      if (pop.length > 1 && this.rng.next() < this.crossoverProbability()) {
         const b = crowdedTournament(rank, crowd, this.rng);
         if (b !== a) partner = pop[b];
       }
@@ -563,7 +671,7 @@ export class Engine implements EvolutionEngine {
 
     let progressed = false;
     switch (this.config.algorithm) {
-      case 'ga': progressed = this.surviveGA(offspring, events, lineage, isInit); break;
+      case 'ga': progressed = this.surviveGA(offspring, events, lineage, isInit); if (!isInit) this.creditImmigrants(births); break;
       case 'es': progressed = this.surviveES(offspring, births, isInit); break;
       case 'novelty': progressed = this.surviveNovelty(offspring, isInit); break;
       case 'map-elites': progressed = this.surviveMapElites(offspring, isInit); break;
@@ -583,21 +691,46 @@ export class Engine implements EvolutionEngine {
     }
     if (improved) events.push('new-best');
 
-    // adaptive operator credit
+    // adaptive operator credit (mutation-only children credit their operator arm;
+    // recombined children credit the crossover gate instead, so a destructive
+    // crossover does not blame the mutation operator applied after it)
     const aos = this.internal.aos;
     if (aos && !isInit) {
+      const K = aos.arms.length;
+      const du = aos.du && aos.du.length === K ? aos.du : aos.arms.map(() => 0);
+      const dw = aos.dw && aos.dw.length === K ? aos.dw : aos.arms.map(() => 0);
       const uses = aos.arms.map(() => 0);
       const wins = aos.arms.map(() => 0);
+      const xo = this.internal.xo ?? { xu: 0, xw: 0, mu: 0, mw: 0 };
+      let xu = 0, xw = 0, mu = 0, mw = 0;
+      // A "win" is what the algorithm selects for: a fitness gain over the parent for the
+      // fitness-driven algorithms; for novelty search and MAP-Elites, a child that made it
+      // into the next population / the elite grid (novel behaviour or a new / better cell).
+      const algo = this.config.algorithm;
+      const survivalCredit = algo === 'novelty' || algo === 'map-elites';
+      const kept = survivalCredit ? new Set([...this.population, ...this.archive].map((p) => p.genome.id)) : null;
       births.forEach((b, i) => {
         if (b.arm < 0) return;
-        uses[b.arm]++;
-        if (isUsable(results[i]) && results[i].fitness > b.parentFitness) wins[b.arm]++;
+        const win = (kept ? kept.has(b.genome.id) && isUsable(results[i]) : isUsable(results[i]) && results[i].fitness > b.parentFitness) ? 1 : 0;
+        if (b.crossed) { xu++; xw += win; return; }
+        mu++; mw += win;
+        uses[b.arm]++; wins[b.arm] += win;
       });
-      for (let a = 0; a < aos.arms.length; a++) {
-        if (uses[a] === 0) continue;
-        aos.q[a] = 0.7 * aos.q[a] + 0.3 * (wins[a] / uses[a]);
+      xo.xu = CREDIT_DECAY * xo.xu + xu; xo.xw = CREDIT_DECAY * xo.xw + xw;
+      xo.mu = CREDIT_DECAY * xo.mu + mu; xo.mw = CREDIT_DECAY * xo.mw + mw;
+      this.internal.xo = xo;
+      let su = 0, sw = 0;
+      for (let a = 0; a < K; a++) {
+        du[a] = CREDIT_DECAY * du[a] + uses[a];
+        dw[a] = CREDIT_DECAY * dw[a] + wins[a];
+        su += du[a]; sw += dw[a];
         aos.uses[a] += uses[a]; aos.wins[a] += wins[a];
       }
+      // shrink each arm's recent success rate toward the pooled rate: arms with
+      // little recent evidence stay near the average instead of at an optimistic 0.5
+      const pooled = (sw + 0.2 * CREDIT_PRIOR_N) / (su + CREDIT_PRIOR_N);
+      for (let a = 0; a < K; a++) aos.q[a] = (dw[a] + pooled * CREDIT_PRIOR_N) / (du[a] + CREDIT_PRIOR_N);
+      aos.du = du; aos.dw = dw;
     }
 
     // stagnation & adaptive strength

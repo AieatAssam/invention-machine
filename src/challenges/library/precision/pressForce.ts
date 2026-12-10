@@ -94,5 +94,10 @@ export const pressForce: ChallengeSpec = {
   difficultyLevels: [
     { id: 'fine-band', label: 'Tight band (±3 N)', patch: { success: { op: 'and', args: [lt(rms(ERR), 4), ge(fractionWhere(lt(ERR, 3)), 0.7)] } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.001,
+    targetFitness: 0.118,
+    notes:
+      'Lab (nominal, 10 gens x 24): champions lean a heavy linkage on the anvil (a constant force, at most one step matched) and get coarse credit; following the staircase needs a torque-scheduled lever (sequence controller) or a closed loop on a force sensor.',
+  },
 };

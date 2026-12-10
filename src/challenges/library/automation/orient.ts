@@ -102,5 +102,10 @@ export const orient: ChallengeSpec = {
     { id: 'bolt-lost', label: 'A bolt left the cell', when: tagAny('bolt', outside('$item', -2.5, -1, 6.5, 5.5)) },
     { id: 'machine-lost', label: 'Machine left the cell', when: machineOutside(-2.5, -1, 6.5, 5.5) },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.002,
+    targetFitness: 0.064,
+    notes:
+      'Lab (nominal, 10 gens x 24): flipping a bolt end-for-end needs a tipping ramp or a rotating cradle; short runs only find partial rotations (scored by the minOver heading term).',
+  },
 };

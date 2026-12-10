@@ -132,5 +132,10 @@ export const counter: ChallengeSpec = {
       { id: 'counter-axle', kind: 'revolute', a: 'ground', b: 'dial', anchorA: { x: 3.3, y: 1.7 }, anchorB: { x: 0, y: 0 }, load: { coulomb: 3, viscous: 0.3 } },
     ] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.062,
+    targetFitness: 0.162,
+    notes:
+      'Lab (nominal, 10 gens x 24): passive only. Blocking all tokens is punished by the LATE term; champions are deflector ramps that steer each falling token onto a dial pin so the dial steps 60 degrees per token.',
+  },
 };

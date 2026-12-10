@@ -1,6 +1,6 @@
-import type { ChallengeSpec } from '../../core';
+import type { ChallengeSpec, Expr } from '../../core';
 
-const crateOnDeck = {
+const crateOnDeck: Expr = {
   op: 'and',
   args: [
     { op: 'inRegion', ref: 'object:crate', region: 'deck' },
@@ -9,13 +9,94 @@ const crateOnDeck = {
   ],
 };
 
+/** clamp((v − from) / span, 0, 1) */
+const frac = (v: Expr, from: number, span: number): Expr => ({ op: 'clamp', args: [{ op: 'div', args: [{ op: 'sub', args: [v, from] }, span] }, 0, 1] });
+
+const CRATE = 0.6; // crate edge (m)
+const CRATE_X = 4.4;
+
 /**
- * Lift a 40 kg crate onto a 1.5 m platform. Anti-exploit design:
+ * The parts of the spec that depend on the platform height H, its centre x (2.4 m wide) and the crate mass (default
+ * level and difficulty patches).
+ */
+function setup(H: number, PLATFORM_X: number, mass: number) {
+  const y0 = CRATE / 2, deckY = H + y0;
+  /**
+   * Best (height fraction × horizontal fraction of the way to the deck) ever reached: 0 while the crate is pushed
+   * along the ground, 1 once it is up at deck height above the platform.
+   */
+  const carryProgress: Expr = {
+    op: 'maxOver',
+    args: [{ op: 'mul', args: [frac({ op: 'posY', ref: 'object:crate' }, y0, H), frac({ op: 'posX', ref: 'object:crate' }, CRATE_X, PLATFORM_X - 0.2 - CRATE_X)] }],
+  };
+  return {
+    objects: [
+      {
+        id: 'platform', label: 'Platform', body: 'static' as const, material: 'concrete',
+        shapes: [{ type: 'box' as const, width: 2.4, height: H }], pose: { x: PLATFORM_X, y: H / 2, angle: 0 }, tags: ['structure'],
+      },
+      {
+        id: 'crate', label: `Crate (${mass} kg)`, body: 'dynamic' as const, material: 'cargo', mass,
+        shapes: [{ type: 'box' as const, width: CRATE, height: CRATE }], pose: { x: CRATE_X, y: y0, angle: 0 },
+        tags: ['cargo'], fragile: { maxImpulse: 220 },
+      },
+    ],
+    regions: [
+      { id: 'deck', label: 'Deck', role: 'target' as const, shape: { type: 'box' as const, width: 2.4, height: 0.8 }, pose: { x: PLATFORM_X, y: H + 0.4, angle: 0 } },
+    ],
+    variations: {
+      count: 4,
+      params: [
+        { path: 'objects[crate].mass', distribution: { type: 'uniform' as const, min: mass * 0.8, max: mass * 1.2 } },
+        { path: 'objects[crate].pose.x', distribution: { type: 'uniform' as const, min: -0.2, max: 0.3 }, relative: true },
+        { path: 'materials.cargo.friction', distribution: { type: 'uniform' as const, min: 0.4, max: 0.8 } },
+      ],
+    },
+    // A ladder of objectives, so evolution has a gradient at every stage (the old ones paid ≈ 0.23 for leaving the
+    // crate alone, half of all runs stalled there and none solved it):
+    //   touch the crate → raise it → carry it over the platform (horizontal progress gated on height)
+    //   → leave it at rest on the deck. Doing nothing scores ≈ 0.
+    objectives: [
+      {
+        id: 'engage', label: 'Machine reaches the crate', goal: 'maximize' as const, weight: 0.5,
+        expr: { op: 'num', args: [{ op: 'ever', args: [{ op: 'touching', a: 'machine', b: 'object:crate' }] }] }, normalize: { worst: 0, best: 1 },
+      },
+      {
+        id: 'lift', label: 'Highest crate position', unit: 'm', goal: 'maximize' as const, weight: 1.5,
+        expr: { op: 'maxOver', args: [{ op: 'min', args: [{ op: 'posY', ref: 'object:crate' }, deckY + 0.4] }] }, normalize: { worst: y0 + 0.02, best: deckY + 0.05 },
+      },
+      {
+        id: 'carry', label: 'Raised and carried towards the deck', goal: 'maximize' as const, weight: 2,
+        expr: carryProgress, normalize: { worst: 0, best: 1 },
+      },
+      {
+        id: 'resting', label: 'Time resting on the deck', unit: 's', goal: 'maximize' as const, weight: 3,
+        expr: { op: 'timeWhere', args: [crateOnDeck] }, normalize: { worst: 0, best: 10 },
+      },
+      {
+        // FINAL distance (tossing the crate past the deck is not rewarded); worst = where an untouched crate ends
+        id: 'proximity', label: 'Crate ends near the deck', unit: 'm', goal: 'minimize' as const, weight: 1,
+        expr: { op: 'distanceToRegion', ref: 'object:crate', region: 'deck' },
+        normalize: { worst: +Math.hypot(PLATFORM_X - 1.2 - CRATE_X, H - y0 + 0.01).toFixed(2), best: 0 },
+      },
+    ],
+  };
+}
+
+/** Default level: sized so evolution from scratch can reach the deck. */
+const DEFAULT = setup(0.7, 6.8, 20);
+/** The original brief, kept as a difficulty level. */
+const TALL = setup(1.5, 7.2, 40);
+
+/**
+ * Lift a crate onto a platform. Anti-exploit design:
  *  - "on the platform" requires the crate to be inside the deck region AND
  *    touching the platform AND nearly at rest, so holding it in the air or
  *    bouncing it through the region does not count;
- *  - progress is the FINAL distance to the deck (not the best ever), so
- *    tossing it past the target is not rewarded;
+ *  - shaping objectives form a ladder (touch → raise → carry over the platform
+ *    → rest on the deck); the carry term multiplies height by horizontal
+ *    progress, so shoving the crate along the ground earns nothing, and the
+ *    "near the deck" term is the FINAL distance (tossing it past is not rewarded);
  *  - the crate is fragile: hard impacts break it (penalty), throwing it out of
  *    the world disqualifies.
  */
@@ -23,12 +104,14 @@ export const crateLift: ChallengeSpec = {
   formatVersion: 1,
   id: 'crate-lift',
   title: 'Crate Lift',
-  summary: 'Lift a heavy 40 kg crate onto a 1.5 m high platform and leave it there.',
+  summary: 'Lift a 20 kg crate onto a 0.7 m high platform and leave it there.',
   description:
-    'A 40 kg crate sits on the ground next to a 1.5 m high platform. Build a machine that lifts or pushes the crate up ' +
+    'A 20 kg crate sits on the ground next to a 0.7 m high platform. Build a machine that lifts or pushes the crate up ' +
     'and sets it down on the platform deck. The crate counts as delivered only while it rests on the deck (inside the deck ' +
-    'zone, touching the platform, nearly still). Scored on how close the crate ends up to the deck, how long it rests there, ' +
-    'and how high it gets; dropping it hard breaks it (penalty). Solved when the crate rests on the deck for 2 continuous seconds.',
+    'zone, touching the platform, nearly still). Scored step by step: reaching the crate, how high it gets, how far it is ' +
+    'carried towards the deck while raised, how long it rests on the deck and how close it ends to the deck; dropping it ' +
+    'hard breaks it (penalty). Solved when the crate rests on the deck for 2 continuous seconds. The "Tall platform" level ' +
+    'is the original brief: a 40 kg crate onto a 1.5 m platform further away.',
   category: 'handling',
   tags: ['lifting', 'cargo', 'starter'],
   difficulty: 2,
@@ -44,21 +127,9 @@ export const crateLift: ChallengeSpec = {
   terrain: [
     { id: 'floor', shape: { type: 'box', width: 18, height: 1 }, pose: { x: 5, y: -0.5, angle: 0 }, material: 'ground' },
   ],
-  objects: [
-    {
-      id: 'platform', label: 'Platform', body: 'static', material: 'concrete',
-      shapes: [{ type: 'box', width: 2.4, height: 1.5 }], pose: { x: 7.2, y: 0.75, angle: 0 }, tags: ['structure'],
-    },
-    {
-      id: 'crate', label: 'Crate (40 kg)', body: 'dynamic', material: 'cargo', mass: 40,
-      shapes: [{ type: 'box', width: 0.6, height: 0.6 }], pose: { x: 4.4, y: 0.3, angle: 0 },
-      tags: ['cargo'], fragile: { maxImpulse: 220 },
-    },
-  ],
+  objects: DEFAULT.objects,
   joints: [],
-  regions: [
-    { id: 'deck', label: 'Deck', role: 'target', shape: { type: 'box', width: 2.4, height: 0.8 }, pose: { x: 7.2, y: 1.9, angle: 0 } },
-  ],
+  regions: DEFAULT.regions,
   mounts: [],
   build: {
     spawn: { x: 2, y: 0.8, angle: 0 },
@@ -73,34 +144,14 @@ export const crateLift: ChallengeSpec = {
   },
   simulation: { duration: 25, timestep: 1 / 60, settleTime: 1 },
   events: [],
-  variations: {
-    count: 4,
-    params: [
-      { path: 'objects[crate].mass', distribution: { type: 'uniform', min: 32, max: 48 } },
-      { path: 'objects[crate].pose.x', distribution: { type: 'uniform', min: -0.2, max: 0.3 }, relative: true },
-      { path: 'materials.cargo.friction', distribution: { type: 'uniform', min: 0.4, max: 0.8 } },
-    ],
-  },
+  variations: DEFAULT.variations,
   metrics: {
     crateHeight: { label: 'Final crate height', unit: 'm', expr: { op: 'posY', ref: 'object:crate' } },
     peakHeight: { label: 'Peak crate height', unit: 'm', expr: { op: 'maxOver', args: [{ op: 'posY', ref: 'object:crate' }] } },
     timeOnDeck: { label: 'Time resting on deck', unit: 's', expr: { op: 'timeWhere', args: [crateOnDeck] } },
     firstDelivery: { label: 'First delivered at', unit: 's', expr: { op: 'firstTime', args: [crateOnDeck] } },
   },
-  objectives: [
-    {
-      id: 'proximity', label: 'Crate ends near the deck', unit: 'm', goal: 'minimize', weight: 2,
-      expr: { op: 'distanceToRegion', ref: 'object:crate', region: 'deck' }, normalize: { worst: 4, best: 0 },
-    },
-    {
-      id: 'resting', label: 'Time resting on the deck', unit: 's', goal: 'maximize', weight: 3,
-      expr: { op: 'timeWhere', args: [crateOnDeck] }, normalize: { worst: 0, best: 15 },
-    },
-    {
-      id: 'height', label: 'Final crate height', unit: 'm', goal: 'maximize', weight: 1,
-      expr: { op: 'min', args: [{ op: 'posY', ref: 'object:crate' }, 1.8] }, normalize: { worst: 0.3, best: 1.8 },
-    },
-  ],
+  objectives: DEFAULT.objectives,
   success: { op: 'heldFor', seconds: 2, args: [crateOnDeck] },
   penalties: [
     { id: 'broken', label: 'Crate smashed', expr: { op: 'num', args: [{ op: 'broken', ref: 'object:crate' }] }, weight: 0.3 },
@@ -122,8 +173,13 @@ export const crateLift: ChallengeSpec = {
     },
   ],
   difficultyLevels: [
+    // the original brief (no evolutionary run solved it from scratch); arrays in a merge patch are replaced whole
+    {
+      id: 'tall-platform', label: 'Tall platform (1.5 m, 40 kg crate, 1.3 m away)',
+      patch: { objects: TALL.objects, regions: TALL.regions, variations: TALL.variations, objectives: TALL.objectives },
+    },
     { id: 'weak-motors', label: 'Weak motors (300 N·m, 1 kW)', patch: { build: { limits: { maxMotorTorque: 300, maxPower: 1000 } } } },
     { id: 'high-gravity', label: 'Heavy world (g = 14 m/s²)', patch: { world: { gravity: { x: 0, y: -14 } } } },
   ],
-  reference: { notes: 'Typical solutions: a motorised lever/catapult arm with a scoop, or a scissor lift that drives under the crate.' },
+  reference: { notes: 'Typical solutions: a motorised lever/catapult arm with a scoop, a wedge on a driven cart that scoops the crate up, or a scissor lift that drives under the crate.' },
 };

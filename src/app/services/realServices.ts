@@ -508,7 +508,6 @@ export async function createLabServices(): Promise<LabServices> {
   function subscribeThroughput(cb: (t: Throughput) => void) {
     tpListeners.add(cb);
     tpTimer ??= setInterval(() => {
-      (globalThis as Record<string, unknown>).__tpdbg = `${tpListeners.size}`;
       const t = throughput();
       for (const l of tpListeners) { try { l(t); } catch (err) { console.error(err); } }
     }, 500);
@@ -599,6 +598,17 @@ export async function createLabServices(): Promise<LabServices> {
       return { ok: true, issues: [] };
     },
     invalidateChallenge(id) { invalidate(id); drafts.delete(id); },
+    async compatibleChallenges(genome) {
+      const all = [...builtIn.values(), ...(await loadUserChallenges())];
+      const out: string[] = [];
+      for (const spec of all) {
+        try {
+          const ctx = genomeContextFor(resolveChallenge(spec, { seed: 1, variationIndex: 0 }));
+          if (!genomeOps.validate(genome, ctx).some((i) => i.severity === 'error')) out.push(spec.id);
+        } catch { /* a challenge that cannot be resolved is simply not compatible */ }
+      }
+      return out;
+    },
     workerCounts() {
       const hw = detectHardware();
       return { battery: poolSizeFor('battery', hw), balanced: poolSizeFor('balanced', hw), max: poolSizeFor('max', hw) };

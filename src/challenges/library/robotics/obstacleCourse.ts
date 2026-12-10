@@ -83,4 +83,9 @@ export const roboObstacleCourse = spec({
     { id: 'legged', label: 'Legs only (no round parts)', patch: { build: { allowedParts: ['beam', 'plate', 'polygon'], allowGears: false } } },
     { id: 'light', label: 'Light class (≤ 30 kg, 60 N·m)', patch: { build: { limits: { maxMass: 30, maxMotorTorque: 60 } } } },
   ],
+  reference: {
+    baselineFitness: 0.1095,
+    targetFitness: 0.1574,
+    notes: "challenge-lab GA 10x24: multi-beam crawlers get over the first log and stall at the second; a 2-wheel cart reaches ~4 m. Bigger wheels / articulated chassis needed for the rubble and see-saw.",
+  },
 });

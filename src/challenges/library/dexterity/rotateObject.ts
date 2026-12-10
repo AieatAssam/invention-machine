@@ -90,5 +90,9 @@ export const rotateObject: ChallengeSpec = {
   difficultyLevels: [
     { id: 'slender', label: 'Narrow-based timber (slippery floor)', patch: { materials: { concrete: { friction: 0.35 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.001,
+    targetFitness: 0.661,
+    notes: 'GA 20 gen × 32: a motorised wheel-and-beam linkage (three motors) pries under one end and tips the timber onto its end, then withdraws; it stands free for 2.65 s (solved on the nominal condition).',
+  },
 };

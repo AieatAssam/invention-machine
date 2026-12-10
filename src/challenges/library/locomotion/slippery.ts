@@ -82,4 +82,9 @@ export const locoSlippery = spec({
   difficultyLevels: [
     { id: 'frictionless', label: 'Frictionless bearings', patch: { joints: joints.map((j) => ({ ...j, load: { coulomb: 0.02, viscous: 0 } })) } },
   ],
+  reference: {
+    baselineFitness: 0.1597,
+    targetFitness: 0.8488,
+    notes: "challenge-lab GA 30x40 (inclined bed): multi-beam crawlers with several motorised hinges wedge feet into the valleys between rollers and climb ~11 m (just short of the far side); a plain wheeled cart only gets ~4.6 m before its wheels spin the rollers.",
+  },
 });

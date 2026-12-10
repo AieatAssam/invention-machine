@@ -62,5 +62,10 @@ export const transReduction = define({
     { id: 'gritty', label: 'Gritty bearings (heavy output load)', patch: { joints: [...input.joints, { ...output.joints[0], load: { viscous: 6, coulomb: 8 } }] } },
     { id: 'slippery', label: 'Slippery parts (friction capped by low-mass budget)', patch: { build: { limits: { maxMass: 8 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.133,
+    targetFitness: 0.226,
+    notes:
+      'challenge-lab 10x24: 0.133 -> 0.226 (accuracy 0.30 of the 1:4 target); 96% valid. See 30x40 run in the final report.',
+  },
 });

@@ -23,7 +23,7 @@ export const narrowOpening: ChallengeSpec = {
     'Throwing the block out of the cell disqualifies. Solved when the block rests on the far side for 2 continuous seconds.',
   category: 'dexterity',
   tags: ['insertion', 'alignment', 'opening', 'anchored'],
-  difficulty: 3,
+  difficulty: 4,
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
@@ -89,5 +89,9 @@ export const narrowOpening: ChallengeSpec = {
   difficultyLevels: [
     { id: 'grippy', label: 'Sticky block (friction 1.2)', patch: { materials: { wood: { friction: 1.2 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.117,
+    targetFitness: 0.141,
+    notes: 'GA 20 gen × 32: pushers shove the block against the sill (x 1.35) and lift it slightly (0.22 m); getting it up 0.25 m and square through the window needs a ramp or a lifting fork.',
+  },
 };

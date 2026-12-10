@@ -63,4 +63,9 @@ export const roboHopper = spec({
   difficultyLevels: [
     { id: 'one-motor', label: 'Single actuator', patch: { build: { limits: { maxMotors: 1 } } } },
   ],
+  reference: {
+    baselineFitness: 0.1005,
+    targetFitness: 0.5625,
+    notes: "challenge-lab GA 30x40: wheel + prismatic leg machines bounce along (14 m, 8 hops) but spend only ~6 % of the time airborne; real spring-leg hopping is the headroom.",
+  },
 });
