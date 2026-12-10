@@ -191,7 +191,7 @@
 .ltl__fit { white-space: nowrap; color: var(--ink); }
 .ltl__up { color: var(--green); } .ltl__down { color: var(--red); }
 .ltl__go { min-height: 24px; padding: 0 8px; }
-@media (pointer: coarse) { .ltl__go { min-height: 40px; } }
+@media (pointer: coarse) { .ltl__go { min-height: 44px; } }
 
 /* challenge cards: secondary actions */
 .cc-item { display: flex; flex-direction: column; }
@@ -241,3 +241,10 @@
 .perf-table thead th:nth-child(1) { width: 18%; }
 .perf-table thead th:nth-child(2) { width: 18%; }
 .perf-table td:not(.num) { font-family: var(--font-ui); color: var(--ink-2); line-height: 1.45; }
+
+/* touch: every tappable control is at least 44 × 44 CSS px (WCAG 2.5.5) */
+@media (pointer: coarse) {
+  .btn--sm, .chip, .menu__item { min-height: var(--tap, 44px); }
+  .btn--icon { min-width: var(--tap, 44px); }
+  .pop__pin { width: 44px; height: 44px; }
+}

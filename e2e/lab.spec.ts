@@ -1,6 +1,6 @@
 // Lab user flows against the REAL engine (worker pool + Rapier WASM) in the production
 // build served under a sub-path. Small populations keep generations short.
-// Editor / workshop flows live with their module (src/editor) and are still pending.
+// Editor / workshop flows live with their module (src/editor).
 import type { Page } from '@playwright/test';
 import { ALL_CHALLENGES } from '../src/challenges';
 import { CHALLENGE_CATEGORIES } from '../src/core';
@@ -182,6 +182,83 @@ test.describe('lab flows (real engine)', () => {
     await waitForGeneration(page, cpGen + 1);
     await openPanel(page, 'Candidate');
     await expect(page.locator('.hero-fit')).toContainText('Best so far');
+    expectClean(issues);
+  });
+
+  test('landing, camera chrome and within-generation progress', async ({ page, issues }) => {
+    await page.goto('./');
+    await waitForBoot(page);
+    // first visit: guided landing below an idle drawing of the selected challenge
+    await expect(page.getByRole('heading', { name: 'Evolve a machine in three steps' })).toBeVisible({ timeout: 20_000 });
+    const follow = page.getByRole('button', { name: 'Follow machine' });
+    const fit = page.getByRole('button', { name: 'Fit scene' });
+    await expect(follow).toHaveAttribute('aria-pressed', 'true');
+    await fit.click();
+    await expect(fit).toHaveAttribute('aria-pressed', 'true');
+    await expect(follow).toHaveAttribute('aria-pressed', 'false');
+    await follow.click();
+    await expect(follow).toHaveAttribute('aria-pressed', 'true');
+    // one-click start from a featured challenge card
+    const startCard = page.getByRole('button', { name: /^Start evolving / }).first();
+    await startCard.click();
+    await expect(statusBox(page)).toHaveAttribute('data-status', 'running', { timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Evolve a machine in three steps' })).toBeHidden();
+    // progress inside the current generation (warm-up → n of N)
+    const bar = page.getByRole('progressbar', { name: /^Generation \d+ progress$/ });
+    await expect(bar).toBeAttached({ timeout: 60_000 });
+    await expect.poll(async () => Number(await bar.getAttribute('aria-valuenow')), { timeout: 60_000 }).toBeGreaterThan(0);
+    expect(await bar.getAttribute('aria-valuetext')).toMatch(/of \d+/);
+    // the featured best plays with the camera following it
+    await waitForGeneration(page, 1);
+    await expect(follow).toHaveAttribute('aria-pressed', 'true');
+    expectClean(issues);
+  });
+
+  test('runs drawer: branch a saved run, keeping the original', async ({ page, issues }) => {
+    await startSprint(page);
+    await waitForGeneration(page, 2);
+    await page.getByRole('button', { name: 'Runs' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Runs' });
+    await expect(dialog).toBeVisible();
+    const items = dialog.locator('.runs__item');
+    await expect(items).toHaveCount(1);
+    await expect(items.first()).toContainText('current');
+    await items.first().getByRole('button', { name: 'Branch' }).click();
+    await expect(dialog).toBeHidden({ timeout: 30_000 });
+    await expect(statusBox(page)).toHaveAttribute('data-status', 'running', { timeout: 20_000 });
+    await page.getByRole('button', { name: 'Runs' }).click();
+    await expect(items).toHaveCount(2);
+    await expect(dialog.locator('.runs__item', { hasText: /branched @ gen \d+/ })).toHaveCount(1);
+    // the parent keeps its record (stopped, not deleted)
+    await expect(dialog.locator('.runs__item').filter({ hasNotText: 'branched @' })).toContainText('stopped');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    expectClean(issues);
+  });
+
+  test('docs render bundled markdown with working cross-links', async ({ page, issues }) => {
+    await page.goto('./#/docs');
+    await waitForBoot(page);
+    await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('link', { name: 'Physics and its limits' }).first().click();
+    await expect(page).toHaveURL(/#\/docs\/physics/);
+    await expect(page.getByRole('navigation', { name: 'On this page' })).toBeVisible();
+    await expect(page.locator('.md h2').first()).toBeVisible();
+    // nothing in the rendered docs is injected HTML
+    expect(await page.locator('.md script, .md iframe, .md [onerror], .md a[href^="javascript:"]').count()).toBe(0);
+    expectClean(issues);
+  });
+
+  test('no horizontal overflow at 360 px on the main screens', async ({ page, issues }) => {
+    test.skip(isMobile(page), 'resizes the desktop project to a 360 px viewport');
+    await page.setViewportSize({ width: 360, height: 740 });
+    for (const route of ['', '#/challenges', '#/gallery', '#/docs', '#/settings']) {
+      await page.goto(`./${route}`);
+      await waitForBoot(page);
+      await page.waitForTimeout(500);
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(over, `overflow on ${route || '#/lab'}`).toBeLessThanOrEqual(0);
+    }
     expectClean(issues);
   });
 

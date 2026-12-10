@@ -57,4 +57,9 @@ export const expDamage = spec({
   difficultyLevels: [
     { id: 'triple', label: 'Three breaks', patch: { events: [{ at: 3, type: 'breakJoint', joint: 'random' }, { at: 6, type: 'breakJoint', joint: 'random' }, { at: 9, type: 'breakJoint', joint: 'random' }] } },
   ],
+  reference: {
+    baselineFitness: 0.0517,
+    targetFitness: 0.6687,
+    notes: "challenge-lab GA 30x40: redundant multi-wheel frames with spare motorised joints keep driving after both breaks (success from ~gen 10, 33-40 % of the population by gen 16). The plain cart probe scores only 0.31.",
+  },
 });

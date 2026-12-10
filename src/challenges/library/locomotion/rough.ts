@@ -68,4 +68,9 @@ export const locoRough = spec({
     { id: 'boulder-field', label: 'Boulder field (±40 cm)', patch: { terrain: [{ id: 'rough', label: 'Rough ground', shape: { type: 'heightfield', heights: roughHeights(0.75, 1.3), spacing: SPACING }, pose: { x: X0, y: 0, angle: 0 }, material: 'ground' }, slab('bedrock', -6, 48, -1.2, 0.5), endWall(46)] } },
     { id: 'small', label: 'Compact class (≤ 25 kg, 2 motors)', patch: { build: { limits: { maxMass: 25, maxMotors: 2, maxMotorTorque: 50 } } } },
   ],
+  reference: {
+    baselineFitness: 0.1009,
+    targetFitness: 0.1965,
+    notes: "challenge-lab GA 10x24: cam/wheel crawlers cover ~5 m of the rough ground but tumble (upright bonus ~0.1); a 2-wheel cart with 0.3 m wheels, or a base with a fast-spinning arm (cartwheeling), crosses the field (success).",
+  },
 });

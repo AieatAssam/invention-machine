@@ -73,4 +73,9 @@ export const roboPassiveWalker = spec({
     { id: 'shallow', label: 'Shallower slope (2.5°)', patch: { terrain: incline(2.5) } },
     { id: 'rigid', label: 'No springs', patch: { build: { allowedJoints: ['revolute', 'prismatic', 'weld', 'distance'], limits: { maxSprings: 0 } } } },
   ],
+  reference: {
+    baselineFitness: 0.0214,
+    targetFitness: 0.1545,
+    notes: "challenge-lab GA 10x24: two-beam rigid 'compass' shapes rock ~2 m down the incline. Earlier GA 30x40 (before the step-count requirement) reached 0.99 by sliding fast without success; sliding/rolling now scores little.",
+  },
 });

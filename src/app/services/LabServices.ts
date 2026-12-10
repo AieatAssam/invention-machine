@@ -173,6 +173,7 @@ export interface LabServices {
   /**
    * (optional) Make an unsaved / edited challenge available under its id for evaluations, replays and
    * experiments (validated first; built-in ids are refused). Also drops cached replays/previews for that id.
+   * Rejects (throws) with a readable message when the spec is invalid or reuses a built-in id.
    */
   registerChallenge?(spec: ChallengeSpec): Promise<{ ok: boolean; issues: string[] }>;
   /** (optional) Forget cached specs, replays and previews of a challenge (call after saving an edit). Also drops a registered draft. */

@@ -71,4 +71,9 @@ export const locoLunar = spec({
     { id: 'deep-craters', label: 'Deep craters (×1.8)', patch: { terrain: [{ id: 'plain', label: 'Regolith', shape: { type: 'heightfield', heights: regolith(1.8), spacing: SP }, pose: { x: X0, y: 0, angle: 0 }, material: 'regolith' }, slab('bedrock', -6, 44, -1.8, 0.5, 'regolith'), endWall(42, 0, 'regolith')] } },
     { id: 'asteroid', label: 'Asteroid (g = 0.6 m/s²)', patch: { world: { gravity: { x: 0, y: -0.6 } } } },
   ],
+  reference: {
+    baselineFitness: 0.2123,
+    targetFitness: 0.2867,
+    notes: "challenge-lab GA 10x24: bouncy multi-part crawlers cover ~9 m in low gravity but end inverted (upright bonus ~0); a low 2-wheel cart drives across (success).",
+  },
 });

@@ -63,4 +63,9 @@ export const expMinimalCarrier = spec({
   difficultyLevels: [
     { id: 'ultralight', label: 'Ultralight (≤ 0.2 m² to succeed)', patch: { success: and(riding, ge(carriedEnd, 8), le(M('materialArea'), 0.2)) } },
   ],
+  reference: {
+    baselineFitness: 0.1735,
+    targetFitness: 0.6841,
+    notes: "challenge-lab GA 30x40 (stopped at gen 10): wheeled carriers move the crate ~8 m but use more material than the 0.35 m² success limit; a plain cart scores 0.73 without success. Trimming material while carrying is the open problem.",
+  },
 });

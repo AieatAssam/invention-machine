@@ -17,7 +17,7 @@ const gusts = (down: number, up: number) => [
 
 /**
  * Hold an angle against gravity and disturbances. A heavy, off-centre vane
- * hangs on a pivot (it starts level and, unsupported, falls to its lower stop at −1.2 rad). The machine
+ * hangs on a pivot and, unsupported, drops to its stop at −1.2 rad. The machine
  * below it must set it level, then raise it to 0.7 rad, then lower it to
  * 0.2 rad on a fixed schedule, rejecting three gust forces along the way.
  * Two RMS ranges (coarse, fine) give a gradient from "props it somewhere"
@@ -29,7 +29,7 @@ export const holdAngle: ChallengeSpec = {
   title: 'Hold the Vane',
   summary: 'Set a heavy pivoted vane to three angles on schedule and hold each within 0.03 rad through gusts.',
   description:
-    'A 2.5 kg vane hangs on a pivot 1.3 m above the floor and starts level and, unsupported, falls to its lower stop at −1.2 rad. Your machine, built underneath it, must hold it LEVEL ' +
+    'A 2.5 kg vane hangs on a pivot 1.3 m above the floor; it starts level and, unsupported, drops onto your machine (or its stop at −1.2 rad). Your machine, built underneath it, must hold it LEVEL ' +
     '(0 rad) for t < 4 s, at +0.7 rad for 4–8 s and at +0.2 rad for 8–12 s. Gust forces press the vane down at 2.5 s and 10.5 s and lift it at 6.5 s. ' +
     'Push it, prop it, crank it: the machine has no grip on the vane, only contact. Scoring: coarse RMS angle error (from 1.4 rad, the vane left on its stop, down to 0.2), fine RMS ' +
     'error (0.3 rad down to 0.01) and the fraction of time within ±0.03 rad of the current setpoint. Angle sensors allow closed-loop control. ' +
@@ -104,9 +104,9 @@ export const holdAngle: ChallengeSpec = {
     { id: 'gusty', label: 'Strong gusts (100 N down, 60 N up)', patch: { events: gusts(100, 60) } },
   ],
   reference: {
-    baselineFitness: 0.017,
-    targetFitness: 0.058,
+    baselineFitness: 0.13,
+    targetFitness: 0.255,
     notes:
-      'Lab (nominal, 10 gens x 24): weak gradient: the vane is only reachable from the left bay and must be lifted against ~18 N·m. Champions touch the vane (shaping term) but do not lift it yet; the intended answer is a motorised lever under the vane hub with a sequence or angle-sensor controller.',
+      'Lab (nominal, 10 gens x 24): the vane drops onto whatever is built underneath, so any prop gives coarse credit; a static prop can match at most one of the three setpoints. Champions are tall props near the pivot holding the vane slightly below level; following the 0 / 0.7 / 0.2 rad schedule needs a motorised lever under the vane (position-mode motor on the lever pivot with a sequence controller, or an angle-sensor loop).',
   },
 };

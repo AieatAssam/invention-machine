@@ -591,8 +591,9 @@ export async function createLabServices(): Promise<LabServices> {
     },
     async registerChallenge(spec) {
       const v = validateChallenge(spec);
-      if (!v.ok || !v.spec) return { ok: false, issues: v.issues.filter((i) => i.severity === 'error').map((i) => `${i.path ? `${i.path}: ` : ''}${i.message}`) };
-      if (builtIn.has(v.spec.id)) return { ok: false, issues: [`"${v.spec.id}" is a built-in challenge id; use a different id for an edited copy.`] };
+      // Rejections throw (the editor's ensureChallenge treats a resolved call as success).
+      if (!v.ok || !v.spec) throw new Error(`Invalid challenge: ${v.issues.filter((i) => i.severity === 'error').map((i) => `${i.path ? `${i.path}: ` : ''}${i.message}`).slice(0, 3).join('; ')}`);
+      if (builtIn.has(v.spec.id)) throw new Error(`“${v.spec.id}” is the id of a built-in challenge, so the engine would run the original. Give your version a new id to test it.`);
       invalidate(v.spec.id);
       drafts.set(v.spec.id, v.spec);
       return { ok: true, issues: [] };

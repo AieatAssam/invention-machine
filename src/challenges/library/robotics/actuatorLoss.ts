@@ -58,4 +58,9 @@ export const roboActuatorLoss = spec({
   difficultyLevels: [
     { id: 'double-fault', label: 'Two failures (t = 5 s and t = 9 s)', patch: { events: [{ at: 5, type: 'disableMotor', motor: 'random' }, { at: 9, type: 'disableMotor', motor: 'random' }] } },
   ],
+  reference: {
+    baselineFitness: 0.3735,
+    targetFitness: 0.4391,
+    notes: "challenge-lab GA 10x24: redundant multi-motor crawlers keep ~6.6 m of progress after the motor loss (total ~9.6 m). A plain 2-wheel cart succeeds when the lost motor is the one it does not depend on; use robust evaluation (variations) for a fair test.",
+  },
 });

@@ -67,4 +67,9 @@ export const locoLimbo = spec({
     { id: 'lower', label: 'Lower beams (−20 % clearance)', patch: { terrain: course(0.8) } },
     { id: 'two-motors', label: 'Two motors only', patch: { build: { limits: { maxMotors: 2 } } } },
   ],
+  reference: {
+    baselineFitness: 0.2871,
+    targetFitness: 0.2976,
+    notes: "challenge-lab GA 10x24: low crawlers pass the first two bars (~4.7 m) but carry no stature; a 2-wheel cart reaches 0.55. Morphing under the 42 cm bar while staying tall elsewhere is the open problem.",
+  },
 });

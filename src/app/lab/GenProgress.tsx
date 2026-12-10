@@ -24,7 +24,7 @@ export function GenProgress({ compact = false }: { compact?: boolean }) {
   const g = tp?.generation;
   if (!g || g.total === 0) {
     return (
-      <div className="genprog" data-state="warmup" role="status" aria-live="off">
+      <div className="genprog" data-state="warmup">
         <span className="genprog__bar" aria-hidden="true"><i className="genprog__indet" /></span>
         {!compact && <span className="genprog__t">{status === 'starting' ? 'Starting workers…' : 'Preparing generation…'}</span>}
       </div>

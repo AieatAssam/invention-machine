@@ -104,8 +104,8 @@ export const orient: ChallengeSpec = {
   ],
   reference: {
     baselineFitness: 0.002,
-    targetFitness: 0.064,
+    targetFitness: 0.719,
     notes:
-      'Lab (nominal, 10 gens x 24): flipping a bolt end-for-end needs a tipping ramp or a rotating cradle; short runs only find partial rotations (scored by the minOver heading term).',
+      'Lab (nominal): 10 gens x 24 reached 0.064; 30 gens x 40 reached 0.719 (2 of 3 bolts turned head-right) with a multi-link machine that uses two motorised sliders and a revolute flipper to tip each bolt over end-for-end. A tipping ramp or rotating cradle that handles all three bolts is the intended full solution.',
   },
 };

@@ -6,7 +6,7 @@
 import { BEHAVIOR_DIMS, DISQUALIFIED_FITNESS, Rng, hashString } from '../core';
 import type {
   EngineState, EvalResult, Evaluator, EvolutionConfig, EvolutionEngine, GenerationReport, GenerationStats,
-  Genome, GenomeContext, GenomeOps, Individual, LineageRecord,
+  Genome, GenomeContext, GenomeOps, Individual, LineageRecord, RngState,
 } from '../core';
 import { normalizeConfig } from './config';
 import { crowdedTournament, rouletteSelect, tournamentSelect } from './util/selection';
@@ -152,6 +152,15 @@ function composedOperator(child: Genome, parent: Genome): string {
   return fresh && typeof op === 'string' && op.startsWith('mutate') ? op : 'mutate';
 }
 
+/**
+ * Rng.getState() may report a word as a signed int32 (xor result) while a
+ * restored Rng reports the same bits unsigned; canonicalise so checkpoints of
+ * equal states serialise identically.
+ */
+function canonicalRngState(r: RngState): RngState {
+  return { a: r.a >>> 0, b: r.b >>> 0, c: r.c >>> 0, d: r.d >>> 0 };
+}
+
 function structuralHash(g: Genome): number {
   return hashString(JSON.stringify([g.parts, g.joints, g.gears, g.sensors, g.controllers]));
 }
@@ -272,7 +281,7 @@ export class Engine implements EvolutionEngine {
 
   private snapshot(): EngineState {
     return {
-      engineFormatVersion: 1, config: this.config, rng: this.rng.getState(), generation: this.generation,
+      engineFormatVersion: 1, config: this.config, rng: canonicalRngState(this.rng.getState()), generation: this.generation,
       evaluations: this.evaluations, population: this.population, archive: this.archive, bestEver: this.bestEver,
       history: this.history, internal: this.internal,
     };

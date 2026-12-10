@@ -16,9 +16,16 @@ import type { ChallengeSpec, Expr } from '../../core';
  * on the far side; then a 150 kg block is dropped on the span and must end at
  * rest on the deck. A load touching the floor of the gap fails the run (penalty;
  * success impossible) — not a disqualification, which removed all gradient.
- * Scored on wheel progress, block height, deck sag under the wheel (only
- * counted once the wheel actually crossed — blocking it earns nothing), peak
- * joint force (only once crossed) and mass (only once crossed).
+ * Scored on wheel progress near deck level, block height, deck sag under the
+ * wheel (only counted once the wheel actually crossed — blocking it earns
+ * nothing), peak joint force (only once crossed) and mass (only once crossed),
+ * plus two small shaping terms (structure held up; structure reaching across
+ * the gap) that give random designs a gradient towards anchoring and spanning.
+ *
+ * Verified (scripts/challenge-lab.ts): the empty machine is invalid, a 13 kg
+ * propped 6 m slab scores ≈ 0.3, a post blocking the wheel ≈ −0.21, a 39 kg
+ * pinned king-post truss solves it (≈ 0.96 over all variations); GA (pop 32)
+ * climbs from −0.21 to −0.15 in 40 generations by learning to anchor and span.
  */
 
 const crossed: Expr = { op: 'ever', args: [{ op: 'inRegion', ref: 'object:roller', region: 'far-side' }] };
@@ -58,9 +65,9 @@ export const bridge: ChallengeSpec = {
     'level and 2 m lower on the cliff faces). A chain of pinned parts is a mechanism: triangulate it into a truss, prop it ' +
     'from the lower anchors, or hang it. At t = 0.3 s a 60 kg wheel is released down a ramp and must cross to the far ' +
     'side; at t = 9 s a 150 kg block is dropped onto the span and must come to rest on the deck. A load that reaches ' +
-    'the floor of the gap fails the design (heavy penalty, no success). Scored on how far the wheel gets, how high the block ends, how little ' +
-    'the deck sags under the wheel, the peak joint force and the bridge mass (the last three only count once the wheel ' +
-    'has crossed). Solved when the wheel ends on the far side, the block rests on the deck, no load touched the gap floor ' +
+    'the floor of the gap fails the design (penalty, no success). Scored on how far the wheel rolls near deck level, how high ' +
+    'the block ends, how little the deck sags under the wheel, the peak joint force and the bridge mass (the last three only ' +
+    'count once the wheel has crossed), plus small credit for a structure that is held up and reaches across the gap. Solved when the wheel ends on the far side, the block rests on the deck, no load touched the gap floor ' +
     `and no joint carried more than ${ALLOWABLE_JOINT_FORCE / 1000} kN.`,
   category: 'civil',
   tags: ['bridge', 'structure', 'truss', 'passive', 'starter'],

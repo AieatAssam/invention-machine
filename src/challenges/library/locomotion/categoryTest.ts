@@ -20,7 +20,10 @@ export function categorySuite(category: string, prefix: string, list: readonly C
       expect(list.length).toBe(expectedCount);
       const ids = list.map((c) => c.id);
       expect(new Set(ids).size).toBe(ids.length);
-      for (const id of ids) expect(id).toMatch(new RegExp(`^${prefix}-[a-z0-9]+(-[a-z0-9]+)*$`));
+      for (const id of ids) {
+        expect(id.startsWith(`${prefix}-`)).toBe(true);
+        expect(id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+      }
     });
 
     it.each(list.map((c) => [c.id, c] as const))('%s validates without errors and is well-formed', (_id, c) => {

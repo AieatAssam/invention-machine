@@ -79,4 +79,9 @@ export const roboBalancePlatform = spec({
       pose: { x: 0, y: 0.94, angle: 0 }, motion: { type: 'oscillate', axis: { x: 1, y: 0 }, amplitude: 0.45, frequency: 0.7 },
     }] } },
   ],
+  reference: {
+    baselineFitness: 0.0415,
+    targetFitness: 0.0476,
+    notes: "challenge-lab GA 10x24 (and 30x40 on an earlier version: 0.036 -> 0.067): random machines fall off or slump; none holds the COM 70 cm up through the heave phase. A passive heavy block scores ~0.31 (steady/height only, never 'balanced'). Genuinely hard: needs an actively controlled, tall, upright body.",
+  },
 });

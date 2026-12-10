@@ -139,6 +139,20 @@ export function ParetoScatter({ population, archive, spec, objectiveIds, onFeatu
           </Tip>
         ); })()}
       </div>
+      {front.length > 0 && (
+        <details className="chart-data">
+          <summary>Data table</summary>
+          <table className="table num">
+            <caption className="sr-only">Non-dominated designs (up to 20), normalised objective values</caption>
+            <thead><tr><th scope="col">Design</th><th scope="col">Fitness</th><th scope="col">{label(a)}</th><th scope="col">{label(b)}</th></tr></thead>
+            <tbody>
+              {front.slice(0, 20).map((i) => (
+                <tr key={i.genome.id}><td>{shortId(i.genome.id)}</td><td>{fmtFit(i.result.fitness)}</td><td>{(i.result.score.normalized[a] ?? 0).toFixed(3)}</td><td>{(i.result.score.normalized[b] ?? 0).toFixed(3)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
     </figure>
   );
 }
