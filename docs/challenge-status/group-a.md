@@ -16,25 +16,30 @@ ms/eval is about 2-3x the unloaded figure. Columns:
   challenge in this group, so none is solved by doing nothing.
 - **ref**: a hand-built reference genome kept in a test (`references.test.ts` in the category directory) that proves
   the brief is solvable under the real physics stack.
-- Only seed 1 was run, except gap-bridge (seed 2, 50 gens): time ran out with the machine shared. Locomotion and
-  part of handling got quick 8-12 generation runs only; two handling challenges were not run (time).
+- Part 1: only seed 1 was run, except gap-bridge (seed 2, 50 gens): time ran out with the machine shared. Locomotion
+  and part of handling got quick 8-12 generation runs only; two handling challenges were not run (time).
+- **Part 2** (later on 2026-12-10, section "Part 2" below): genome connectivity fix, three mass-reducing mutation
+  operators, crate-lift redesign, sprint success threshold. Every part-2 number is from 2 seeds (lab seeds 1 and 2)
+  with the final code, via a `runHeadless` harness equivalent to `scripts/challenge-lab.ts` that also logs per
+  generation best-ever fitness, success fraction and champion mass. Cells marked "part 2" in the table come from
+  these runs.
 
 ## Results
 
 | id | class | gen0 → final (evals) | success (gen) | valid gen0 | ms/eval | ref | notes / changes |
 |---|---|---|---|---|---|---|---|
 | **seed** | | | | | | | |
-| sprint | SOLVED | 0.185 → 0.704 (592) | yes (4) | 91% | 229 | – | no change |
-| crate-lift | CLIMBING (weak) | 0.138 → 0.203 (592) | no | 81% | 284 | – | **unchanged** (see open issues). Champion touches the crate and raises it to 0.47 m; carry 0.09 |
-| gap-bridge | CLIMBING (was BROKEN; ref) | before: 0.943 → 0.984, success at gen 0 | before: yes (0) | 88% | 215-334 | yes | Mount-aware generation builds a 40-45 kg pinned truss between the deck anchors at gen 0 that already carries both loads. **Changed:** success now also needs a ≤ 30 kg bridge, and the economy term is normalised over 80 → 20 kg with weight 1 (with 150 → 15 kg and weight 0.5, cutting 44 → 30 kg was worth < 0.01 fitness). With the 30 kg target and the old economy term: 0.943 → 0.984, no success in 20 gens. Rerun with the new economy term: seed 1, 20 gens 0.881 → 0.896 (champion 74 kg); seed 2, 50 gens (1432 evals) 0.521 → 0.885 (champion 141 kg). Neither succeeds: evolution keeps adding members rather than cutting them, so the 30 kg target is reference-proven only. Ref: 26 kg king-post truss 0.964 (success, every variation); the same truss at 39 kg scores 0.93 but fails |
+| sprint | SOLVED | 20 m: s1 0.340 → 0.892, s2 0.114 → 0.913 (592) | yes (6 / 4) | 94-97% | 216 | – | **Changed (part 2):** success now needs 20 m (was 10 m, which nearly any driven wheel met: the UI showed "Solved" at fitness 0.43 ≈ 16 m). Generation 0 has no 20 m machine on either seed; champions run ≈ 40 m. Before: 0.185 → 0.704, success gen 4 at 10 m |
+| crate-lift | SOLVED (was CLIMBING weak; ref) | s1 0.242 → 0.988, s2 0.291 → 0.995 (592) | yes (10 / 15) | 94-100% | 480-500 | yes | **Redesigned (part 2)**, see below: lifting eye on the crate, crane-mast pivot, 200 N·m motors. Before: 0.138 → 0.203, never solved |
+| gap-bridge | SOLVED (part 2, 50 gens; ref) | 50 gens (1432): s1 0.881 → 0.983 (127.8 → 27.4 kg), s2 0.521 → 0.984 (133.7 → 25.2 kg) | yes (38 / 24) | 88-91% | 390-540 | yes | **Part 2:** solved on both seeds after the mass-reducing operators were added (see below). Part 1: before: 0.943 → 0.984, success at gen 0 | Mount-aware generation builds a 40-45 kg pinned truss between the deck anchors at gen 0 that already carries both loads. **Changed:** success now also needs a ≤ 30 kg bridge, and the economy term is normalised over 80 → 20 kg with weight 1 (with 150 → 15 kg and weight 0.5, cutting 44 → 30 kg was worth < 0.01 fitness). With the 30 kg target and the old economy term: 0.943 → 0.984, no success in 20 gens. Rerun with the new economy term: seed 1, 20 gens 0.881 → 0.896 (champion 74 kg); seed 2, 50 gens (1432 evals) 0.521 → 0.885 (champion 141 kg). Neither succeeds: evolution keeps adding members rather than cutting them, so the 30 kg target is reference-proven only. Ref: 26 kg king-post truss 0.964 (success, every variation); the same truss at 39 kg scores 0.93 but fails |
 | **transmission** | | | | | | | |
 | trans-crank-lift | SOLVED | 0.074 → 0.938 (592) | yes (10) | 100% | 269 | yes | **Changed:** added an overhead beam pivot (0.45, 1.5) and raised the envelope top 1.7 → 2.0 m. Before: 0.002 → 0.805, no success. A direct crank → platform rod jams (the platform pin is 0.75 m to the side of the shaft), and the low frame pivot cannot raise the platform 0.6 m. Ref: crank + coupler + walking beam, 3 strokes, 0.73. The evolved champion turns the input only 2.9 rad: the platform load back-drives the torque-limited input, which re-lifts it. That is legal (the drive does the work) but degenerate |
 | trans-reciprocator | SOLVED | 0.831 → 1.000 (592) | yes (1) | 91% | 128 | – | The generator's crank + rod between two mounts nearly solves it at gen 0. Easy, but not maxed at gen 0. No change |
 | trans-linear-to-rotary | SOLVED | 0.036 → 0.975 (592) | yes (8) | 72% | 166 | yes | No change. The rigid distance links fixed the old jamming. Ref: slider-crank (0.22 m crank, 0.95 m rod) 1.0 on every variation |
 | trans-reverser | CLIMBING | 0.037 → 0.546 (592) | no | 100% | 157 | – | no change |
 | trans-lever-press | SOLVED | 0.285 → 1.000 (592) | yes (3) | 100% | 104 | – | no change |
-| trans-speed-up | CLIMBING | 0.035 → 0.092 (592) | no | 100% | 161 | yes | No spec change; blocked by an **engine issue** (below). Ref: 0.52 / 0.16 m friction wheels pressed 1 cm on a carrier link pinned to both wheel centres, ratio 3.25, success on every variation |
-| trans-reduction | CLIMBING | 0.154 → 0.325 (592) | no | 100% | 146 | yes | Same engine issue as speed-up. Ref: 0.1 / 0.4 m friction wheels + carrier, ratio 0.250, fitness 0.995 on every variation. (Random genomes no longer score 0.000) |
+| trans-speed-up | CLIMBING | part 2: s1 0.035 → 0.261, s2 0.226 → 0.455 (592) | no | 100% | 330-420 | yes | The connectivity issue is fixed (part 2): the plain friction pair (one wheel welded to each hub, no carrier) is now valid and solves it, 0.836 on every variation. Evolution still finds linkages only (ratio 1.4 / 2.4): random generation builds a wheel on each hub in ~0.7% of genomes. Part 1: 0.035 → 0.092 |
+| trans-reduction | CLIMBING | part 2: s1 0.138 → 0.539, s2 0.000 → 0.218 (592) | no | 100% | 250-320 | yes | As speed-up: the plain 0.1 / 0.4 m friction pair (no carrier) is valid and scores 0.994 on every variation; evolution reached ratio 0.18 (accuracy 0.72) with a linkage + wheels, unsteady. Part 1: 0.154 → 0.325 |
 | trans-twin-pistons | CLIMBING | 0.000 → 0.823 (592) | no | 100% | 227 | – | no change |
 | trans-intermittent | SOLVED | 0.376 → 0.978 (592) | yes (7) | 97% | 211 | – | no change |
 | trans-around-obstacle | CLIMBING (weak) | 0.158 → 0.256 (592) | no | 97% | 173 | yes | No spec change. Ref: two arched side-rod frames over the wall, quartered 90° (one frame locks at its dead centres), 1.0 on every variation |
@@ -55,44 +60,162 @@ ms/eval is about 2-3x the unloaded figure. Columns:
 | handling-pit-extract | CLIMBING (was FLAT) | 0.025 → 0.091 (368, 12 gens) | no | 84% | 309 | – | Before: 0.031 → 0.032, flat. **Changed:** the peak-height shaping term now adds 0.2 m once the machine has touched the sack (random machines that never reach into the pit had no gradient) |
 | handling-platform-transfer | CLIMBING | 0.037 → 0.089 (368, 12 gens) | no | 81% | 466 | – | no change |
 | handling-retrieve-alcove | CLIMBING (weak) | 0.065 → 0.092 (368, 12 gens) | no | 91% | 512 | – | no change (time) |
-| handling-sort-mass | not run | – | – | – | – | – | time |
-| handling-sort-size | not run | – | – | – | – | – | time |
+| handling-sort-mass | CLIMBING (weak) | part 2: s1 0.253 → 0.403, s2 0.375 → 0.514 (592) | no | 94% | 256-308 | – | No change. Champions bin 2 of 4 parcels correctly (s1 also 1 wrong, 1 rejected) |
+| handling-sort-size | SOLVED (s1, nominal) / CLIMBING (s2) | part 2: s1 0.697 → 1.000, s2 0.387 → 0.695 (592) | s1 yes (4) | 91-94% | 159-219 | – | No change. Generation 0 is not solved (0.70 = three balls placed). The s1 champion is tuned to the nominal release order: 1.0 on 3 of the 5 variations, 0.69 on the other two (robust mean 0.876, not a robust success) |
 | handling-stack | CLIMBING | 0.016 → 0.059 (256, 8 gens) | no | 97% | 303 | – | no change; 8-gen quick run |
 | handling-steady-hold | CLIMBING | 0.014 → 0.055 (256, 8 gens) | no | 97% | 305 | – | no change; 8-gen quick run |
-| **locomotion** (8-10 gen quick runs) | | | | | | | |
+| **locomotion** (part 1: 8-10 gen quick runs; part 2: 20 gens, 2 seeds for gaps / slippery / stepping-stones) | | | | | | | |
 | loco-descent | CLIMBING | 0.102 → 0.215 (312) | no | 94% | 321 | – | no change |
-| loco-gaps | FLAT (short run) | 0.200 → 0.213 (312) | no | 94% | 275 | – | no change; 10 gens is too short to judge |
+| loco-gaps | CLIMBING (s2) / FLAT (s1) | part 2: s1 0.200 → 0.233, s2 0.165 → 0.457 (592) | no | 94-97% | 213-255 | – | No change: not flat in general. s2 crosses the 0.4 m gap and runs the length of island 1 (6.6 m) before dropping into the 0.8 m gap; s1 stalls at the first edge (3.2 m). Part 1: 0.200 → 0.213 in 10 gens |
 | loco-limbo | CLIMBING | 0.321 → 0.466 (312) | no | 94% | 250 | – | no change |
 | loco-lunar | CLIMBING | 0.160 → 0.336 (312) | no | 91% | 536 | – | no change |
 | loco-rough | CLIMBING (weak) | 0.182 → 0.296 (312) | no | 94% | 409 | – | no change |
-| loco-slippery | FLAT (short run) | 0.159 → 0.180 (312) | no | 97% | 967 | – | no change; the champion falls over (upright 0.006) |
+| loco-slippery | CLIMBING | part 2: s1 0.159 → 0.474, s2 0.141 → 0.299 (592) | no | 97% | 850-935 | – | No change: not flat over 20 gens. s1 climbs 5.7 m of the 9 m roller bed upright (0.85); s2 4.3 m, tumbling. Slowest challenge in the group (28 dynamic rollers). Part 1: 0.159 → 0.180 in 10 gens |
 | loco-slope | SOLVED | 0.645 → 1.000 (8 gens) | yes (2) | 91% | 283 | – | no change |
 | loco-stairs | CLIMBING | 0.061 → 0.132 (8 gens) | no | 94% | 237 | – | no change |
-| loco-stepping-stones | FLAT (short run) | 0.197 → 0.226 (8 gens) | no | 94% | 268 | – | no change; 8 gens is too short to judge |
+| loco-stepping-stones | CLIMBING | part 2: s1 0.197 → 0.424, s2 0.188 → 0.452 (592) | no | 94-97% | 354-458 | – | No change: not flat over 20 gens; both champions advance 6.0 m. Part 1: 0.197 → 0.226 in 8 gens |
 | loco-tunnel | CLIMBING | 0.076 → 0.194 (256, 8 gens) | no | 91% | 299 | – | no change; 8-gen quick run |
 
 ## Open issues
 
-1. **Engine / genome (not changed here).** `validate` / `repair` count a machine as connected only through joints
-   (`partComponents`, src/genome/util.ts), and two challenge objects count as different bodies. `mountComponents`
-   (src/genome/mountOps.ts) does count rolling contact. So a friction-wheel pair welded to two different shaft discs
-   (trans-speed-up, trans-reduction; the generator's own `wheelPair` topology) is "disconnected". `ensureConnected`
-   then joins the two wheels directly, and directly jointed parts do not collide, which disables the rolling contact.
-   It also locks the shafts. Two possible fixes: treat object bodies that are world-jointed to ground as grounded in
-   `partComponents`, or count rolling contact as `mountComponents` does. The hand-built references avoid it with a
-   carrier link pinned to both wheel centres.
-2. **crate-lift** is unchanged. It still climbs weakly (0.14 → 0.20). The crate sits 0.2 m outside the envelope and 0.9 m
-   short of the platform, with nothing to grip, so nothing can get under it. I left it alone because
-   `tests/experiments/improvement.test.ts` pins GA-vs-random behaviour on this exact spec. Options for its owner:
-   - a lifting eye or pallet on the crate (as done for irregular-lift);
-   - moving the crate against the envelope and the platform closer, with the current brief kept as a level.
-3. **gap-bridge** is no longer trivially solved, but evolution does not reach the 30 kg target in 20 gens (seed 1) or
-   50 gens (seed 2): its champions get heavier (74 kg, 141 kg), because every extra member makes the deck stiffer. The
-   target stays at 30 kg (the reference king-post is 26 kg); a mass-aware mutation operator (drop a member / thin a
-   member) in src/genome would be the right fix, not a looser target. A 40 kg target would only just sit below the
-   generation-0 truss (43.6 kg).
-4. Not run (time): handling-sort-mass, handling-sort-size. Locomotion and part of handling were only checked with 8-12
-   generation runs.
+1. **trans-speed-up / trans-reduction: friction pairs are valid now, but not evolved.** The connectivity issue is fixed
+   (part 2): a wheel welded to each shaft hub is one framed machine, repair no longer welds the wheels together, and the
+   plain pair (no carrier) solves both briefs (references). In 20 × 32 runs evolution still finds linkages only:
+   random generation puts a wheel on *each* hub in ~0.7% of genomes (7 / 1000 for speed-up; those score 0.03-0.97 by
+   ratio), and once a linkage connects the two shafts `bridgeMounts` no longer targets that pair. Raising the
+   wheel-pair weight for object-object mount pairs ×3 changed this to 8 / 1000, so it was not kept. Possible next
+   steps: a "replace the connection between two connected mount sites" operator, or a generator rule that prefers
+   hub-hub (weld-only object mounts) pairs for wheel pairs.
+2. **gap-bridge**: solved on both seeds in 50 generations (part 2), but on seed 2 the fittest individual (25.2 kg,
+   0.984) is not a success: its block still moves at 0.22 m/s at the end (limit 0.2), so fitness and success disagree
+   slightly; 22-38% of the late population on that seed are successes. Not changed.
+3. **handling-sort-size**: the nominal-only champion (seed 1) is tuned to the nominal release order (3 of 5
+   variations). Use robust evaluation (`--robust`) when a general sorter is wanted.
+4. **crate-lift improvement test margin**: `tests/experiments/improvement.test.ts` now runs 8 seeds at 96 evaluations
+   (GA 0.156 vs random 0.151, GA ahead on 4 / 8). It is a real, passing assertion but a thin one; any change to genome
+   generation or operators can flip it. The 20-generation runs (GA solves crate-lift on both lab seeds, 96 random
+   genomes solve none) are the substantive evidence.
+5. **loco-gaps** is seed-dependent: seed 1 stays at the first gap edge for 20 generations (0.200 → 0.233), seed 2
+   crosses the 0.4 m gap (0.165 → 0.457). No spec change: it is not flat.
+6. Not rerun in part 2 (time): the remaining part-1 rows (marked part 1 / no "part 2").
+
+## Part 2: connectivity, mass reduction, crate-lift, sprint (2026-12-10)
+
+### Connectivity through mounts (src/genome)
+
+`partComponents` (src/genome/util.ts) now merges every known mount body (ground and challenge objects) into one frame
+node: a part anchored, directly or through other parts, to any mount is part of the one framed machine. `validate`
+(rule `disconnected`) and `repair` (`ensureConnected`) both use it, so they agree. Joints onto unknown mounts connect
+nothing. A part that touches no mount is still a fragment (rejoined or removed by repair). Tests:
+`src/genome/connectivity.test.ts` (friction pair on two shaft hubs is valid and repair leaves it alone; ground- and
+object-mounted assemblies count as connected; a loose part is still a fragment; a property test over all mutation
+operators except `addJoint` / `rewireJoint` / `addModule`).
+
+Related generator / operator changes:
+- the `wheelPair` mount construction draws its speed ratio log-uniformly in [1, 6] (either way round); it used to split
+  the centre distance with u ∈ [0.25, 0.75], so it could never build a 3:1 step-up or a 4:1 reduction;
+- `perturbDimensions` resizes a wheel / gear in rolling contact together with its partner (opposite change, 70%), so
+  the pair stays in contact and only the ratio changes.
+
+The transmission references (`refkit.frictionDrive`) no longer need the carrier link: one wheel welded to each hub.
+trans-speed-up 0.836 (ratio 3.24), trans-reduction 0.994 (ratio 0.2503), success on every variation.
+
+| challenge | seed 1 | seed 2 | success |
+|---|---|---|---|
+| trans-speed-up | 0.035 → 0.261 | 0.226 → 0.455 | no (linkages, ratio 1.4 / 2.4) |
+| trans-reduction | 0.138 → 0.539 | 0.000 → 0.218 | no (ratio 0.18 / 0.07) |
+
+### Mass-reducing mutation operators (src/genome/mutate.ts)
+
+Of the 23 previous operators (9 parameter, 14 topology; plus 4 mount operators), none reduced mass in a directed way:
+`perturbDimensions` and `perturbDensity` are symmetric random walks, `removePart` removes a random (mostly leaf) part
+and re-joins the fragments, `swapPartKind` is neutral. Added, all registered as arms of adaptive operator selection
+(docs/EVOLUTION.md §1.2):
+
+- `slimPart` (parameter): thin a beam / plate, or trim its overhang beyond the outermost joint anchors (anchor world
+  positions unchanged); shrink counterweights / polygons; wheels, gears, cams get a lighter material. Part ∝ mass.
+- `lightenPart` (parameter): lower one part's density (factor 0.35-0.95, floor 20 kg/m²). Part ∝ mass.
+- `removeRedundantPart` (topology): remove a part (∝ mass) whose loss leaves no fragment and keeps every connected pair
+  of mount sites connected (joints, gear couplings, rolling contact).
+
+Tests: `src/genome/massOps.test.ts` (never increase mass, always valid, property over random contexts; redundant
+member removal keeps the anchors connected and refuses to cut the only member; trimming keeps anchor positions;
+density floor).
+
+**Evidence, gap-bridge** (success needs a ≤ 30 kg bridge; GA defaults, pop 32, 50 generations = 1432 evaluations):
+
+| seed | fitness gen 0 → 50 | champion mass at gen 0 / 10 / 20 / 30 / 40 / 50 (kg) | first success |
+|---|---|---|---|
+| 1 | 0.881 → 0.983 | 127.8 / 56.9 / 38.5 / 32.6 / 29.8 / 27.4 | gen 38 (69% of the final population succeed) |
+| 2 | 0.521 → 0.984 | 133.7 / 64.3 / 32.6 / 28.4 / 26.8 / 25.2 | gen 24 (22-38% of the late population succeed; see open issue 2) |
+
+The lineage of the champions is dominated by the new operators in the second half (`slimPart`, `lightenPart`; every
+part of the seed-1 champion ends at the 20 kg/m² density floor, after which `slimPart` keeps thinning members). Before
+the operators (part 1): seed 1, 20 gens, champion 74 kg; seed 2, 50 gens, champion 141 kg, no success.
+
+**Ablation** (same code, same seeds and budget, with `slimPart`, `lightenPart` and `removeRedundantPart` removed from
+the operator set; everything else, including the wheel-pair and rolling-partner changes, kept):
+
+| seed | fitness gen 0 → 50 | champion mass at gen 0 / 10 / 20 / 30 / 40 / 50 (kg) | first success |
+|---|---|---|---|
+| 1 | 0.881 → 0.974 | 127.8 / 122.9 / 74.0 / 46.5 / 41.8 / 32.8 | none (0 of the final population) |
+| 2 | 0.521 → 0.885 | 133.7 / 46.0 / 145.5 / 145.6 / 138.7 / 141.3 | none |
+
+So the old operators can slowly lose mass on seed 1 (they reach 32.8 kg, still above the 30 kg limit), and seed 2 goes
+back to a heavy design. With the new operators both seeds pass the 30 kg limit. Two seeds only: this shows the
+operators help on this challenge, not how big the effect is in general.
+
+### crate-lift redesign (src/challenges/seed/crateLift.ts)
+
+The old default level gave the machine nothing to grip and no anchor; it never solved in the lab. New default level
+(the engineering intent is unchanged: lift a 20 kg crate onto a 0.7 m platform and leave it resting there):
+
+- a **lifting eye** on the crate lid (`crate-eye`, pin or sling, 5 cm proud of the lid);
+- a **crane mast** between the crate and the platform with a pivot anchor on top (`post-pivot`, (5.15, 1.35), pin
+  only). The mast is a sensor object behind the working plane (collides with nothing), so a jib and its counterweight
+  can swing past it;
+- the envelope now reaches x = 5.5 m (crate and mast inside; generated parts keep clear of the crate);
+- **200 N·m** motor limit (was 600): a bare 1.03 m jib needs ≈ 210 N·m to hold the crate out level, so it must be
+  counterbalanced, lightened or geared. In an intermediate version with 600 N·m (and the pivot 0.3 m lower), 2 of 96
+  random genomes already solved it (a single motorised pinned link);
+- the `engage` objective also counts raising the crate 3 cm (slung loads do not "touch"); no crate-position variation
+  on the default level (a machine pinned to the eye would be torn apart at t = 0);
+- the old brief is the `tall-platform` level (1.5 m platform, 40 kg crate, 600 N·m, out of the jib's reach);
+  `weak-motors` is now 60 N·m.
+
+Reference (`src/challenges/seed/references.test.ts`): jib on the mast pivot slung from the eye with a 25 kg
+counterweight 0.3 m behind the pivot, 0.95 on every variation; the same jib without the counterweight stalls (peak
+crate height < 1 m, no success); the jib fails the tall-platform level.
+
+| run | gen 0 → final | first success | champion |
+|---|---|---|---|
+| 96 random genomes (nominal) | best 0.51 | none | – |
+| GA seed 1 (20 × 32) | 0.242 → 0.988 | gen 10 | 13 kg jib on the pivot, sling (distance link) to the eye, sensor-switched (threshold) motor |
+| GA seed 2 (20 × 32) | 0.291 → 0.995 | gen 15 | jib pinned to the eye with the motor at the eye, chained to the pivot |
+
+`tests/experiments/improvement.test.ts` was re-established on the redesigned challenge by a protocol fixed before the
+runs (budget 96, seeds 1-8, all kept; budget 160 only if needed): GA 0.156 vs random 0.151 (GA ahead on 4 / 8 seeds;
+per-seed values in the test header). Seeds 1-4 alone would not pass (0.152 vs 0.157), so the test now runs 8 seeds.
+
+### sprint success threshold
+
+Success was ≥ 10 m in 20 s, met by almost any driven wheel (the lab UI showed "Solved" at fitness 0.43 ≈ 16 m). Now
+≥ 20 m (1 m/s; a `finish` checkpoint marks it). Generation 0 has no 20 m machine on either seed; GA seeds 1 / 2 reach it
+at generation 6 / 4 and end at ≈ 40 m (0.892 / 0.913). 20 m rather than 25 m because `src/challenge/tracker.test.ts`
+(not ours) pins a 20 m drive as a success.
+
+### Locomotion and handling leftovers (20 gens × 32, 2 seeds)
+
+| challenge | seed 1 | seed 2 | class | change |
+|---|---|---|---|---|
+| handling-sort-mass | 0.253 → 0.403 | 0.375 → 0.514 | CLIMBING (weak) | none |
+| handling-sort-size | 0.697 → 1.000 (success gen 4, 3 / 5 variations) | 0.387 → 0.695 | SOLVED (nominal) / CLIMBING | none |
+| loco-gaps | 0.200 → 0.233 | 0.165 → 0.457 | seed-dependent | none |
+| loco-slippery | 0.159 → 0.474 | 0.141 → 0.299 | CLIMBING | none |
+| loco-stepping-stones | 0.197 → 0.424 | 0.188 → 0.452 | CLIMBING | none |
+
+None of the three locomotion challenges marked FLAT after 8-10 generation runs is flat over 20 generations, so no
+spec was changed and no reference was added.
 
 ## Re-verification after the physics change
 

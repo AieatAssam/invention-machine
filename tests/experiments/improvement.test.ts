@@ -18,8 +18,9 @@
  *   1: 0.098 / 0.140 / 0.098   2: 0.203 / 0.140 / 0.140   3: 0.142 / 0.169 / 0.088
  *   4: 0.164 / 0.180 / 0.124   5: 0.115 / 0.080 / 0.079   6: 0.178 / 0.157 / 0.089
  *   7: 0.169 / 0.159 / 0.159   8: 0.178 / 0.182 / 0.177
- *   means GA 0.156 vs random 0.151; GA ahead on 4 of 8 seeds. Seeds 1–4 alone
- *   would NOT pass (0.152 vs 0.157), which is why the test runs all 8.
+ *   means GA 0.156 vs random 0.151; GA ahead on 4 of 8 seeds. All 8 seeds were
+ *   launched together, before any result was seen. Note that seeds 1–4 alone
+ *   would NOT pass (0.152 vs 0.157): the result depends on the seed set.
  * This is a thin, smoke-sized margin (two generations past generation 0); the
  * substantive evidence is longer runs: GA 20 generations × 32 solves crate-lift
  * on lab seeds 1 and 2 (success at generations 10 and 15), while 96 random

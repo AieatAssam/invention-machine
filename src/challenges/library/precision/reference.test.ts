@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { ChallengeSpec, Genome, JointGene, PartGene } from '../../../core';
 import { evaluateGenome, genomeContextFor } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
-import { camProfile, gimbal, holdAngle, isolation, pressForce, speed, stage, sync } from './index';
+import { camProfile, gimbal, holdAngle, indexing, isolation, pressForce, speed, stage, sync } from './index';
 
 const MAT = { density: 60, friction: 0.7, restitution: 0.05, layer: 0 };
 
@@ -153,6 +153,35 @@ const gimbalRef = machine(gimbal, 'gimbal-ref', [
 ], [{ id: 'level', kind: 'neuron', bias: 0, inputs: Array.from({ length: 6 }, () => ({ sensor: 'tt', weight: -5 })) }],
 [{ id: 'tt', kind: 'tilt', part: 'table' }]);
 
+/**
+ * Index turret: a crank on the upper bracket turns once per 1.5 s and its tip kicks one peg ~50° per turn (past the
+ * half-way point); a gravity-loaded, frictionless detent pad (a lever from the base mount, damped by a spring-damper
+ * to the drive shaft) presses on the two pegs on the left and snaps / holds the turret exactly on the next station.
+ * The pad is pre-tilted 0.04 rad so it stands vertical once it rests on the pegs. A one-shot sequence starts the crank
+ * after 0.7 s and stops it after eight kicks.
+ */
+function indexingRef(): Genome {
+  const B = { x: 0.3, y: 0.2 }, U = { x: 0.7, y: 1.45 }, D = { x: 0.55, y: 0.8 };
+  const PX = 0.74, R = 0.41, A0 = Math.PI;
+  const lx = PX - 0.03 - B.x, ly = 0.8 - B.y, L = Math.hypot(lx, ly);
+  const tip = { x: U.x + R * Math.cos(A0), y: U.y + R * Math.sin(A0) };
+  return machine(indexing, 'indexing-ref', [
+    { id: 'lever', kind: 'beam', ...MAT, density: 20, x: B.x + lx / 2, y: B.y + ly / 2, angle: Math.atan2(ly, lx), length: L, thickness: 0.04 },
+    { id: 'pad', kind: 'plate', ...MAT, density: 120, friction: 0, restitution: 0, x: PX, y: 0.8, angle: 0.04, width: 0.03, height: 0.7 },
+    { id: 'crank', kind: 'beam', ...MAT, density: 40, layer: 1, x: (U.x + tip.x) / 2, y: (U.y + tip.y) / 2, angle: A0, length: R, thickness: 0.04 },
+    { id: 'tip', kind: 'weight', ...MAT, density: 300, friction: 0.3, restitution: 0, layer: 1, x: tip.x, y: tip.y, angle: 0, radius: 0.04 },
+  ], [
+    { id: 'pivot', kind: 'revolute', a: { mount: 'base' }, b: { part: 'lever' }, anchorA: { x: 0, y: 0 }, anchorB: { x: -L / 2, y: 0 } },
+    { id: 'pad-fix', kind: 'weld', a: { part: 'lever' }, b: { part: 'pad' }, anchorA: { x: L / 2, y: 0 }, anchorB: { x: -0.03, y: 0 } },
+    { id: 'crank-axle', kind: 'revolute', a: { mount: 'upper' }, b: { part: 'crank' }, anchorA: { x: 0, y: 0 }, anchorB: { x: -R / 2, y: 0 },
+      motor: { mode: 'velocity', maxTorque: 60, maxSpeed: 8, controller: 'turns' } },
+    { id: 'tip-fix', kind: 'weld', a: { part: 'crank' }, b: { part: 'tip' }, anchorA: { x: R / 2, y: 0 }, anchorB: { x: 0, y: 0 } },
+    { id: 'damper', kind: 'spring', a: { mount: 'drive' }, b: { part: 'pad' }, anchorA: { x: 0, y: 0 }, anchorB: { x: -0.015, y: 0 },
+      restLength: PX - 0.015 - D.x, stiffness: 1, damping: 20 },
+  ], [{ id: 'turns', kind: 'sequence', loop: false, steps: [
+    { duration: 0.7, value: 0 }, { duration: 10, value: 0.5236 }, { duration: 1.9, value: 0.5236 }, { duration: 5, value: 0 }] }]);
+}
+
 describe('precision reference solutions (hand-built genomes)', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -209,5 +238,12 @@ describe('precision reference solutions (hand-built genomes)', () => {
     expect(r.valid).toBe(true);
     expect(r.score.success).toBe(true);
     expect(r.fitness).toBeGreaterThan(0.9);
+  }, 60_000);
+
+  it('prec-indexing: a once-per-turn kicker crank plus a damped gravity detent steps the turret on schedule (solved)', () => {
+    const r = check(indexing, indexingRef());
+    expect(r.valid).toBe(true);
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.85);
   }, 60_000);
 });

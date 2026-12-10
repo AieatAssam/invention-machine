@@ -126,14 +126,15 @@ const TALL = setup(1.5, 7.2, 40, true);
  * box 0.2 m outside the envelope) and no anchor, and no run in the lab ever
  * solved it (0.14 → 0.20 in 20 generations: machines nudged the crate). Like a
  * real loading bay it now has a LIFTING EYE on top of the crate (pin or sling)
- * and a CRANE POST between the crate and the platform with a pivot anchor on
- * top, and the build envelope reaches both. A motorised arm on the post slung
+ * and a CRANE MAST between the crate and the platform with a pivot anchor on
+ * top, and the build envelope reaches both. A motorised jib on the mast slung
  * from the eye swings the crate over onto the deck — but only if it turns the
- * right way, carries the load (≈ 200 N·m) and stops or presses the crate onto
- * the deck instead of swinging it on. Anchors are optional: carts, scoops and
- * free-standing cranes remain possible. The old brief (higher platform, heavier
- * crate further away, out of the post-mounted arm's reach) is the
- * `tall-platform` level.
+ * right way, gets the load past level with motors limited to 200 N·m (a bare
+ * 1.03 m jib needs ≈ 210 N·m: counterbalance, lighten or gear it) and stops or
+ * presses the crate onto the deck instead of swinging it on. Anchors are
+ * optional: carts, scoops and free-standing cranes remain possible. The old
+ * brief (higher platform, heavier crate further away, out of the jib's reach,
+ * 600 N·m) is the `tall-platform` level.
  */
 export const crateLift: ChallengeSpec = {
   formatVersion: 1,
@@ -142,19 +143,21 @@ export const crateLift: ChallengeSpec = {
   summary: 'Lift a 20 kg crate onto a 0.7 m high platform and leave it there.',
   description:
     'A 20 kg crate sits on the ground next to a 0.7 m high platform. It has a lifting eye on top (pin or sling), and a ' +
-    'crane post with a pivot anchor on top stands between the crate and the platform. Build a machine that lifts, swings ' +
+    'crane mast with a pivot anchor on top stands between the crate and the platform (behind the working plane: nothing ' +
+    'collides with it). Motors are limited to 200 N·m, less than a bare jib needs to hold the crate out level, so ' +
+    'counterbalance, lighten or gear the crane. Build a machine that lifts, swings ' +
     'or pushes the crate up and sets it down on the platform deck. The crate counts as delivered only while it rests on ' +
     'the deck (inside the deck zone, touching the platform, nearly still). Scored step by step: reaching or raising the ' +
     'crate, how high it gets, how far it is carried towards the deck while raised, how long it rests on the deck and how ' +
     'close it ends to the deck; dropping it hard breaks it (penalty). Solved when the crate rests on the deck for 2 ' +
     'continuous seconds. The "Tall platform" level is the original brief: a 40 kg crate onto a 1.5 m platform further ' +
-    'away, beyond the reach of an arm on the post.',
+    'away, beyond the reach of a jib on the mast.',
   category: 'handling',
   tags: ['lifting', 'cargo', 'starter'],
   difficulty: 2,
   author: 'Invention Machine',
   license: 'CC0-1.0',
-  visual: { description: 'A wooden crate with a steel lifting eye on the ground beside a concrete loading platform, a short crane post between them.', camera: { center: { x: 4, y: 1.5 }, width: 12 }, accent: '#d9a441' },
+  visual: { description: 'A wooden crate with a steel lifting eye on the ground beside a concrete loading platform, a crane mast with a pivot on top between them.', camera: { center: { x: 4, y: 1.5 }, width: 12 }, accent: '#d9a441' },
   world: { bounds: { min: { x: -4, y: -3 }, max: { x: 14, y: 12 } }, gravity: { x: 0, y: -9.81 } },
   materials: {
     ground: { friction: 0.9, restitution: 0.05, density: 1000, color: '#6b5d4f' },
@@ -168,12 +171,12 @@ export const crateLift: ChallengeSpec = {
   joints: [],
   regions: DEFAULT.regions,
   mounts: [
-    { id: 'post-pivot', label: 'Crane post pivot', on: 'ground', position: { x: POST.x, y: POST.top + LUG }, allowedJoints: ['revolute'], capacity: 2 },
+    { id: 'post-pivot', label: 'Crane mast pivot', on: 'ground', position: { x: POST.x, y: POST.top + LUG }, allowedJoints: ['revolute'], capacity: 2 },
     { id: 'crate-eye', label: 'Lifting eye', on: 'crate', position: { x: 0, y: CRATE / 2 + LUG }, allowedJoints: ['revolute', 'distance'], capacity: 2 },
   ],
   build: {
     spawn: { x: 2, y: 0.8, angle: 0 },
-    // reaches past the crate and the post (both are scenery keep-out for generated parts); stops short of the platform
+    // reaches past the crate (scenery keep-out for generated parts) and the mast; stops short of the platform
     envelope: { min: { x: -0.5, y: 0 }, max: { x: 5.5, y: 3 } },
     allowedParts: ['beam', 'plate', 'wheel', 'gear', 'cam', 'weight', 'polygon'],
     allowedJoints: ['revolute', 'prismatic', 'weld', 'spring', 'distance'],
@@ -181,8 +184,8 @@ export const crateLift: ChallengeSpec = {
     allowMotors: true,
     allowSensors: true,
     allowGears: true,
-    // 120 N·m: less than the 20 kg crate needs on a 0.85 m arm held out level (≈ 170 N·m), so a bare motorised arm
-    // stalls half-way; the crane has to be counterbalanced or geared (the old 600 N·m let one random pinned link solve it)
+    // 200 N·m: less than the 20 kg crate plus a jib need on the 1.03 m arm from the mast pivot to the eye held out level
+    // (≈ 210 N·m), so a bare motorised jib stalls short of level; the crane has to be counterbalanced, lightened or geared
     limits: { maxParts: 20, maxJoints: 28, maxMass: 150, maxMotors: 5, maxMotorTorque: MOTOR_TORQUE, maxMotorSpeed: 8, maxPower: 2500 },
   },
   simulation: { duration: 25, timestep: 1 / 60, settleTime: 1 },
@@ -228,7 +231,7 @@ export const crateLift: ChallengeSpec = {
     baselineFitness: 0.24,
     targetFitness: 0.95,
     notes:
-      'Typical solutions: a counterbalanced or lightened jib on the mast pivot slung from the lifting eye (a bare 0.85 m ' +
+      'Typical solutions: a counterbalanced or lightened jib on the mast pivot slung from the lifting eye (a bare 1.03 m ' +
       'arm stalls: it needs ≈ 210 N·m against the 200 N·m motor limit), a motorised lever with a scoop, a wedge on a driven ' +
       'cart. Reference (seed/references.test.ts): jib + 25 kg counterweight 0.3 m behind the pivot, 0.95 on every variation. ' +
       'challenge-lab GA 20 gens x 32 (2026-12-10, redesigned spec): seed 1 0.242 -> 0.988, solved at gen 10 (light jib on ' +
