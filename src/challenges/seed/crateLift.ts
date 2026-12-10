@@ -14,6 +14,15 @@ const frac = (v: Expr, from: number, span: number): Expr => ({ op: 'clamp', args
 
 const CRATE = 0.6; // crate edge (m)
 const CRATE_X = 4.4;
+/**
+ * Crane mast between the crate and the platform, with a pivot anchor on top. It stands behind the working plane
+ * (a sensor that collides with nothing), so a jib and its counterweight can swing past it.
+ */
+const POST = { x: 5.15, top: 1.3, width: 0.12 };
+/** Motor torque limit (N·m) of the default level. */
+const MOTOR_TORQUE = 200;
+/** Pivot / eye centres stand this far proud of the post top and the crate lid (clearance for a member's thickness). */
+const LUG = 0.05;
 
 /**
  * The parts of the spec that depend on the platform height H, its centre x (2.4 m wide) and the crate mass (default
@@ -39,6 +48,10 @@ function setup(H: number, PLATFORM_X: number, mass: number, poseVariation: boole
         id: 'crate', label: `Crate (${mass} kg)`, body: 'dynamic' as const, material: 'cargo', mass,
         shapes: [{ type: 'box' as const, width: CRATE, height: CRATE }], pose: { x: CRATE_X, y: y0, angle: 0 },
         tags: ['cargo'], fragile: { maxImpulse: 220 },
+      },
+      {
+        id: 'mast', label: 'Crane mast (behind the working plane)', body: 'static' as const, material: 'concrete', sensor: true, collidesWithMachine: false,
+        shapes: [{ type: 'box' as const, width: POST.width, height: POST.top }], pose: { x: POST.x, y: POST.top / 2, angle: 0 },
       },
     ],
     regions: [
@@ -95,12 +108,6 @@ const DEFAULT = setup(0.7, 6.8, 20, false);
 /** The original brief, kept as a difficulty level. */
 const TALL = setup(1.5, 7.2, 40, true);
 
-/** Crane post between the crate and the platform: a pivot anchor on its top. */
-const POST = { x: 5.15, top: 1.0, width: 0.12 };
-/** Motor torque limit (N·m) of the default level. */
-const MOTOR_TORQUE = 120;
-/** Pivot / eye centres stand this far proud of the post top and the crate lid (clearance for a member's thickness). */
-const LUG = 0.05;
 
 /**
  * Lift a crate onto a platform. Anti-exploit design:
@@ -156,7 +163,6 @@ export const crateLift: ChallengeSpec = {
   },
   terrain: [
     { id: 'floor', shape: { type: 'box', width: 18, height: 1 }, pose: { x: 5, y: -0.5, angle: 0 }, material: 'ground' },
-    { id: 'crane-post', label: 'Crane post', shape: { type: 'box', width: POST.width, height: POST.top }, pose: { x: POST.x, y: POST.top / 2, angle: 0 }, material: 'concrete' },
   ],
   objects: DEFAULT.objects,
   joints: [],
@@ -218,5 +224,15 @@ export const crateLift: ChallengeSpec = {
     { id: 'weak-motors', label: 'Weak motors (60 N·m, 1 kW)', patch: { build: { limits: { maxMotorTorque: 60, maxPower: 1000 } } } },
     { id: 'high-gravity', label: 'Heavy world (g = 14 m/s²)', patch: { world: { gravity: { x: 0, y: -14 } } } },
   ],
-  reference: { notes: 'Typical solutions: a motorised lever/catapult arm with a scoop, a wedge on a driven cart that scoops the crate up, or a scissor lift that drives under the crate.' },
+  reference: {
+    baselineFitness: 0.24,
+    targetFitness: 0.95,
+    notes:
+      'Typical solutions: a counterbalanced or lightened jib on the mast pivot slung from the lifting eye (a bare 0.85 m ' +
+      'arm stalls: it needs ≈ 210 N·m against the 200 N·m motor limit), a motorised lever with a scoop, a wedge on a driven ' +
+      'cart. Reference (seed/references.test.ts): jib + 25 kg counterweight 0.3 m behind the pivot, 0.95 on every variation. ' +
+      'challenge-lab GA 20 gens x 32 (2026-12-10, redesigned spec): seed 1 0.242 -> 0.988, solved at gen 10 (light jib on ' +
+      'the pivot, sling to the eye, sensor-switched motor); seed 2 0.291 -> 0.995, solved at gen 15. 96 random genomes: none ' +
+      'solved, best 0.51.',
+  },
 };

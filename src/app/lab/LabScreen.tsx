@@ -79,7 +79,7 @@ function archiveLabel(alg: string) { return alg === 'map-elites' ? 'Elite map' :
 function DesktopLab() {
   const ui = useUi();
   const alg = useLab((s) => s.config.algorithm);
-  const popCount = useLab((s) => s.report?.population.length ?? 0);
+  const popCount = useLab((s) => s.report?.population.length ?? s.early.length);
   const gridRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const analyticsTabs: { id: AnalyticsTab; label: string }[] = [

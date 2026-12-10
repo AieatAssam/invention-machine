@@ -205,6 +205,8 @@ test.describe('live viewport (H2)', () => {
       const m = /(-?\d+\.\d+) \/ (\d+\.\d+) s/.exec((await page.locator('.transport__time').textContent()) ?? '');
       return m ? { t: Number(m[1]), d: Number(m[2]) } : null;
     };
+    // the replay clock stays on screen until the live trial has loaded: wait for its settling pre-roll
+    await expect(page.locator('.transport__time')).toContainText('settling', { timeout: 60_000 });
     await expect.poll(async () => (await time())?.t ?? -9, { timeout: 30_000 }).toBeGreaterThan(0);
     const startGen = await generation(page);
     const seen: number[] = [];
@@ -231,6 +233,7 @@ test('first results appear before generation 0 completes (M5)', async ({ page, i
   await expect(page.locator('.pop-early')).toBeVisible({ timeout: 90_000 });
   await expect(page.getByRole('button', { name: /Show in viewport/ }).first()).toBeVisible();
   expect(await generation(page)).toBeLessThan(0);
+  await page.getByRole('tablist', { name: 'Side panel' }).getByRole('tab', { name: 'Candidate' }).click();
   await expect(page.locator('.hero-fit')).toBeVisible();
   // the first report takes over: final ranks, no provisional note
   await waitForGeneration(page, 0);
