@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { ChallengeSpec, ControllerGene, Genome, JointGene, PartGene } from '../../../core';
 import { evaluateGenome, genomeContextFor } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
-import { corner, spacing } from './index';
+import { corner, elevator, feeder, orient, spacing } from './index';
 
 const MAT = { density: 20, friction: 0.9, restitution: 0.05, layer: 0 };
 
@@ -118,6 +118,72 @@ function cornerRef(): Genome {
   ], [{ id: 'push', kind: 'sequence', loop: false, steps: [{ duration: 1.5, value: -1 }, { duration: 30, value: 1 }] }]);
 }
 
+/**
+ * Lever tippers. In each bay a 0.4 m lever stands on the slot pivot mount (pointing straight up at the start, passing
+ * through the bench because it is jointed to a ground mount). A constant velocity command turns it clockwise: it sweeps
+ * down to the right through the bench, comes up under the blank's end on the left, lifts it and stands it against the
+ * fence, then stalls pressed against the standing blank.
+ */
+function orientRef(): Genome {
+  const L = 0.4;
+  const parts: PartGene[] = [], joints: JointGene[] = [];
+  [1.3, 2.3, 3.3].forEach((f, i) => {
+    const px = f - 0.155, py = 0.01;
+    parts.push({ id: `lever${i + 1}`, kind: 'beam', ...MAT, friction: 0.6, restitution: 0, x: px, y: py + L / 2 - 0.01, angle: Math.PI / 2, length: L, thickness: 0.03 });
+    joints.push({ id: `pivot${i + 1}`, kind: 'revolute', a: { mount: `slot-${i + 1}` }, b: { part: `lever${i + 1}` }, anchorA: { x: 0, y: 0 }, anchorB: { x: -L / 2 + 0.01, y: 0 },
+      motor: { mode: 'velocity', maxTorque: 10, maxSpeed: 1.5, controller: 'turn' } });
+  });
+  return machine(orient, 'orient-ref', parts, joints, [{ id: 'turn', kind: 'constant', value: -1 }]);
+}
+
+/** The same levers with no drive: gravity lets them flop over but nothing stands the blanks up. */
+function orientNaive(): Genome {
+  const g = orientRef();
+  return { ...g, id: 'orient-naive', joints: g.joints.map((j) => ({ ...j, motor: undefined })), controllers: [] };
+}
+
+/**
+ * Ram lift. A vertical ram on a position-servo slider on the pit-floor drive mount is pinned at its top to the pin
+ * mount on the carriage's hanger lug (the carriage sits tilted 0.15 rad towards the shelf). A looping 1.8 s down /
+ * 1.2 s up schedule, in step with the 3 s arrivals, raises each can 0.6 m so it rolls off onto the shelf and is back
+ * down before the next can arrives.
+ */
+function elevatorRef(driven = true): Genome {
+  const ca = -0.15, M = { x: 1.37 + 0.195 * Math.sin(ca), y: -0.04 - 0.195 * Math.cos(ca) }; // carriage pin mount (world)
+  const X = 1.341, top = -0.262, bot = -0.61, L = top - bot, cy = (top + bot) / 2;
+  const tip = { x: X, y: top - 0.01 };
+  const dx = tip.x - M.x, dy = tip.y - M.y; // pin point relative to the mount, in the carriage frame
+  const off = { x: dx * Math.cos(ca) + dy * Math.sin(ca), y: -dx * Math.sin(ca) + dy * Math.cos(ca) };
+  return machine(elevator, driven ? 'elevator-ref' : 'elevator-naive', [
+    { id: 'ram', kind: 'beam', ...MAT, x: X, y: cy, angle: Math.PI / 2, length: L, thickness: 0.04 },
+  ], [
+    { id: 'jack', kind: 'prismatic', a: { mount: 'drive' }, b: { part: 'ram' }, anchorA: { x: 0, y: 0 }, anchorB: { x: -0.6 - cy, y: 0 },
+      axis: { x: 0, y: 1 }, limits: [0, 0.6], ...(driven ? { motor: { mode: 'position' as const, maxTorque: 100, maxSpeed: 1.6, controller: 'cycle' } } : {}) },
+    { id: 'pin', kind: 'revolute', a: { mount: 'carriage' }, b: { part: 'ram' }, anchorA: off, anchorB: { x: tip.y - cy, y: 0 } },
+  ], driven ? [{ id: 'cycle', kind: 'sequence', loop: true, steps: [{ duration: 1.8, value: -1 }, { duration: 1.2, value: 1 }] }] : []);
+}
+
+/**
+ * Reciprocating pusher. A low plate on a position-servo slider on the mount passes under the magazine's left wall;
+ * retracted, its face is clear of the stack (x 0.85 m), extended 0.4 m it shoves the bottom part out through the
+ * slot and off the table edge. A looping 0.8 s retract / 0.7 s extend schedule feeds one part per 1.5 s takt.
+ */
+function feederRef(driven = true): Genome {
+  const W = 0.28, H = 0.12, px = 0.85 - W / 2, py = 0.01 + H / 2;
+  return machine(feeder, driven ? 'feeder-ref' : 'feeder-naive', [
+    { id: 'pusher', kind: 'plate', ...MAT, friction: 0.3, restitution: 0, x: px, y: py, angle: 0, width: W, height: H },
+  ], [
+    { id: 'slide', kind: 'prismatic', a: { mount: 'pusher' }, b: { part: 'pusher' }, anchorA: { x: 0, y: 0 }, anchorB: { x: 0.6 - px, y: 0.07 - py },
+      axis: { x: 1, y: 0 }, limits: [0, 0.4], ...(driven ? { motor: { mode: 'position' as const, maxTorque: 150, maxSpeed: 1, controller: 'stroke' } } : {}) },
+  ], driven ? [{ id: 'stroke', kind: 'sequence', loop: true, steps: [{ duration: 0.8, value: -1 }, { duration: 0.7, value: 1 }] }] : []);
+}
+
+/** One long push: the stroke is right but there is no rhythm, so parts after the first are not fed on takt. */
+function feederOneShot(): Genome {
+  const g = feederRef();
+  return { ...g, id: 'feeder-one-shot', controllers: [{ id: 'stroke', kind: 'sequence', loop: false, steps: [{ duration: 0.8, value: -1 }, { duration: 30, value: 1 }] }] };
+}
+
 describe('automation reference solutions (hand-built genomes)', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -131,5 +197,48 @@ describe('automation reference solutions (hand-built genomes)', () => {
     const r = run(corner, cornerRef());
     expect(r.score.metrics.resting).toBeGreaterThan(5);
     expect(r.fitness).toBeGreaterThan(0.9);
+  }, 60_000);
+
+  it('auto-orient: motor-driven slot levers tip all three blanks up against their fences (solved)', () => {
+    const r = run(orient, orientRef());
+    expect(r.score.metrics.oriented).toBe(3);
+    expect(r.fitness).toBeGreaterThan(0.9);
+  }, 60_000);
+
+  it('auto-orient: undriven levers do not solve it', () => {
+    const r = evaluateGenome(realRuntimeDeps, orient, orientNaive(), { seed: 1 });
+    expect(r.valid).toBe(true);
+    expect(r.score.success).toBe(false);
+    expect(r.score.metrics.oriented).toBe(0);
+  }, 60_000);
+
+  it('auto-elevator-cycle: a servo ram pinned to the carriage lifts every can onto the shelf in rhythm (solved)', () => {
+    const r = run(elevator, elevatorRef());
+    expect(r.score.metrics.delivered).toBe(5);
+    expect(r.fitness).toBeGreaterThan(0.9);
+  }, 60_000);
+
+  it('auto-elevator-cycle: the same ram with no drive does not solve it', () => {
+    const r = evaluateGenome(realRuntimeDeps, elevator, elevatorRef(false), { seed: 1 });
+    expect(r.valid).toBe(true);
+    expect(r.score.success).toBe(false);
+    expect(r.score.metrics.delivered).toBe(0);
+  }, 60_000);
+
+  it('auto-feeder: a reciprocating pusher feeds the magazine one part per takt (solved)', () => {
+    const r = run(feeder, feederRef());
+    expect(r.score.metrics.inBin).toBe(6);
+    expect(r.score.metrics.metered).toBe(5);
+    expect(r.fitness).toBeGreaterThan(0.9);
+  }, 60_000);
+
+  it('auto-feeder: an idle pusher, or a single push with no rhythm, does not solve it', () => {
+    const idle = evaluateGenome(realRuntimeDeps, feeder, feederRef(false), { seed: 1 });
+    expect(idle.valid).toBe(true);
+    expect(idle.score.success).toBe(false);
+    expect(idle.score.metrics.inBin).toBe(0);
+    const once = evaluateGenome(realRuntimeDeps, feeder, feederOneShot(), { seed: 1 });
+    expect(once.valid).toBe(true);
+    expect(once.score.success).toBe(false);
   }, 60_000);
 });

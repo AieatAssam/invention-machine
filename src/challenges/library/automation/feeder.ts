@@ -1,137 +1,142 @@
-import type { ChallengeSpec, ObjectSpec, TerrainSpec } from '../../../core';
+import type { ChallengeSpec, Expr, ObjectSpec, TerrainSpec } from '../../../core';
 import {
-  ALL_JOINTS, AUTHOR, MAT, OPEN_LOOP, and, broken, gt, maxOver, min, not, posY, tagMax, distToRegion, ge, inRegion, lt, machineOutside, outside, posX, iff, clamp, sub, speed, tagAny, tagCount, tagMean,
-  touching,
+  ALL_JOINTS, AUTHOR, MAT, OPEN_LOOP, add, and, between, broken, clamp, div, ge, iff, inRegion, lt, machineOutside, num, outside, posX, speed,
+  sub, tagAny, tagCount, tagMean, firstTime,
 } from './kit';
 
 const N = 6;
-const blocks: ObjectSpec[] = Array.from({ length: N }, (_, i) => ({
-  id: `part${i + 1}`, label: `Part ${i + 1}`, body: 'static', material: 'cargo', mass: 0.8,
-  shapes: [{ type: 'box', width: 0.2, height: 0.2 }], pose: { x: -2.45, y: 2.85 + i * 0.3, angle: -0.6 },
+const DURATION = 14;
+/** Line takt: one part per cycle; consecutive parts must reach the bin between 1.0 and 2.0 s apart. */
+const GAP_MIN = 1.0;
+const GAP_MAX = 2.0;
+const S = 0.2; // part size
+const MAG_X = 1.0; // magazine centre line
+/** Parts stacked in the magazine, part1 at the bottom (it leaves first). */
+const parts: ObjectSpec[] = Array.from({ length: N }, (_, i) => ({
+  id: `part${i + 1}`, label: `Part ${i + 1}`, body: 'dynamic', material: 'cargo', mass: 0.8,
+  shapes: [{ type: 'box', width: S, height: S }], pose: { x: MAG_X, y: S / 2 + i * (S + 0.01), angle: 0 },
   tags: ['part'], fragile: { maxImpulse: 9 }, color: '#d9a441',
 }));
 
-const TERRAIN = (wall: number): TerrainSpec[] => [
-  { id: 'floor', shape: { type: 'box', width: 14, height: 1 }, pose: { x: 1, y: -0.5, angle: 0 }, material: 'ground' },
-  { id: 'chute', shape: { type: 'box', width: 3.2, height: 0.1 }, pose: { x: -1.52, y: 1.6, angle: -0.6 }, material: 'wood', label: 'Chute' },
-  { id: 'chute-back', shape: { type: 'box', width: 0.1, height: 2.8 }, pose: { x: -2.95, y: 3.5, angle: 0 }, material: 'wood' },
-  { id: 'infeed', shape: { type: 'box', width: 2.55, height: 0.1 }, pose: { x: 1.05, y: 0.45, angle: -0.15 }, material: 'rollers', label: 'Roller infeed' },
-  { id: 'stop', shape: { type: 'box', width: 0.06, height: 0.24 }, pose: { x: 2.3, y: 0.34, angle: 0 }, material: 'steel', label: 'End stop' },
-  { id: 'bin-wall-l', shape: { type: 'box', width: 0.1, height: wall }, pose: { x: 3.45, y: wall / 2, angle: 0 }, material: 'steel', label: 'Bin wall' },
-  { id: 'bin-wall-r', shape: { type: 'box', width: 0.1, height: wall + 0.3 }, pose: { x: 4.75, y: (wall + 0.3) / 2, angle: 0 }, material: 'steel' },
+/** Exit slot height under the magazine's right wall: room for one part, not two. */
+const TERRAIN = (slot: number): TerrainSpec[] => [
+  { id: 'floor', shape: { type: 'box', width: 7, height: 0.5 }, pose: { x: 1.5, y: -1.05, angle: 0 }, material: 'ground' },
+  { id: 'table', label: 'Feed table', shape: { type: 'box', width: 2.25, height: 0.8 }, pose: { x: 1.25 - 2.25 / 2, y: -0.4, angle: 0 }, material: 'steel' },
+  { id: 'mag-l', label: 'Magazine', shape: { type: 'box', width: 0.04, height: 1.5 }, pose: { x: MAG_X - 0.14, y: 0.15 + 0.75, angle: 0 }, material: 'steel' },
+  { id: 'mag-r', shape: { type: 'box', width: 0.04, height: 1.65 - slot }, pose: { x: MAG_X + 0.14, y: slot + (1.65 - slot) / 2, angle: 0 }, material: 'steel' },
+  { id: 'bin-wall', label: 'Bin wall', shape: { type: 'box', width: 0.1, height: 0.5 }, pose: { x: 2.55, y: -0.55, angle: 0 }, material: 'steel' },
 ];
 
-/** Mean advance past the end stop toward the bin centre (parts in the bin count fully). */
-const PROGRESS = tagMean('part', iff(inRegion('$item', 'bin'), 1.8, clamp(sub(posX('$item'), 2.3), 0, 1.8)));
-
-/**
- * Highest an intact part has been raised near or past the end stop (x > 1.9 m), capped above the wall top.
- * Exploration gradient: a queued part sits at y ≈ 0.43 m, the wall top is 0.7 m.
- */
-const PEAK_LIFT = maxOver(tagMax('part', iff(and(gt(posX('$item'), 1.9), not(broken('$item'))), min(posY('$item'), 0.95), 0.43)));
+const PART = (i: number) => `object:part${i + 1}`;
+/** Time each part first reached the bin (DURATION if never). */
+const T = (i: number): Expr => firstTime(inRegion(PART(i), 'bin'), DURATION);
+/** Consecutive parts i, i+1 both fed, one takt apart (1.0–2.0 s): exactly one part in that cycle. */
+const GAP_OK = (i: number): Expr => and(lt(T(i + 1), DURATION - 0.01), between(sub(T(i + 1), T(i)), GAP_MIN, GAP_MAX));
+const METERED: Expr = add(...Array.from({ length: N - 1 }, (_, i) => num(GAP_OK(i))));
 
 /** Resting in the bin: centre inside the bin volume and almost still. */
 const inBin = and(inRegion('$item', 'bin'), lt(speed('$item'), 0.25));
+const FED: Expr = tagCount('part', inBin);
+/** Mean advance of the parts out of the magazine towards the table edge (fed parts count fully): a gradient for the first push. */
+const PROGRESS: Expr = tagMean('part', iff(inRegion('$item', 'bin'), 1, clamp(div(sub(posX('$item'), MAG_X), 0.25), 0, 1)));
+const BROKEN: Expr = tagCount('part', broken('$item'));
 
 /**
- * Hopper feeder. Parts slide down a chute one by one and pile up on the shop
- * floor; a walled bin stands beyond a 0.7 m wall. The machine must lift or
- * toss every part over the wall. Anti-exploit: only parts RESTING in the bin
- * count (end state), hard impacts break parts (penalty), parts or machine
- * leaving the cell disqualify, and a gradient term rewards bringing parts
- * closer to the bin so evolution has something to climb.
+ * Magazine feeder (escapement). Six parts are stacked in a gravity magazine
+ * standing on the feed table. The slot under the magazine's right wall is one
+ * part high, so a push on the bottom part sends out exactly that part: it
+ * slides off the table edge into the bin and the stack drops one place. The
+ * line runs at a 1.5 s takt — one part per cycle — so consecutive parts must
+ * reach the bin 1.0–2.0 s apart: a reciprocating pusher (or a cam, a kicker
+ * arm) with the right stroke and rhythm.
  */
 export const feeder: ChallengeSpec = {
   formatVersion: 1,
   id: 'auto-feeder',
-  title: 'Hopper Feeder',
-  summary: 'Six parts slide down a chute onto the floor; lift every one of them over a 0.7 m wall into the bin.',
+  title: 'Magazine Feeder',
+  summary: 'Six parts are stacked in a gravity magazine; feed them into the bin one per cycle — one part every 1–2 s — with a reciprocating escapement.',
   description:
-    'Every 1.5 s a 0.8 kg part is released at the top of a wooden chute. It slides down onto a frictionless roller infeed and queues ' +
-    'against an end stop under your machine. Beyond the working cell stands a bin with a 0.7 m wall. Build a feeder (paddle wheel, ' +
-    'bucket elevator, flipper, tipping tray…) that moves every part over the stop and the wall into the bin within 16 s. ' +
-    'Parts only count while RESTING inside the bin at the end. Scoring: parts in the bin (main), the mean advance of the parts past ' +
-    'the end stop towards the bin (progress gradient), and the highest an intact part was lifted near the stop (exploration gradient). Parts are fragile: an impact impulse above 9 N·s breaks a part (penalty per broken ' +
-    'part). Throwing a part or the machine out of the cell disqualifies. Solved when all six parts rest in the bin and none is broken.',
+    'Six 0.8 kg parts (0.2 m cubes) are stacked in a gravity magazine on the feed table. The magazine\'s left wall stops 0.15 m above ' +
+    'the table, leaving a window for a pusher; its right wall stops 0.22 m above the table — a slot one part high, so only the bottom ' +
+    'part can leave. A push on the bottom part slides it out through the slot and off the table edge into the bin below; the stack ' +
+    'then drops one place. Build the feeder — a pusher on a slider, a cam, a kicker arm — from the mount left of the magazine. The line ' +
+    'runs at a 1.5 s takt, one part per cycle: consecutive parts must reach the bin between 1.0 and 2.0 s apart (a double feed or a ' +
+    'missed cycle breaks the takt). Parts are fragile: an impact impulse above 9 N·s breaks one (penalty). Scoring: parts resting in the ' +
+    'bin at the end (main), the number of consecutive pairs fed one takt apart, and the mean advance of the parts out of the magazine ' +
+    '(gradient for the first push). Solved when all six rest in the bin intact and all five gaps are on takt. Throwing a part or the ' +
+    'machine out of the cell disqualifies.',
   category: 'automation',
-  tags: ['feeder', 'conveyor', 'bin', 'cargo', 'timing'],
-  difficulty: 3,
+  tags: ['feeder', 'escapement', 'magazine', 'takt', 'cargo'],
+  difficulty: 2,
   ...AUTHOR,
   visual: {
-    description: 'A steep wooden chute on the left drops small orange parts onto the shop floor; on the right a grey walled bin waits beyond the work cell.',
-    camera: { center: { x: 1.2, y: 1.4 }, width: 10 },
+    description: 'A tall steel magazine full of orange cubes stands on a feed table; the bin waits below the table edge on the right.',
+    camera: { center: { x: 1.2, y: 0.2 }, width: 4.5 },
     accent: '#d9a441',
   },
-  world: { bounds: { min: { x: -6, y: -2 }, max: { x: 8, y: 8 } }, gravity: { x: 0, y: -9.81 } },
-  materials: { ground: MAT.ground, wood: MAT.wood, cargo: { ...MAT.cargo, friction: 0.3 }, steel: MAT.steel, rollers: { friction: 0, restitution: 0.05, density: 1000, color: '#7d8590' } },
-  terrain: TERRAIN(0.7),
-  objects: blocks,
+  world: { bounds: { min: { x: -3, y: -2 }, max: { x: 6, y: 5 } }, gravity: { x: 0, y: -9.81 } },
+  materials: { ground: MAT.ground, cargo: { ...MAT.cargo, friction: 0.4 }, steel: MAT.steel },
+  terrain: TERRAIN(0.22),
+  objects: parts,
   joints: [],
   regions: [
-    { id: 'bin', label: 'Bin', role: 'target', shape: { type: 'box', width: 1.2, height: 0.9 }, pose: { x: 4.1, y: 0.45, angle: 0 } },
-    { id: 'cell', label: 'Work cell', role: 'info', shape: { type: 'box', width: 12, height: 7 }, pose: { x: 0.5, y: 3, angle: 0 } },
+    { id: 'bin', label: 'Bin', role: 'target', shape: { type: 'box', width: 1.25, height: 0.55 }, pose: { x: 1.875, y: -0.525, angle: 0 } },
+    { id: 'magazine', label: 'Magazine', role: 'start', shape: { type: 'box', width: 0.24, height: 1.5 }, pose: { x: MAG_X, y: 0.75, angle: 0 } },
   ],
   mounts: [
-    { id: 'post-low', label: 'Low pivot post', on: 'ground', position: { x: 2.75, y: 0.55 }, capacity: 2 },
-    { id: 'post-high', label: 'High pivot post', on: 'ground', position: { x: 1.7, y: 1.3 }, capacity: 2 },
+    { id: 'pusher', label: 'Mount left of the magazine (table level)', on: 'ground', position: { x: 0.6, y: 0.07 }, capacity: 2 },
   ],
   build: {
-    spawn: { x: 2.2, y: 1.2, angle: 0 },
-    envelope: { min: { x: 0.9, y: 0.5 }, max: { x: 3.35, y: 2.6 } },
+    spawn: { x: 0.55, y: 0.3, angle: 0 },
+    envelope: { min: { x: 0.25, y: 0 }, max: { x: 0.9, y: 0.9 } },
     allowedParts: ['beam', 'plate', 'wheel', 'polygon', 'weight'],
     allowedJoints: ALL_JOINTS,
     allowedControllers: OPEN_LOOP,
     allowMotors: true,
     allowSensors: false,
     allowGears: false,
-    limits: { maxParts: 14, maxJoints: 20, maxMass: 60, maxMotors: 3, maxMotorTorque: 150, maxMotorSpeed: 8, maxPower: 600, maxSprings: 4 },
+    limits: { maxParts: 10, maxJoints: 14, maxMass: 30, maxMotors: 2, maxMotorTorque: 150, maxMotorSpeed: 8, maxPower: 400, maxSprings: 4 },
   },
-  simulation: { duration: 16, timestep: 1 / 120, settleTime: 0.5 },
-  events: blocks.map((b, i) => ({ at: i * 1.5, type: 'releaseObject' as const, object: b.id })),
+  simulation: { duration: DURATION, timestep: 1 / 120, settleTime: 0.5 },
+  events: [],
   variations: {
     count: 4,
     params: [
-      { path: 'materials.cargo.friction', distribution: { type: 'uniform', min: 0.24, max: 0.4 } },
-      { path: 'objects[part1].mass', distribution: { type: 'uniform', min: 0.6, max: 1.2 } },
-      { path: 'objects[part4].mass', distribution: { type: 'uniform', min: 0.6, max: 1.2 } },
-      { path: 'terrain[chute].pose.angle', distribution: { type: 'uniform', min: -0.04, max: 0.04 }, relative: true },
+      { path: 'materials.cargo.friction', distribution: { type: 'uniform', min: 0.3, max: 0.55 } },
+      { path: 'objects[part1].mass', distribution: { type: 'uniform', min: 0.6, max: 1.1 } },
+      { path: 'objects[part4].mass', distribution: { type: 'uniform', min: 0.6, max: 1.1 } },
+      { path: 'materials.steel.friction', distribution: { type: 'uniform', min: 0.3, max: 0.5 } },
     ],
   },
   metrics: {
-    inBin: { label: 'Parts resting in the bin', expr: tagCount('part', inBin) },
-    progress: { label: 'Mean advance past the stop', unit: 'm', expr: PROGRESS },
-    meanDist: { label: 'Mean distance of parts to the bin', unit: 'm', expr: tagMean('part', distToRegion('$item', 'bin')) },
-    peakLift: { label: 'Highest lift of an intact part near the stop', unit: 'm', expr: PEAK_LIFT },
-    broken: { label: 'Broken parts', expr: tagCount('part', broken('$item')) },
-    touchingMachine: { label: 'Parts touching the machine at the end', expr: tagCount('part', touching('$item', 'machine')) },
+    inBin: { label: 'Parts resting in the bin', expr: FED },
+    metered: { label: 'Consecutive pairs fed one takt apart', expr: METERED },
+    progress: { label: 'Mean advance out of the magazine (0–1)', expr: PROGRESS },
+    firstFeed: { label: 'First part reached the bin', unit: 's', expr: T(0) },
+    lastFeed: { label: 'Last part reached the bin', unit: 's', expr: T(N - 1) },
+    broken: { label: 'Broken parts', expr: BROKEN },
   },
   objectives: [
-    { id: 'fed', label: 'Parts resting in the bin', goal: 'maximize', weight: 3, expr: tagCount('part', inBin), normalize: { worst: 0, best: N } },
-    {
-      id: 'progress', label: 'Mean advance of parts past the end stop', unit: 'm', goal: 'maximize', weight: 1,
-      expr: PROGRESS, normalize: { worst: 0, best: 1.8 },
-    },
-    {
-      id: 'lift', label: 'Highest lift of an intact part near the stop', unit: 'm', goal: 'maximize', weight: 0.5,
-      expr: PEAK_LIFT, normalize: { worst: 0.45, best: 0.95 },
-    },
+    { id: 'fed', label: 'Parts resting in the bin', goal: 'maximize', weight: 3, expr: FED, normalize: { worst: 0, best: N } },
+    { id: 'metered', label: 'Consecutive pairs fed one takt apart', goal: 'maximize', weight: 1, expr: METERED, normalize: { worst: 0, best: N - 1 } },
+    { id: 'progress', label: 'Mean advance of the parts out of the magazine', goal: 'maximize', weight: 1, expr: PROGRESS, normalize: { worst: 0, best: 1 } },
   ],
-  success: and(ge(tagCount('part', inBin), N), lt(tagCount('part', broken('$item')), 0.5)),
+  success: and(ge(FED, N), ge(METERED, N - 1), lt(BROKEN, 0.5)),
   penalties: [
-    { id: 'broken', label: 'Broken parts', expr: tagCount('part', broken('$item')), weight: 0.04 },
+    { id: 'broken', label: 'Broken parts', expr: BROKEN, weight: 0.04 },
   ],
   disqualify: [
-    { id: 'part-lost', label: 'A part was thrown out of the cell', when: tagAny('part', outside('$item', -5.5, -1, 7.5, 6.5)) },
-    { id: 'machine-lost', label: 'Machine left the cell', when: machineOutside(-5.5, -1, 7.5, 6.5) },
+    { id: 'part-lost', label: 'A part was thrown out of the cell', when: tagAny('part', outside('$item', -2.5, -1.5, 5.5, 4.5)) },
+    { id: 'machine-lost', label: 'Machine left the cell', when: machineOutside(-2.5, -1.5, 5.5, 4.5) },
   ],
   difficultyLevels: [
-    { id: 'tall-wall', label: 'Tall bin wall (1.1 m)', patch: { terrain: TERRAIN(1.1) } },
-    { id: 'one-motor', label: 'Single motor, 300 W', patch: { build: { limits: { maxMotors: 1, maxPower: 300 } } } },
+    { id: 'tight-slot', label: 'Tight exit slot (0.205 m)', patch: { terrain: TERRAIN(0.205) } },
+    { id: 'one-motor-weak', label: 'Single motor, 40 N·m', patch: { build: { limits: { maxMotors: 1, maxMotorTorque: 40 } } } },
   ],
   reference: {
-    baselineFitness: 0.006,
-    targetFitness: 0.608,
+    baselineFitness: 0,
+    targetFitness: 0.95,
     notes:
-      'Lab (GA pop 32, seed 1, 20 gens): before the lift term gen 0 was flat at 0.000 and 20 gens reached 0.041. With the peak-lift shaping term: 0.006 -> 0.608, 3 of 6 parts resting in the bin (motorised paddles that flick queued parts over the wall).',
+      'Redesigned (v2): v1 asked to lift parts from a roller infeed over a stop and a 0.7 m wall with the envelope above them (GA 0.11; a hand-built paddle throw fed 5/6 chaotically). Now the theme is metering: a gravity magazine whose one-part exit slot makes each push release exactly one part, at a 1.5 s takt. Hand-built reference (reference.test.ts): a low plate pusher on a position-servo slider on the mount, looping retract 0.8 s / extend 0.7 s.',
   },
 };

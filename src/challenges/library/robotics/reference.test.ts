@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Genome, PartGene, JointGene, MotorGene } from '../../../core';
 import { evaluateGenome } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
+import { roboHopper } from './hopper';
 import { roboObstacleCourse } from './obstacleCourse';
 import { roboSensorDocking } from './sensorDocking';
 import { roboShapeShifter } from './shapeShifter';
@@ -79,6 +80,46 @@ const DOCKER: Genome = {
   sensors: [{ id: 'eye', kind: 'distance', part: 'ch', origin: { x: 0.5, y: 0 }, direction: 0, range: 3 }],
   controllers: [{ id: 'c', kind: 'threshold', sensor: 'eye', threshold: 0.1, hysteresis: 0.005, low: 0, high: -1 }],
   lineage: { parents: [], generation: 0, operator: 'manual' },
+};
+
+interface PumpHopperParams {
+  bw: number; bh: number; bd: number; fw: number; fh: number; fd: number;
+  /** Leg travel (m), spring stiffness (N/m), damping (N·s/m), rest position (m) from the lower stop. */
+  S: number; k: number; c: number; rest: number;
+  /** Pump: motor force (N), speed (m/s), oscillator waveform, frequency (Hz), phase, offset, amplitude. */
+  mt: number; ms: number; wave: 'sine' | 'square' | 'triangle'; f: number; ph: number; off: number; amp: number;
+  /** Leg tilt (rad): the axis is (sin th, −cos th), so a negative tilt sends each hop forward. */
+  th: number;
+}
+
+/**
+ * Spring-leg pump hopper: a plate body (≈ 4.9 kg) on a tilted prismatic leg whose foot is a small plate. The slider spring
+ * stores the landing energy and a velocity motor (147 N·m, 5.8 m/s) pumps the leg with a 2.3 Hz oscillator, so each
+ * cycle drives the body up and forward. The anchors coincide at build (the prismatic zero), so the spring rest sets the preload.
+ */
+function pumpHopper(p: PumpHopperParams, id = 'ref-pump-hopper'): Genome {
+  const yf = p.fh / 2;                // foot centre on the ground at build
+  const jointY = p.fh;                // foot top = body bottom = joint point at build
+  const yb = jointY + p.bh / 2;       // body centre
+  const parts: PartGene[] = [
+    part({ id: 'body', kind: 'plate', x: 1.5, y: yb, angle: 0, width: p.bw, height: p.bh, density: p.bd, friction: 0.8, layer: 0 }),
+    part({ id: 'foot', kind: 'plate', x: 1.5, y: yf, angle: 0, width: p.fw, height: p.fh, density: p.fd, friction: 1.0, layer: 1 }),
+  ];
+  for (const q of parts) { q.x = +(q.x - 1.5).toFixed(4); q.y = +(q.y - 0.7).toFixed(4); }
+  const joints: JointGene[] = [{
+    id: 'leg', kind: 'prismatic', a: { part: 'body' }, b: { part: 'foot' },
+    anchorA: { x: 0, y: -p.bh / 2 }, anchorB: { x: 0, y: p.fh / 2 }, axis: { x: Math.sin(p.th), y: -Math.cos(p.th) },
+    limits: [0, p.S], stiffness: p.k, damping: p.c, restPosition: p.rest,
+    motor: { mode: 'velocity', maxTorque: p.mt, maxSpeed: p.ms, controller: 'pump' },
+  } as JointGene];
+  const controllers: Genome['controllers'] = [{ id: 'pump', kind: 'oscillator', waveform: p.wave, amplitude: p.amp, frequency: p.f, phase: p.ph, offset: p.off }];
+  return { formatVersion: 1, id, parts, joints, gears: [], sensors: [], controllers, lineage: { parents: [], generation: 0, operator: 'manual' } };
+}
+
+/** Rounded to 3 decimals (the hopper stays solved with these values, the test checks it). */
+const HOPPER_PARAMS: PumpHopperParams = {
+  bw: 0.763, bh: 0.086, bd: 74.91, fw: 0.161, fh: 0.12, fd: 40, S: 0.164, k: 585.917, c: 31.822, rest: 0.074,
+  mt: 146.474, ms: 5.827, wave: 'sine', f: 2.327, ph: 0, off: 0, amp: 1, th: -0.781,
 };
 
 /** Parameters of the walking biped (hand-tuned by a gait search on the real simulation; see the walker test). */
@@ -166,4 +207,24 @@ describe('robotics reference solutions', () => {
     const tall = evaluateGenome(realRuntimeDeps, roboWalker, genome, { seed: 1, difficulty: 'tall' });
     expect(tall.score.success).toBe(true);
   }, 120_000);
+
+  it('robo-hopper: the spring-leg pump hopper hops 2.5 m with 8+ clear hops and 25 % flight, nominal, robust and rounded', () => {
+    const nominal = evaluateGenome(realRuntimeDeps, roboHopper, pumpHopper(HOPPER_PARAMS), { seed: 1 });
+    expect(nominal.valid, JSON.stringify(nominal.integrity)).toBe(true);
+    expect(nominal.score.success).toBe(true);
+    expect(nominal.score.metrics.distance as number).toBeGreaterThan(2.5);
+    expect(nominal.score.metrics.hops as number).toBeGreaterThanOrEqual(8);
+    expect(nominal.score.metrics.airFraction as number).toBeGreaterThan(0.25);
+    const robust = evaluateGenome(realRuntimeDeps, roboHopper, pumpHopper(HOPPER_PARAMS), { seed: 1, variation: 'all' });
+    expect(robust.score.success).toBe(true);
+    for (const v of [1, 2, 3, 4]) expect(evaluateGenome(realRuntimeDeps, roboHopper, pumpHopper(HOPPER_PARAMS), { seed: 1, variation: v }).score.success).toBe(true);
+    expect(evaluateGenome(realRuntimeDeps, roboHopper, pumpHopper(HOPPER_PARAMS), { seed: 1, difficulty: 'one-motor' }).score.success).toBe(true);
+  }, 240_000);
+
+  it('robo-hopper: a passive leg (pump switched off) never hops and fails', () => {
+    const passive = evaluateGenome(realRuntimeDeps, roboHopper, pumpHopper({ ...HOPPER_PARAMS, mt: 0.001 }, 'ref-passive-leg'), { seed: 1 });
+    expect(passive.score.success).toBe(false);
+    expect(passive.score.metrics.hops as number).toBeLessThan(8);
+    expect(passive.score.metrics.distance as number).toBeLessThan(2.5);
+  }, 240_000);
 });

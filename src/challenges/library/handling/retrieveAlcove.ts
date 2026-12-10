@@ -112,8 +112,9 @@ export const retrieveAlcove: ChallengeSpec = {
     { id: 'lean', label: 'Lean build (10 parts, 2 motors)', patch: { build: { limits: { maxParts: 10, maxMotors: 2 } } } },
   ],
   reference: {
-    baselineFitness: 0.092,
-    targetFitness: 0.328,
-    notes: 'GA 30 gen × 40: a light geared beam linkage (2.5 kg) reaches 2.7 m into the alcove and drags the puck toward the mouth (final x 1.66) but not yet out onto the floor.',
+    baselineFitness: 0.031,
+    targetFitness: 0.983,
+    notes:
+      'Redesigned 2026-12-10: pull ring on the puck, a collection shelf at alcove-floor height in front of the block (zone on the shelf), and a long low envelope level with the slot (y 0.6-1.0, up to x 2.35) so a probe can reach in; a shaping term for how far the puck was ever drawn out. Reference (references.test.ts): a flat slider probe roped to the ring draws the puck 1.75 m out: fitness 0.983 on all 4 variations; doing nothing 0.031. challenge-lab 20 gens x 32 seed 1: 0.161 -> 0.978, first success in gen 10 (a single motorised lever roped to the ring).',
   },
 };

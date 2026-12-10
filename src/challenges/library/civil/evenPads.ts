@@ -30,8 +30,9 @@ export const civilEvenPads = define({
     'Four small support pads stand on short pillars about 0.5 m above a floor, 0.8 m apart — but the foundation is uneven: ' +
     'the pad tops sit at 8, 13, 5 and 10 cm. At t = 1 s a 3 m, 100 kg slab is ' +
     'lowered onto your structure. Build a free-standing passive frame (no motors, no anchors) that carries the slab ' +
-    'and spreads its weight equally over all four pads — not onto the floor or the pillar sides. A rigid frame rocks on ' +
-    'two or three pads; you need load-equalising articulation (rocker beams / a whiffletree) or compliant legs. Scored on evenness — the time-average (from t = 2.5 s) of the ' +
+    'and spreads its weight equally over all four pads — not onto the floor or the pillar sides. A rigid frame rests on ' +
+    'only two or three pads, so give each leg a spring: a prismatic joint on a vertical axis (stiffness and damping set on the joint) ' +
+    'that carries the frame down to a foot standing on its pad. The pads may sit up to 1 cm off the heights above. Scored on evenness — the time-average (from t = 2.5 s) of the ' +
     'smallest pad reaction divided by the largest — on how many pads carry load (partial credit), on keeping the slab up (mean height), on ' +
     'keeping it level (frame mass is capped at 60 kg). Solved when the average evenness exceeds 0.55, the pad share 0.6, the slab stays above ' +
     '0.7 m and tilts less than 3°.',
@@ -55,8 +56,8 @@ export const civilEvenPads = define({
   regions: [],
   mounts: [],
   build: {
-    spawn: pose(0, 0.6), envelope: { min: v(-1.6, 0.15), max: v(1.6, 1.28) },
-    allowedParts: ['beam', 'plate', 'polygon'], allowedJoints: ['revolute', 'weld', 'distance', 'spring'], allowedControllers: [],
+    spawn: pose(0, 0.6), envelope: { min: v(-1.6, 0.0), max: v(1.6, 1.28) },
+    allowedParts: ['beam', 'plate', 'polygon'], allowedJoints: ['revolute', 'weld', 'distance', 'spring', 'prismatic'], allowedControllers: [],
     allowMotors: false, allowSensors: false, allowGears: false,
     limits: { maxParts: 14, maxJoints: 22, maxMass: 60, maxMotors: 0, maxMotorTorque: 0, maxMotorSpeed: 0, maxSprings: 4, maxMaterialArea: 2 },
   },
@@ -65,10 +66,10 @@ export const civilEvenPads = define({
   variations: {
     count: 4,
     params: [
-      { path: 'objects[slab].pose.x', distribution: { type: 'uniform', min: -0.25, max: 0.25 } },
+      { path: 'objects[slab].pose.x', distribution: { type: 'uniform', min: -0.15, max: 0.15 } },
       { path: 'objects[slab].mass', distribution: { type: 'uniform', min: 80, max: 130 } },
-      { path: 'objects[pad-1].pose.y', distribution: { type: 'uniform', min: -0.02, max: 0.02 }, relative: true },
-      { path: 'objects[pad-3].pose.y', distribution: { type: 'uniform', min: -0.02, max: 0.02 }, relative: true },
+      { path: 'objects[pad-1].pose.y', distribution: { type: 'uniform', min: -0.01, max: 0.01 }, relative: true },
+      { path: 'objects[pad-3].pose.y', distribution: { type: 'uniform', min: -0.01, max: 0.01 }, relative: true },
     ],
   },
   metrics: {

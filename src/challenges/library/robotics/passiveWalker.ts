@@ -19,7 +19,7 @@ const walked = mul(progress, clamp(div(sub(upright, 0.2), 0.5), 0, 1), clamp(div
 export const roboPassiveWalker = spec({
   id: 'robo-passive-walker',
   title: 'Passive Dynamic Walker',
-  summary: 'With no motors at all, walk down a gentle 4° slope on legs, powered only by gravity.',
+  summary: 'With no motors at all, walk 1.5 m down a gentle 4° slope on legs, powered only by gravity.',
   description:
     'Passive dynamic walkers (McGeer, 1990) walk down shallow slopes with no motors or control: gravity supplies the energy, ' +
     'and the swing of the legs is set purely by their geometry and mass distribution. Build one: motors and round parts ' +
@@ -29,7 +29,7 @@ export const roboPassiveWalker = spec({
     'centre of mass), distance covered with a steady torso while actually stepping (zero for a body that tumbles, rolls or slides without ' +
     'changing its ground support; full credit needs ≥ 10 steps, counted as changes from several to exactly one part on the ground), and how upright the main ' +
     '(heaviest) body stays, scaled by distance so that standing still earns nothing. The machine must weigh at least 10 kg so ' +
-    'the start nudge cannot simply launch it, and no part may ever exceed 4 m/s (no runaway rolling). Solved after 8 m with the main ' +
+    'the start nudge cannot simply launch it, and no part may ever exceed 4 m/s (no runaway rolling). Solved after 1.5 m with the main ' +
     'body averaging uprightness ≥ 0.6, at least 10 steps and no part faster than 4 m/s. Variations change the slope friction and the size of the nudge.',
   category: 'robotics',
   tags: ['passive', 'walking', 'no-motors', 'gravity'],
@@ -40,7 +40,7 @@ export const roboPassiveWalker = spec({
   terrain: incline(4),
   build: {
     spawn: { x: 1.4, y: 0.7, angle: 0 },
-    envelope: { min: { x: 0, y: 0.02 }, max: { x: 2.8, y: 1.6 } },
+    envelope: { min: { x: 0, y: -0.3 }, max: { x: 2.8, y: 1.6 } },
     allowedParts: NO_WHEEL_PARTS, allowedJoints: ALL_JOINTS, allowedControllers: [],
     allowMotors: false, allowSensors: false, allowGears: false,
     limits: { maxParts: 14, maxJoints: 20, maxMass: 60, minMass: 10, maxMotors: 0, maxMotorTorque: 0, maxMotorSpeed: 0, maxSprings: 6, maxSpringStiffness: 5000 },
@@ -63,11 +63,11 @@ export const roboPassiveWalker = spec({
     descent: { label: 'Height lost', unit: 'm', expr: { op: 'neg', args: [{ op: 'delta', args: [M('comY')] }] } },
   },
   objectives: [
-    { id: 'distance', label: 'Distance travelled', unit: 'm', goal: 'maximize', weight: 1.5, expr: progress, normalize: { worst: 0, best: 16 } },
-    { id: 'walked', label: 'Distance with a steady torso', unit: 'm', goal: 'maximize', weight: 2, expr: walked, normalize: { worst: 0, best: 12 } },
-    { id: 'posture', label: 'Steady torso (× fraction of 8 m)', goal: 'maximize', weight: 1.5, expr: mul(upright, clamp(div(progress, 8), 0, 1)), normalize: { worst: 0, best: 1 } },
+    { id: 'distance', label: 'Distance travelled', unit: 'm', goal: 'maximize', weight: 1.5, expr: progress, normalize: { worst: 0, best: 4 } },
+    { id: 'walked', label: 'Distance with a steady torso', unit: 'm', goal: 'maximize', weight: 2, expr: walked, normalize: { worst: 0, best: 3 } },
+    { id: 'posture', label: 'Steady torso (× fraction of 1.5 m)', goal: 'maximize', weight: 1.5, expr: mul(upright, clamp(div(progress, 1.5), 0, 1)), normalize: { worst: 0, best: 1 } },
   ],
-  success: and(ge(progress, 8), ge(upright, 0.6), ge(steps, 10), le(M('maxSpeed'), 4)),
+  success: and(ge(progress, 1.5), ge(upright, 0.6), ge(steps, 10), le(M('maxSpeed'), 4)),
   disqualify: [leftWorld(), launched(2)],
   difficultyLevels: [
     { id: 'shallow', label: 'Shallower slope (2.5°)', patch: { terrain: incline(2.5) } },

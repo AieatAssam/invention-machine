@@ -317,3 +317,38 @@ Reference tests: `src/challenges/library/civil/references.test.ts`. Tests: `npx 
 | civil-even-pads | **not proven** | best fitness ≈ 0.15 with variations failing | Blocker: `build.envelope.min.y = 0.15` (world coordinates), but pad tops are at y 0.05–0.13, so no machine part can reach a pad. Lowering min.y to 0 was tested only in scratch. Other tried designs (rigid springs under a frame, pinned rockers, sprung T-tables) slid laterally or loaded only 3 of 4 pads. Spec not changed in this part |
 
 Open: civil-even-pads needs the envelope fix (min.y ≤ 0) and a lateral-stable four-pad support design.
+
+## Part 5: handling redesigns with reference solutions (2026-12-10)
+
+Seven handling challenges were redesigned (ids unchanged) and each now has a hand-built reference in
+`src/challenges/library/handling/references.test.ts`. The reference genomes are rounded to 3 decimals before they are
+evaluated with the real `evaluateGenome()` (seed 1, `variation: 'all'`). Each one is paired with do-nothing or naive
+machines that must not succeed. The handling suite passes: 60 tests (42 library + 18 reference).
+
+| id | what changed | reference (all variations) | naive | GA 20×32 s1 first → last |
+|---|---|---|---|---|
+| handling-pick-place | Lifting eye on the box. Placed = in tray, < 0.1 m/s, drop-off table carries ≥ 80 % of the box weight (no "not touching machine" rule). Envelope widened to ±1.3 m | pedestal arm roped to the eye, one position servo: 1.000 | inert 0.029 | 1.000 → 1.000 (success in gen 0); seed 2, 3 gens: 0.134 → 0.456 |
+| handling-steady-hold | Two lifting lugs. Pillar lowered to 0.4 m. Held = in zone, < 0.5 m/s, off floor and stand. maxPower 800 → 2000 W | prismatic hoist, boom pinned to both lugs: 0.991 (worst 0.982), hard-shoves 0.982 | inert 0.009 | 0.114 → 0.322, no success |
+| handling-retrieve-alcove | Pull ring on the puck. Collection shelf with the zone on it. Low envelope (y 0.6–1.0) reaching into the slot. New shaping term: how far the puck was ever drawn out | slider probe roped to the ring: 0.983 | inert 0.031 | 0.161 → 0.978, success from gen 10 |
+| handling-stack | Two blocks instead of three, one on each side of the pillar. Lifting eye on block 2. Tower = block 1 carries ≥ 80 % of block 2. Shaping: distance to the spot on top of block 1 | pillar arm roped to block 2: 0.984 | inert 0.023 | 0.174 → 1.000, success from gen 10 |
+| handling-sort-mass | 20° chute, parcel friction 0.3, a 1 m gap over the heavy bin, run-out ramp to the light bin. Fixed release order ±0.4 s, mass jitter, pre-load allowed | passive plate on the chute-end pivot, pre-loaded torsional spring against a stop: 1.000 on all 5 variations and on close-weights | inert 0.278, rigid bridge 0.272 (2 right / 2 wrong) | 0.387 → 0.642 (3 right, 1 wrong), no success |
+| handling-platform-transfer | Anchored now (rear-deck and two gap-lip mounts). Deck B 6 cm lower. Items moved up to the gap. Envelope covers deck A and the gap. Lead shaping weight 0.5 → 1 | bridge pinned across the lips + ram with 2.1 m of travel: 0.882 | inert 0.036, ram without bridge −0.162 | 0.099 → 0.530 (1 delivered), no success |
+| handling-pit-extract | Sloped pit sides (27° in, 23° out) built from convex terrain pieces. Gap objective = plain final distance to the rim | 1 m pusher cart with bumper, drives 7 s then backs off: 0.994 | inert 0.017, cart stopping at 3 s 0.051 | 0.054 → 0.751, success at gen 20 |
+
+Findings:
+
+- **Power limiter and shoves.** In steady-hold, a servo hoist holding the ingot collapsed under the downward 6 N·s shove
+  at 800 W. The motor power scale fell to about 5 % and recovers at only 2 % per step, so the load dropped about
+  0.7 m. At ≥ 1500 W it rides every shove out. This is physics behaviour, not changed here.
+- **Polyline vertex snag.** In pit-extract, a pushed sack stalled on the internal crest vertex of a single terrain
+  polyline. The same terrain built from convex polygons is fine.
+- **Flush bridges snag.** In platform-transfer, items caught on a bridge plank that was flush with or chamfered up to
+  the deck. A 2 cm step down at both ends is reliable.
+- **Ram jams.** The ram pushes the three items as one train, and with a 0.6-friction plank this jammed once in
+  testing. The reference uses a 0.2-friction plank.
+- Several new designs use object mounts (lifting eyes, a pull ring) as the planar stand-in for a gripper, following
+  handling-irregular-lift. "Released" tests were therefore replaced by support tests (contact force ≥ 80 % of the
+  weight) or by "not touching other supports".
+
+Note on the GA columns: only pick-place was run with `--json`. The other six runs printed the per-generation table
+instead, with the same tool, seed and settings.

@@ -86,8 +86,8 @@ export const locoSlippery = spec({
     { id: 'frictionless', label: 'Frictionless bearings', patch: { joints: joints.map((j) => ({ ...j, load: { coulomb: 0.02, viscous: 0 } })) } },
   ],
   reference: {
-    baselineFitness: 0.159,
+    baselineFitness: 0.115,
     targetFitness: 0.853,
-    notes: "Redesigned 2026-12-10: bed slope 6° → 3° (rollers, count and bearing friction unchanged). At 6° the 0.35 m-wheel cart stalled 2.5 m into the bed for every roller count from 11 up (4.2 m progress, the old 'stuck at 4–7 m'). Measured: 20-gen GA (pop 32, seed 1) 0.159 → 0.394, not solved. Distance best 13 → 18 m (the reference's 15 m saturated the old scale). Hand reference: the 23.8 kg light wheel cart (0.35 m wheels, 50 N·m) crosses the whole bed (15.1 m progress, fitness 0.853 nominal, 0.876 averaged over variations), success in nominal and all four variations. A 0.25 m-wheel cart with the same drive stalls (4.2 m); an unpowered block does not move.",
+    notes: "Redesigned 2026-12-10: bed slope 6° → 3° (rollers, count and bearing friction unchanged). At 6° the 0.35 m-wheel cart stalled 2.5 m into the bed for every roller count from 11 up (4.2 m progress, the old 'stuck at 4–7 m'). Measured: 20-gen GA (pop 32, seed 1, after the distance scale change) 0.115 → 0.342, not solved. Distance best 13 → 18 m (the reference's 15 m saturated the old scale). Hand reference: the 23.8 kg light wheel cart (0.35 m wheels, 50 N·m) crosses the whole bed (15.1 m progress, fitness 0.853 nominal, 0.876 averaged over variations), success in nominal and all four variations. A 0.25 m-wheel cart with the same drive stalls (4.2 m); an unpowered block does not move.",
   },
 });

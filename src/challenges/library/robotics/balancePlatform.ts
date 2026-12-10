@@ -3,7 +3,7 @@ import { ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, M, always, and, ge, gt, inRegio
 /** Machine COM inside the deck zone that rides on the platform, and its height above the deck. */
 const onDeck = inRegion('machine', 'deck-zone');
 const height = sub(M('comY'), posY('object:platform'));
-const balanced = and(onDeck, gt(height, 0.7), gt(M('uprightness'), 0.85));
+const balanced = and(onDeck, gt(height, 0.5), gt(M('uprightness'), 0.85));
 /** Stepping stone: on deck and roughly upright with the COM at least 35 cm up. */
 const steady = and(onDeck, gt(height, 0.35), gt(M('uprightness'), 0.7));
 
@@ -14,10 +14,10 @@ export const roboBalancePlatform = spec({
   description:
     'A narrow 1.0 m kinematic platform hangs over a pit. It sways sideways (±0.3 m, 0.6 Hz, peak ~0.45 g), at t = 6 s switches to ' +
     'heaving up and down (±0.12 m, 1.2 Hz), and at t = 12 s to a violent diagonal sway (±0.35 m, 0.85 Hz, ~1 g). The machine must stay on the deck with its ' +
-    'centre of mass held high (≥ 70 cm above the deck) and its main body upright. A flat pancake would be stable but scores ' +
+    'centre of mass held high (≥ 50 cm above the deck) and its main body upright. A flat pancake would be stable but scores ' +
     'nothing, and a passive tall block on this narrow deck tips over at about 0.6 g, so it survives the first phase but not the last: the machine has to actively ' +
     'balance — swinging a counter-mass, leaning into the motion or bracing against the deck lips. ' +
-    'Score: seconds balanced (on deck, COM ≥ 70 cm above it, uprightness ≥ 0.85), seconds steady (on deck, uprightness ≥ 0.7, COM ' +
+    'Score: seconds balanced (on deck, COM ≥ 50 cm above it, uprightness ≥ 0.85), seconds steady (on deck, uprightness ≥ 0.7, COM ' +
     'only ≥ 35 cm up — a stepping stone) and mean COM height while on deck. Solved when the machine is never off the deck and stays balanced for at least 14 of the 18 s, including at the very end. ' +
     'Variations change the motion amplitudes and deck grip. Falling off the deck into the pit ends the run with fitness for ' +
     'the time balanced so far; leaving the world disqualifies.',

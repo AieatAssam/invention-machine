@@ -3,12 +3,12 @@
  * real physics stack (and that the scoring rewards the textbook design).
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { ChallengeSpec, Genome, JointGene } from '../../../core';
+import type { ChallengeSpec, Genome, JointGene, PartGene } from '../../../core';
 import { validateChallenge } from '../../../challenge';
 import { evaluateGenome, genomeContextFor } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
 import { beam, genome, member, pin, plate, weld } from '../transmission/refkit';
-import { civilCantilever, civilDeployableBridge, civilFoldingMast, civilImpactBarrier, civilLightTower, civilOffCentreLoad, civilUnevenGap } from './index';
+import { civilCantilever, civilDeployableBridge, civilEvenPads, civilFoldingMast, civilImpactBarrier, civilLightTower, civilOffCentreLoad, civilUnevenGap } from './index';
 
 function check(spec: ChallengeSpec, g: Genome, variation: number | 'all' = 0, difficulty?: string) {
   const v = validateChallenge(spec);
@@ -99,6 +99,28 @@ function cushionBarrier(): Genome {
   ]);
 }
 
+/**
+ * Sprung-leg frame for civil-even-pads: a 2.8 m top plate at 1.0 m on four slim plate legs. Each leg stands on its pad
+ * (tops at 8, 13, 5 and 10 cm) and is joined to the top by a vertical prismatic joint with k = 5000 N/m and
+ * c = 500 N·s/m. The legs stop 1.2 cm above their pads so the 1 cm pad jitter never overlaps them at build. The
+ * prismatic joint (not a plain spring) keeps every foot laterally tied to the frame, so the frame cannot walk off the
+ * pads. A welded frame on four uneven pads would rest on two or three pads only.
+ */
+function sprungLegFrame(): Genome {
+  const SP = 0.6, H = 1.0, K = 5000, C = 500, GAP = 0.012, PAD_X = [-1.2, -0.4, 0.4, 1.2], PAD_TOP = [0.08, 0.13, 0.05, 0.10];
+  const parts: PartGene[] = [plate('top', 0, H - SP, 2.8, 0.1, { density: 40, friction: 0.8 })];
+  const joints: JointGene[] = [];
+  PAD_X.forEach((x, i) => {
+    const bottom = PAD_TOP[i] + GAP, anchor = H - 0.05, len = anchor - bottom;
+    parts.push(plate(`leg${i + 1}`, x, bottom + len / 2 - SP, 0.1, len, { density: 40, friction: 0.8 }));
+    joints.push({
+      id: `slide${i + 1}`, kind: 'prismatic', a: { part: 'top' }, b: { part: `leg${i + 1}` }, anchorA: { x, y: -0.05 }, anchorB: { x: 0, y: len / 2 },
+      axis: { x: 0, y: 1 }, limits: [-0.5, 0.5], stiffness: K, damping: C, restPosition: 0,
+    } as unknown as JointGene);
+  });
+  return genome(parts, joints);
+}
+
 /** Cantilever shelf: one 3.4 m beam welded to the high face anchor, lying at 1.0 m so the blocks land on it. */
 function cantileverShelf(): Genome {
   const spawn = { x: 1.2, y: 0.4 }, L = 3.4, X0 = 0.06, Y = 1.0;
@@ -184,5 +206,18 @@ describe('civil reference solutions', () => {
     const r = check(civilFoldingMast, telescopingMast(), 'all');
     expect(r.score.success).toBe(true);
     expect(r.fitness).toBeGreaterThan(0.95);
+  }, 120_000);
+
+  it('civil-even-pads: four sprung plate legs under a level top share the 100 kg slab over the uneven pads on every variation', () => {
+    const r = check(civilEvenPads, sprungLegFrame(), 'all');
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.9);
+  }, 120_000);
+
+  it('civil-even-pads: a do-nothing machine (no parts) does not solve it', () => {
+    const v = validateChallenge(civilEvenPads);
+    expect(v.ok).toBe(true);
+    const r = evaluateGenome(realRuntimeDeps, v.spec!, genome([], []), { seed: 1, variation: 0 });
+    expect(r.score.success).toBe(false);
   }, 120_000);
 });

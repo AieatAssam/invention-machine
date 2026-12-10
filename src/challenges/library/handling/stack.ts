@@ -49,8 +49,8 @@ export const stack: ChallengeSpec = {
     'counts only while it is on the pad, nearly still (< 0.05 m/s) and not touched by the machine; while the machine ' +
     'touches any block the tower scores zero, so the machine must not lean on it. The tower stands while block 2 is ' +
     'free at tower height and block 1 carries at least 80 % of its weight. Scored on the final height of the highest ' +
-    'free-standing block centre (weight 3), the time the two-block tower stands (weight 2), and a small shaping term ' +
-    'for lifting block 2. Solved when the tower stands for 2 continuous seconds.',
+    'free-standing block centre (weight 3), the time the two-block tower stands (weight 2), and two shaping terms: ' +
+    'how high block 2 is lifted (weight 0.75) and its final distance from the spot on top of block 1 (weight 1). Solved when the tower stands for 2 continuous seconds.',
   category: 'handling',
   tags: ['stacking', 'pick-and-place', 'stability', 'anchored'],
   difficulty: 4,
@@ -73,6 +73,7 @@ export const stack: ChallengeSpec = {
   ],
   joints: [],
   regions: [
+    { id: 'top', label: 'On top of block 1', role: 'info', shape: { type: 'box', width: 0.3, height: 0.3 }, pose: { x: -0.85, y: 0.45, angle: 0 } },
     { id: 'pad', label: 'Stacking pad', role: 'target', shape: { type: 'box', width: 0.5, height: 1.4 }, pose: { x: -0.85, y: 0.7, angle: 0 } },
   ],
   mounts: [
@@ -81,7 +82,7 @@ export const stack: ChallengeSpec = {
   ],
   build: {
     spawn: { x: 0.3, y: 1.4, angle: 0 },
-    envelope: { min: { x: -1.4, y: 0.7 }, max: { x: 1.4, y: 2.6 } },
+    envelope: { min: { x: -1.4, y: 0.32 }, max: { x: 1.4, y: 2.6 } },
     allowedParts: ALL_PARTS,
     allowedJoints: ALL_JOINTS,
     allowedControllers: ALL_CONTROLLERS,
@@ -110,9 +111,13 @@ export const stack: ChallengeSpec = {
     { id: 'height', label: 'Final tower height', unit: 'm', goal: 'maximize', weight: 3, expr: towerTop, normalize: { worst: 0.15, best: 0.45 } },
     { id: 'stands', label: 'Time the two-block tower stands', unit: 's', goal: 'maximize', weight: 2, expr: { op: 'timeWhere', args: [stacked] }, normalize: { worst: 0, best: 8 } },
     {
-      id: 'lift', label: 'Highest lift of block 2 (shaping)', unit: 'm', goal: 'maximize', weight: 0.5,
+      id: 'lift', label: 'Highest lift of block 2 (shaping)', unit: 'm', goal: 'maximize', weight: 0.75,
       expr: { op: 'maxOver', args: [{ op: 'min', args: [{ op: 'posY', ref: 'object:b2' }, 1.2] }] },
       normalize: { worst: 0.15, best: 1.2 },
+    },
+    {
+      id: 'carry', label: 'Block 2 ends on top of block 1 (shaping)', unit: 'm', goal: 'minimize', weight: 1,
+      expr: { op: 'distanceToRegion', ref: 'object:b2', region: 'top' }, normalize: { worst: 1.9, best: 0 },
     },
   ],
   success: { op: 'heldFor', seconds: 2, args: [stacked] },
@@ -129,9 +134,10 @@ export const stack: ChallengeSpec = {
     { id: 'slippery', label: 'Slippery blocks', patch: { materials: { wood: { friction: 0.25 } } } },
   ],
   reference: {
-    baselineFitness: 0.018,
-    targetFitness: 0.312,
-    notes: 'GA 30 gen × 40: a pillar-mounted swinging arm flips block 2 onto block 1 and a two-high tower stands for ~5.7 s (the machine still touches it at the end). A three-high tower has not been found.',
+    baselineFitness: 0.023,
+    targetFitness: 0.984,
+    notes:
+      'Redesigned 2026-12-10: two blocks instead of three, on either side of the pillar; block 2 has a lifting eye; the tower counts when block 1 carries >= 80 % of block 2\'s weight; shaping for block 2\'s final distance from the spot on top of block 1; the envelope reaches down to the eye. Reference (references.test.ts): a pillar arm roped to the eye swings block 2 over onto block 1: fitness 0.984 on all 4 variations; doing nothing 0.023. challenge-lab 20 gens x 32 seed 1: 0.174 -> 1.0, first success in gen 10.',
   },
 };
 

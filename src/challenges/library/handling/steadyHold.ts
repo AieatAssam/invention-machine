@@ -115,8 +115,9 @@ export const steadyHold: ChallengeSpec = {
     ] } },
   ],
   reference: {
-    baselineFitness: 0.015,
-    targetFitness: 0.067,
-    notes: 'GA 20 gen × 32: arms lift the ingot off the stand to ~0.6 m; a sustained hold in the zone (needs a rigid cradle or a position-controlled two-link arm) is not yet found.',
+    baselineFitness: 0.009,
+    targetFitness: 0.991,
+    notes:
+      'Redesigned 2026-12-10: two lifting lugs on the ingot, a lower pillar mount, held = in zone, < 0.5 m/s, off the floor and stand (no machine-contact or 0.15 m/s requirement), and maxPower 800 -> 2000 W (at 800 W the motor power limiter collapses to 5 % torque after the downward shove and the load drops 0.7 m). Reference (references.test.ts): a prismatic hoist whose boom is pinned to both lugs holds the ingot through all shoves: fitness 0.991 (worst variation 0.982), also on hard-shoves; doing nothing 0.009. challenge-lab 20 gens x 32 seed 1: 0.114 -> 0.322, no success.',
   },
 };

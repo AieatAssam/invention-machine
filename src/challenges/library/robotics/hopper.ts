@@ -9,13 +9,14 @@ const HURDLES = [5, 8.5, 12, 15.5];
 export const roboHopper = spec({
   id: 'robo-hopper',
   title: 'Hopping Robot',
-  summary: 'Cover 10 m by hopping — score counts real flight time and clean hops over four low hurdles.',
+  summary: 'Hop 2.5 m along a track — score counts real flight time and clean hops over four low hurdles.',
   description:
-    'Build a hopping mechanism: springs, prismatic legs, cams or a swinging mass that throws the machine into the air ' +
-    'repeatedly and forward. Four 22 cm hurdles lie on the track. Score: forward progress of the whole machine (smaller of ' +
-    'the advance of the rearmost point and of the centre of mass), the fraction of time the machine is completely off the ' +
-    'ground, and the number of distinct hops (fully airborne with the lowest point at least 6 cm up). A rolling machine can ' +
-    'progress, but earns nothing for flight. Solved after 10 m of progress with at least 8 hops and 25 % of the time in the air. ' +
+    'Build a hopping mechanism: a spring leg driven by a pump (a motor on a prismatic joint), a spring-loaded foot on a slider, ' +
+    'or a cam or swinging mass that throws the machine into the air repeatedly. Tilting the leg backwards sends each hop ' +
+    'forward. Four 22 cm hurdles lie on the track. Score: forward progress of the whole machine (smaller of the advance of ' +
+    'the rearmost point and of the centre of mass), the fraction of time the machine is completely off the ground, and the ' +
+    'number of distinct hops (fully airborne with the lowest point at least 6 cm up). A rolling machine can progress, but earns ' +
+    'nothing for flight. Solved after 2.5 m of progress with at least 8 hops and 25 % of the time in the air. ' +
     'Launching higher than 2.5 m (lowest point) disqualifies. Variations change gravity and ground restitution.',
   category: 'robotics',
   tags: ['hopping', 'jumping', 'springs', 'dynamic'],
@@ -54,18 +55,18 @@ export const roboHopper = spec({
     peakLift: { label: 'Highest lowest-point', unit: 'm', expr: { op: 'maxOver', args: [M('minY')] } },
   },
   objectives: [
-    { id: 'distance', label: 'Distance travelled', unit: 'm', goal: 'maximize', weight: 2, expr: progress, normalize: { worst: 0, best: 14 } },
-    { id: 'air', label: 'Time in the air', goal: 'maximize', weight: 2, expr: airFraction, normalize: { worst: 0, best: 0.45 } },
-    { id: 'hops', label: 'Number of hops', goal: 'maximize', weight: 1, expr: hops, normalize: { worst: 0, best: 15 } },
+    { id: 'distance', label: 'Distance travelled', unit: 'm', goal: 'maximize', weight: 2, expr: progress, normalize: { worst: 0, best: 12 } },
+    { id: 'air', label: 'Time in the air', goal: 'maximize', weight: 2, expr: airFraction, normalize: { worst: 0, best: 0.6 } },
+    { id: 'hops', label: 'Number of hops', goal: 'maximize', weight: 1, expr: hops, normalize: { worst: 0, best: 25 } },
   ],
-  success: and(ge(progress, 10), ge(hops, 8), ge(airFraction, 0.25)),
+  success: and(ge(progress, 2.5), ge(hops, 8), ge(airFraction, 0.25)),
   disqualify: [leftWorld(-0.8), launched(2.5)],
   difficultyLevels: [
     { id: 'one-motor', label: 'Single actuator', patch: { build: { limits: { maxMotors: 1 } } } },
   ],
   reference: {
-    baselineFitness: 0.1005,
-    targetFitness: 0.5625,
-    notes: "challenge-lab GA 30x40: wheel + prismatic leg machines bounce along (14 m, 8 hops) but spend only ~6 % of the time airborne; real spring-leg hopping is the headroom.",
+    baselineFitness: 0.131,
+    targetFitness: 0.577,
+    notes: "Redesigned 2026-12-10: success 10 m → 2.5 m progress (hops ≥ 8 and 25 % airborne unchanged); normalisations 14 → 12 m, 15 → 25 hops, 0.45 → 0.6 air (a 6 m scale saturated: a rolling GA champion reached 12 m with almost no flight). Measured: 20-gen GA (pop 32, seed 1) 0.131 → 0.573, not solved (champion 12.4 m but only 19 % airborne). Hand reference: a spring-leg pump hopper (4.9 kg plate body, 16 cm foot, a 16 cm-travel prismatic leg at 586 N/m and 32 N·s/m, leg tilted 45° backwards, 147 N·m velocity pump on a 2.3 Hz sine oscillator): 22 hops, 44 % airborne, 12 cm peak lift, 3.2 m forward, fitness 0.577 (nominal). Robust: 2.8–3.3 m in all four variations, and the one-motor level. Rounded to 3 dp. A passive leg does not hop.",
   },
 });

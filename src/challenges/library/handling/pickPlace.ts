@@ -1,5 +1,5 @@
 import type { ChallengeSpec, Expr } from '../../../core';
-import { ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, and, distTo, inRegion, machineOutside, not, num, obj, outside, pick, slow, touching } from './shared';
+import { ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, and, distTo, inRegion, machineOutside, num, obj, outside, pick, slow, touching } from './shared';
 
 /** Weight of the box (follows the mass variation). */
 const weight: Expr = { op: 'mul', args: [{ op: 'mass', ref: obj('box') }, 9.81] };
@@ -17,10 +17,12 @@ const placed = and(
 /**
  * Pick-and-place with a fixed-base arm. The machine may anchor on a pedestal
  * mount between two tables; the box must be lifted from the right table into
- * the tray on the left table and released there.
- * Anti-exploit: placement requires rest AND release (no contact with the
- * machine) AND contact with the drop-off table; progress is the FINAL
- * distance; dropping on the floor is penalised; throwing it away disqualifies.
+ * the tray on the left table and set down there. The box has a lifting eye
+ * (it sits flush on its table and the part library has no gripper).
+ * Anti-exploit: placement requires rest AND the drop-off table carrying at
+ * least 80 % of the box's weight (a box still hanging from the arm does not
+ * count); progress is the FINAL distance; dropping on the floor is penalised;
+ * throwing it away disqualifies.
  */
 export const pickPlace: ChallengeSpec = {
   formatVersion: 1,
@@ -126,8 +128,9 @@ export const pickPlace: ChallengeSpec = {
     { id: 'weak', label: 'Weak drives (120 N·m, 300 W)', patch: { build: { limits: { maxMotorTorque: 120, maxPower: 300 } } } },
   ],
   reference: {
-    baselineFitness: 0.071,
-    targetFitness: 0.093,
-    notes: 'GA 20 gen × 32: evolution learns to reach the pick-up table and nudge/lift the box (peak 0.71 m) but no placement yet. Intended solution: a two-link arm on the pedestal with a scoop that swings the box over and tips it into the tray. Shaping terms (reach, lift) carry the early gradient.',
+    baselineFitness: 0.029,
+    targetFitness: 1.0,
+    notes:
+      'Redesigned 2026-12-10: the box has a lifting eye (it sits flush on its table, nothing can get under it) and placement means the drop-off table carries >= 80 % of its weight instead of no machine contact. Reference (references.test.ts): a single pedestal arm roped to the eye, swung over the top by a position servo, sets the box in the tray: fitness 1.0 on all 4 variations; doing nothing scores 0.029. challenge-lab 20 gens x 32 seed 1: 1.0 already in gen 0 (a random arm-to-eye chain); a 3-gen seed-2 run climbs 0.134 -> 0.456.',
   },
 };
