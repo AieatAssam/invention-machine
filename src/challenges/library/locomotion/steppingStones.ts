@@ -27,7 +27,7 @@ export const locoSteppingStones = spec({
     'side. Variations change pad spring stiffness, pad mass and grip. Leaving the world or launching disqualifies.',
   category: 'locomotion',
   tags: ['unstable', 'dynamic-terrain', 'springs', 'balance'],
-  difficulty: 4,
+  difficulty: 3,
   visual: { description: 'A dark pit bridged by five wooden pads, some pivoting like see-saws, some bobbing on springs.', camera: { center: { x: 8, y: 0 }, width: 18 }, accent: '#a0743c' },
   world: { bounds: { min: { x: -6, y: -4 }, max: { x: 28, y: 10 } }, gravity: { x: 0, y: -9.81 } },
   materials: {

@@ -28,7 +28,7 @@ export const energyTransmissionEfficiency = define({
     '(1.5 N·m·s), whose absorbed work ∫c·ω²dt is the useful output. Build a passive transmission (no motors, no ' +
     'idealised gears): coupling rods, friction wheels, linkages. Efficiency = output work ÷ (input work + any ' +
     'potential energy your machine loses), counted once the output has turned 10 rad. Slipping wheels, flexing ' +
-    'links and energy stored in a spinning mechanism are losses. Scored on efficiency and on output power. Solved at ' +
+    'links and energy stored in a spinning mechanism are losses. Scored on efficiency, on output rotation (partial credit for any drive at all) and on output power. Solved at ' +
     '≥ 80% efficiency.',
   category: 'energy',
   tags: ['efficiency', 'transmission', 'coupling-rod', 'losses'],
@@ -63,6 +63,7 @@ export const energyTransmissionEfficiency = define({
   },
   objectives: [
     { id: 'efficiency', label: 'Transmission efficiency', goal: 'maximize', weight: 3, expr: min(efficiency, 1), normalize: { worst: 0, best: 0.9 } },
+    { id: 'turned', label: 'Output rotation (partial credit)', unit: 'rad', goal: 'maximize', weight: 1, expr: min(abs(jp('output')), 40), normalize: { worst: 0, best: 40 } },
     { id: 'power', label: 'Mean output power', unit: 'W', goal: 'maximize', weight: 1, expr: min(div(workOut, 14), 200), normalize: { worst: 0, best: 120 } },
   ],
   success: and(gt(efficiency, 0.8)),

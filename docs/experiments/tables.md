@@ -29,6 +29,8 @@ Significant pairwise differences (Mann–Whitney U, Holm over all pairs, α = 0.
 
 - none
 
+Final best per seed: GA [0.594, 0.896, 0.217, 0.163, 0.356, 0.291, 0.251, 0.127]; ES [0.704, 0.910, 0.526, 0.447, 0.896]; Novelty [0.500, 0.901, 0.190, 0.267, 0.549]; MAP-Elites [0.513, 0.989, 0.174, 0.283, 0.342]; NSGA-II [0.545, 0.899, 0.265, 0.173, 0.527]; Random [0.425, 0.891, 0.449, 0.309, 0.347, 0.491, 0.889, 0.434]
+
 ## crate-lift
 
 Budget 208 evaluations, population 16.
@@ -55,6 +57,8 @@ Significant pairwise differences (Mann–Whitney U, Holm over all pairs, α = 0.
 
 - none
 
+Final best per seed: GA [0.268, 0.230, 0.232, 0.251, 0.230, 0.205, 0.248, 0.245]; ES [0.234, 0.230, 0.239, 0.230, 0.230]; Novelty [0.230, 0.250, 0.251, 0.235, 0.230]; MAP-Elites [0.185, 0.188, 0.231, 0.240, 0.230]; NSGA-II [0.250, 0.230, 0.243, 0.237, 0.230]; Random [0.230, 0.243, 0.230, 0.230, 0.230, 0.230, 0.230, 0.231]
+
 ## gap-bridge
 
 Budget 208 evaluations, population 16.
@@ -80,6 +84,58 @@ Budget 208 evaluations, population 16.
 Significant pairwise differences (Mann–Whitney U, Holm over all pairs, α = 0.05):
 
 - none
+
+Final best per seed: GA [0.220, 0.231, 0.231, 0.093, 0.231, 0.231, 0.077, 0.087]; ES [0.077, 0.077, 0.243, 0.093, 0.231]; Novelty [0.226, 0.084, 0.247, 0.085, 0.231]; MAP-Elites [0.220, 0.069, 0.215, 0.231, 0.230]; NSGA-II [0.225, 0.073, 0.211, 0.093, 0.231]; Random [0.230, 0.231, 0.229, 0.231, 0.217, 0.231, 0.077, 0.229]
+
+# long.json
+
+Command: `npx tsx scripts/experiments/compare.ts --challenges sprint --algorithms ga,es,random --seeds 8 --generations 24 --pop 20 --out docs/experiments/long.json`
+
+## long-sprint
+
+Budget 500 evaluations, population 20.
+
+| algorithm | seeds | gen-0 best (mean) | final best mean ± std | median | min–max | Δ vs gen 0 (mean ± std) | runs improved | success rate | vs random: p (Holm) | A12 vs random |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GA | 8 | 0.261 | 0.553 ± 0.317 | 0.417 | 0.165–0.998 | 0.293 ± 0.212 | 8/8 | 88% | 0.270 (0.540) | 0.33 |
+| ES | 8 | 0.261 | 0.733 ± 0.248 | 0.813 | 0.352–0.959 | 0.473 ± 0.285 | 8/8 | 100% | 0.431 (0.540) | 0.63 |
+| Random | 8 | 0.261 | 0.677 ± 0.229 | 0.703 | 0.400–0.891 | 0.417 ± 0.249 | 7/8 | 100% | — | — |
+
+| algorithm | behav. diversity (mean pairwise, per generation) | behaviour-grid coverage after budget | distinct topologies per generation (fraction) | valid fraction | distinct champion topologies | champions ∉ gen-0 topologies | champion parts / joints / motors / loops |
+|---|---|---|---|---|---|---|---|
+| GA | 0.471 | 10.8% | 0.782 | 0.897 | 8/8 | 8/8 | 7.625 / 7.75 / 2.125 / 1.125 |
+| ES | 0.409 | 12.7% | 0.534 | 0.909 | 8/8 | 8/8 | 6.5 / 6.375 / 2.25 / 0.875 |
+| Random | 0.561 | 12.2% | 0.990 | 0.765 | 7/8 | 7/8 | 4.375 / 3.75 / 1.5 / 0.375 |
+
+Significant pairwise differences (Mann–Whitney U, Holm over all pairs, α = 0.05):
+
+- none
+
+Final best per seed: GA [0.892, 0.998, 0.876, 0.363, 0.300, 0.165, 0.437, 0.398]; ES [0.893, 0.924, 0.918, 0.725, 0.364, 0.732, 0.959, 0.352]; Random [0.890, 0.891, 0.889, 0.400, 0.463, 0.517, 0.889, 0.479]
+
+# ablation-ga-nospeciation.json
+
+Command: `npx tsx scripts/experiments/compare.ts --challenges sprint --algorithms ga,random --seeds 8 --generations 12 --pop 16 --config {"speciation":false} --out docs/experiments/ablation-ga-nospeciation.json`
+
+## ablation-ga-nospeciation-sprint
+
+Budget 208 evaluations, population 16.
+
+| algorithm | seeds | gen-0 best (mean) | final best mean ± std | median | min–max | Δ vs gen 0 (mean ± std) | runs improved | success rate | vs random: p (Holm) | A12 vs random |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GA | 8 | 0.254 | 0.432 ± 0.265 | 0.378 | 0.119–0.900 | 0.177 ± 0.150 | 8/8 | 63% | 0.505 (0.505) | 0.39 |
+| Random | 8 | 0.254 | 0.529 ± 0.230 | 0.442 | 0.309–0.891 | 0.275 ± 0.249 | 6/8 | 100% | — | — |
+
+| algorithm | behav. diversity (mean pairwise, per generation) | behaviour-grid coverage after budget | distinct topologies per generation (fraction) | valid fraction | distinct champion topologies | champions ∉ gen-0 topologies | champion parts / joints / motors / loops |
+|---|---|---|---|---|---|---|---|
+| GA | 0.378 | 7.5% | 0.815 | 0.893 | 8/8 | 8/8 | 7.125 / 7.125 / 2.25 / 1 |
+| Random | 0.555 | 9.8% | 0.993 | 0.757 | 8/8 | 6/8 | 5.25 / 4.5 / 1.875 / 0.25 |
+
+Significant pairwise differences (Mann–Whitney U, Holm over all pairs, α = 0.05):
+
+- none
+
+Final best per seed: GA [0.691, 0.900, 0.197, 0.273, 0.301, 0.119, 0.517, 0.455]; Random [0.425, 0.891, 0.449, 0.309, 0.347, 0.491, 0.889, 0.434]
 
 ## Topology evolution (all algorithms except random)
 

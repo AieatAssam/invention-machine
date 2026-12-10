@@ -24,6 +24,9 @@ export function connectServices(services: LabServices): () => void {
     } else ingest(e.report);
   });
   const offTp = services.subscribeThroughput((t) => useLab.getState().setThroughput(t));
+  const offChamp = services.subscribeChampions?.((e) => {
+    if (e.challengeId === useLab.getState().challengeId) useLab.getState().addChampion(e.genome.id, { generation: e.generation, result: e.result });
+  }) ?? (() => undefined);
   // Flush a checkpoint when the tab is hidden / closed so a reload can resume close to where it was.
   const flush = () => {
     const st = services.experiment.status();
@@ -40,7 +43,7 @@ export function connectServices(services: LabServices): () => void {
       useLab.getState().setChallengeId(list.find((c) => c.id === last)?.id ?? list[0]?.id ?? null);
     }
   });
-  return () => { offExp(); offTp(); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pagehide', flush); };
+  return () => { offExp(); offTp(); offChamp(); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pagehide', flush); };
 }
 
 let lastCheckpointGen = -1;
@@ -113,6 +116,8 @@ export async function branchExperiment(services: LabServices): Promise<void> {
   const db = await getDb();
   const cp = await db.saveCheckpoint(s.experimentId, snap);
   const child = await db.branchExperiment(s.experimentId, cp);
+  // the parent stays saved (with this checkpoint) and can be reopened from the Runs drawer
+  await db.updateExperiment(s.experimentId, { status: 'stopped' });
   s.setExperimentId(child.id);
   useUi.getState().showToast(`Branched at generation ${cp.generation}. The original run is saved.`);
   lastCheckpointGen = cp.generation;
@@ -154,6 +159,38 @@ export async function resumeExperiment(services: LabServices, experimentId: stri
     resumeFrom: cp.state, experimentId: exp.id,
   });
   useUi.getState().showToast(`Resumed from generation ${cp.generation}.`);
+}
+
+/** Branch a saved experiment from its latest checkpoint and continue the new branch (the parent is kept). */
+export async function branchSavedExperiment(services: LabServices, experimentId: string): Promise<void> {
+  const db = await getDb();
+  const cp = await db.latestCheckpoint(experimentId);
+  if (!cp) throw new Error('That experiment has no saved checkpoint to branch from.');
+  if (['running', 'paused', 'starting'].includes(services.experiment.status())) await services.experiment.stop();
+  const child = await db.branchExperiment(experimentId, cp);
+  await resumeExperiment(services, child.id);
+  useUi.getState().showToast(`New branch from generation ${cp.generation}. The original run is unchanged.`);
+}
+
+/** Show a saved experiment (history + best) without running it. */
+export async function openExperiment(services: LabServices, experimentId: string): Promise<void> {
+  const db = await getDb();
+  const exp = await db.experiments.get(experimentId);
+  if (!exp) throw new Error('Experiment not found.');
+  const cp = await db.latestCheckpoint(exp.id);
+  if (['running', 'paused', 'starting'].includes(services.experiment.status())) await services.experiment.stop();
+  const s = useLab.getState();
+  s.setChallengeId(exp.challengeId);
+  s.setConfig(cp?.state.config ?? exp.config);
+  s.resetRun(cp?.state.history ?? exp.history);
+  if (cp?.state.bestEver) {
+    const individuals = new Map<string, Individual>();
+    for (const i of cp.state.population) individuals.set(i.genome.id, i);
+    individuals.set(cp.state.bestEver.genome.id, cp.state.bestEver);
+    useLab.setState({ bestEver: cp.state.bestEver, featuredId: cp.state.bestEver.genome.id, individuals });
+  }
+  s.setExperimentId(exp.id);
+  s.setStatus('stopped');
 }
 
 /** Forget the "resume" offer for an experiment (it stays in storage, marked stopped). */

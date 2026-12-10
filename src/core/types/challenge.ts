@@ -285,6 +285,12 @@ export const CHALLENGE_LIMITS = {
   maxMetrics: 24,
   maxExprNodes: 200,
   maxExprDepth: 16,
+  /**
+   * Static evaluation-cost budget, summed over ALL expressions of a challenge
+   * (1 cost unit ≈ 0.01 µs of evaluation; model in src/challenge/expr/cost.ts).
+   * Keeps expression evaluation at ≈ 0.2 ms per physics step in the worst case.
+   */
+  maxExprCost: 18000,
   maxDuration: 60,
   maxWorldExtent: 400,
   maxStringLength: 4000,

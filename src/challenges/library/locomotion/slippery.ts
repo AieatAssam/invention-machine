@@ -1,4 +1,4 @@
-import type { ObjectSpec, WorldJointSpec } from './kit';
+import type { ObjectSpec, TerrainSpec, WorldJointSpec } from './kit';
 import { endWall, gated, ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, M, ge, launched, leftWorld, meanOver, progress, slab, spec } from './kit';
 
 /**
@@ -6,25 +6,36 @@ import { endWall, gated, ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, M, ge, launched
  * Each roller only resists rotation with a small Coulomb bearing torque, so a
  * driven wheel or a sliding foot gets almost no tangential grip.
  */
-const R = 0.15, PITCH = 0.32, START = 3.6, N = 28;
-const END = Math.round((START + (N - 1) * PITCH + R) * 100) / 100; // ≈ 12.39
+const R = 0.15, PITCH = 0.32, START = 3.25, N = 28;
+/** The bed climbs at 6°, so momentum carried in from the short run-up dies out after a few metres. */
+const SLOPE = (6 * Math.PI) / 180;
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+const rollerAt = (i: number) => ({ x: r3(START + i * PITCH * Math.cos(SLOPE)), y: r3(i * PITCH * Math.sin(SLOPE) - R) });
+const LAST = rollerAt(N - 1);
+const END = r3(LAST.x + R); // ≈ 12.3
+const RISE = r3(LAST.y + R); // ≈ 0.94
 const objects: ObjectSpec[] = Array.from({ length: N }, (_, i) => ({
   id: `roller-${i}`, label: 'Roller', body: 'dynamic', material: 'polished', mass: 2,
-  shapes: [{ type: 'circle', radius: R }], pose: { x: Math.round((START + i * PITCH) * 1000) / 1000, y: -R, angle: 0 }, tags: ['roller'],
+  shapes: [{ type: 'circle', radius: R }], pose: { ...rollerAt(i), angle: 0 }, tags: ['roller'],
 }));
 const joints: WorldJointSpec[] = objects.map((o, i) => ({
   id: `axle-${i}`, kind: 'revolute', a: 'ground', b: o.id, anchorA: { x: o.pose.x, y: o.pose.y }, anchorB: { x: 0, y: 0 }, load: { coulomb: 0.25, viscous: 0.05 },
 }));
+const bedBase: TerrainSpec = {
+  id: 'bed-base', label: 'Roller pit', material: 'ground', pose: { x: 0, y: 0, angle: 0 },
+  shape: { type: 'polygon', vertices: [{ x: START - R - 0.02, y: -2 }, { x: END + 0.02, y: -2 }, { x: END + 0.02, y: r3(LAST.y - R - 0.03) }, { x: START - R - 0.02, y: -2 * R - 0.03 }] },
+};
 
 export const locoSlippery = spec({
   id: 'loco-slippery',
   title: 'Slippery Roller Floor',
-  summary: 'Cross 9 m of polished, free-spinning rollers where wheels and sliding feet find almost no grip.',
+  summary: 'Climb 9 m of polished, free-spinning rollers rising at 6° where wheels and sliding feet find almost no grip.',
   description:
-    'The middle of the track is a bed of 28 polished steel rollers (30 cm diameter, 2 cm apart, 9 m in all) that spin freely on their axles, ' +
+    'The middle of the track is a bed of 28 polished steel rollers (30 cm diameter, 2 cm apart, 9 m in all, rising at 6°) that spin freely on their axles, ' +
     'resisting only with a tiny bearing torque. A driven wheel just spins the rollers backwards and a sliding foot skates, so ' +
     'tangential traction is close to zero: the machine has to find another way — stepping down into the valleys between ' +
-    'rollers, pushing off with momentum, inch-worming, or carrying enough speed from the firm ground before the bed. ' +
+    'rollers, wedging against them, or inch-worming. The run-up is short and the bed climbs, so speed carried in from the ' +
+    'firm ground dies out after a few metres. ' +
     'Score: forward progress of the whole machine (smaller of the advance of the rearmost point and of the centre of mass) plus ' +
     'a small bonus for staying upright (scaled by progress, so standing still earns nothing). Solved when the whole machine reaches firm ground beyond the rollers. Variations ' +
     'change the bearing friction and the firm-ground grip. Leaving the world or launching disqualifies.',
@@ -37,13 +48,13 @@ export const locoSlippery = spec({
     ground: { friction: 0.9, restitution: 0.05, density: 1000, color: '#8b877f' },
     polished: { friction: 0.05, restitution: 0.05, density: 7800, color: '#b9c9d4' },
   },
-  terrain: [slab('run-up', -6, START - R - 0.01, 0), slab('pit', START - R - 0.02, END + 0.02, -2 * R - 0.02, 1), slab('far-floor', END + 0.01, 26, 0), endWall(24)],
+  terrain: [slab('run-up', -6, START - R - 0.01, 0), bedBase, slab('far-floor', END + 0.01, 26, RISE, RISE + 2), endWall(24, RISE)],
   objects,
   joints,
-  regions: [{ id: 'firm', label: 'Firm ground', role: 'target', shape: { type: 'box', width: 10, height: 2 }, pose: { x: END + 5, y: 1, angle: 0 } }],
+  regions: [{ id: 'firm', label: 'Firm ground', role: 'target', shape: { type: 'box', width: 10, height: 2 }, pose: { x: END + 5, y: RISE + 1, angle: 0 } }],
   build: {
     spawn: { x: 1.5, y: 0.7, angle: 0 },
-    envelope: { min: { x: 0.2, y: 0 }, max: { x: 3.0, y: 1.5 } },
+    envelope: { min: { x: 0.2, y: 0 }, max: { x: 2.9, y: 1.5 } },
     allowedParts: ALL_PARTS, allowedJoints: ALL_JOINTS, allowedControllers: ALL_CONTROLLERS,
     allowMotors: true, allowSensors: true, allowGears: true,
     limits: { maxParts: 16, maxJoints: 24, maxMass: 80, maxMotors: 4, maxMotorTorque: 100, maxMotorSpeed: 12, maxPower: 1000 },

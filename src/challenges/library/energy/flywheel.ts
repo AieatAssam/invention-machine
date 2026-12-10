@@ -58,7 +58,7 @@ export const energyFlywheel = define({
     mass: { label: 'Flywheel mass', unit: 'kg', expr: m('mass') },
   },
   objectives: [
-    { id: 'steady', label: 'Speed variation std/mean', goal: 'minimize', weight: 3, expr: cv, normalize: { worst: 1, best: 0.05 } },
+    { id: 'steady', label: 'Speed variation std/mean', goal: 'minimize', weight: 3, expr: min(cv, 3), normalize: { worst: 1.8, best: 0.05 } },
     { id: 'mean', label: 'Mean speed', unit: 'rad/s', goal: 'maximize', weight: 1, expr: min(meanW, 6), normalize: { worst: 0, best: 4 } },
     { id: 'stall', label: 'Time nearly stalled', goal: 'minimize', weight: 1, expr: stalled, normalize: { worst: 0.6, best: 0 } },
   ],

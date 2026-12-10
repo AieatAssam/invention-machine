@@ -7,6 +7,7 @@ import { PERF_LABELS } from '../lab/ExperimentControls';
 import type { PerfMode } from '../services/LabServices';
 import { useLab } from '../state/labStore';
 import { getDb } from '../state/persistence';
+import { describeRejected, importValidatedSnapshot } from '../state/safeImport';
 import { useUi } from '../state/uiStore';
 
 export function SettingsScreen() {
@@ -43,8 +44,8 @@ export function SettingsScreen() {
   const importAll = async (file: File) => {
     try {
       const text = await file.text();
-      const r = await (await getDb()).importSnapshot(text, { mode: 'merge' });
-      showToast(`Imported ${r.counts.inventions} inventions, ${r.counts.experiments} experiments, ${r.counts.challenges} challenges.`);
+      const r = await importValidatedSnapshot(await getDb(), text, 'merge');
+      showToast(`Imported ${r.counts.inventions} inventions, ${r.counts.experiments} experiments, ${r.counts.challenges} challenges.${describeRejected(r.rejected)}`);
       setSettings(await (await getDb()).getSettings());
       void refresh();
     } catch (e) {

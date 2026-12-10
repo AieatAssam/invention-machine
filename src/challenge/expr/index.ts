@@ -6,3 +6,6 @@ export { compileExpression, compileNode, createScope, buildExprEnv, NULL_PROBE }
 export type { CompiledExpression, ExprRuntime, CompileScope, NumFn, BoolFn } from './compile';
 export { buildPathGeometry } from './paths';
 export type { TargetPath, PathGeometry } from './paths';
+export { exprCost, challengeExprCost, buildCostEnv, describeCostDriver, EXPR_COST_UNITS } from './cost';
+export type { CostEnv, ChallengeCostReport } from './cost';
+export { pathSegmentCount } from './paths';

@@ -24,9 +24,10 @@ const pf = (p: number) => (p < 0.001 ? p.toExponential(1) : p.toFixed(3));
 const write = (name: string, svg: string) => { writeFileSync(join(dir, name), svg); };
 
 // ───────────── A/B: curves, final distributions, tests ─────────────
-for (const [ch, r] of Object.entries(R)) {
+function abSection(RR: Record<string, any>, tag: string): void {
+for (const [ch, r] of Object.entries(RR)) {
   const algs = ALGOS.filter((al) => r.algorithms[al]);
-  write(`fig-curve-${ch}.svg`, lineChart({
+  write(`fig-curve-${tag}${ch}.svg`, lineChart({
     title: `${ch}: best-so-far fitness vs evaluations`,
     subtitle: `mean over seeds; shaded = ±1 std (GA and random only); pop ${r.pop}, ${r.budget} evaluations per run`,
     xLabel: 'evaluations', yLabel: 'best fitness so far',
@@ -35,14 +36,14 @@ for (const [ch, r] of Object.entries(R)) {
       points: r.algorithms[al].meanCurve.map((p: any) => ({ x: p.evaluations, y: p.mean, sd: al === 'ga' || al === 'random' ? p.std : 0 })),
     })),
   }));
-  write(`fig-final-${ch}.svg`, boxPlot({
+  write(`fig-final-${tag}${ch}.svg`, boxPlot({
     title: `${ch}: final best fitness per run (${r.budget} evaluations)`,
     subtitle: 'box = quartiles, line = median, dots = individual seeds',
     yLabel: 'final best fitness',
     groups: algs.map((al) => ({ name: LABEL[al], color: ALGO_COLORS[al], values: r.algorithms[al].finals })),
     refLine: { y: r.algorithms.random?.gen0Mean ?? r.algorithms[algs[0]].gen0Mean, label: 'mean generation-0 best' },
   }));
-  md.push(`## ${ch}`, '', `Budget ${r.budget} evaluations, population ${r.pop}.`, '',
+  md.push(`## ${tag}${ch}`, '', `Budget ${r.budget} evaluations, population ${r.pop}.`, '',
     '| algorithm | seeds | gen-0 best (mean) | final best mean ± std | median | min–max | Δ vs gen 0 (mean ± std) | runs improved | success rate | vs random: p (Holm) | A12 vs random |',
     '|---|---|---|---|---|---|---|---|---|---|---|');
   for (const al of algs) {
@@ -58,6 +59,16 @@ for (const [ch, r] of Object.entries(R)) {
   md.push('', 'Significant pairwise differences (Mann–Whitney U, Holm over all pairs, α = 0.05):', '');
   const sig = r.pairwise.filter((p: any) => p.pHolm < 0.05);
   md.push(sig.length ? sig.map((p: any) => `- ${LABEL[p.a12 > 0.5 ? p.a : p.b]} > ${LABEL[p.a12 > 0.5 ? p.b : p.a]} (p_Holm = ${pf(p.pHolm)}, A12 = ${Math.max(p.a12, 1 - p.a12).toFixed(2)})`).join('\n') : '- none', '');
+  md.push('Final best per seed: ' + algs.map((al) => `${LABEL[al]} [${r.algorithms[al].finals.map((x: number) => x.toFixed(3)).join(', ')}]`).join('; '), '');
+}
+}
+abSection(R, '');
+// additional comparison files, e.g. --extra long.json,ablation-ga-nospeciation.json
+for (const f of (a.get('extra', '') as string).split(',').filter(Boolean)) {
+  const x = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+  const tag = f.replace(/\.json$/, '') + '-';
+  md.push(`# ${f}`, '', `Command: \`${x.command}\``, '');
+  abSection(x.results, tag);
 }
 
 // ───────────── C: topology evolution ─────────────

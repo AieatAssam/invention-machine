@@ -229,6 +229,10 @@ function Workspace({ tab, setTab, sim, toast }: { tab: TabId; setTab: (t: TabId)
   const [sheet, setSheet] = useState<'peek' | 'open'>('peek');
   const [sculptRadius, setSculptRadius] = useState(0.8);
   const fitted = useRef<string | null>(null);
+  // phone: choosing a drawing tool or arming a canvas pick collapses the sheet so the canvas is reachable
+  const toolKind = useEditor((s) => s.tool.t);
+  const picking = useEditor((s) => s.pick !== null);
+  useEffect(() => { if ((toolKind !== 'select' && toolKind !== 'pan') || picking) setSheet('peek'); }, [toolKind, picking]);
 
   const fit = useCallback(() => {
     if (!size.current) return;

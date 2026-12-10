@@ -5,14 +5,34 @@
  */
 import { create } from 'zustand';
 import {
-  DEFAULT_EVOLUTION_CONFIG, type ChallengeSpec, type EvolutionConfig, type GenerationReport, type GenerationStats,
-  type Individual, type LineageRecord, type SceneDescription,
+  DEFAULT_EVOLUTION_CONFIG, type ChallengeSpec, type EvalResult, type EvolutionConfig, type GenerationReport, type GenerationStats,
+  type Genome, type Individual, type LineageRecord, type SceneDescription,
 } from '@/core';
 import type { PerfMode, RunStatus, Throughput } from '../services/LabServices';
 import type { ViewportSelection } from '../viewport/types';
 
 export const MAX_LINEAGE = 25_000;
 export const MAX_EVENTS = 60;
+/** Genomes kept in memory so lineage ancestors can be featured (LRU-ish: oldest insertions evicted). */
+export const MAX_GENOME_CACHE = 2_000;
+export const MAX_CHAMPIONS = 64;
+
+/** Robust re-check of a champion (all variations) as reported by the services. */
+export interface ChampionCheck { generation: number; result: EvalResult }
+
+/** All ancestors (inclusive) of the given ids in a lineage map. */
+export function ancestorsOf(lineage: Map<string, LineageRecord>, ids: Iterable<string>, limit = 20_000): Set<string> {
+  const out = new Set<string>();
+  const stack = [...ids];
+  while (stack.length && out.size < limit) {
+    const id = stack.pop()!;
+    if (out.has(id)) continue;
+    out.add(id);
+    const r = lineage.get(id);
+    if (r) for (const p of r.parents) if (!out.has(p)) stack.push(p);
+  }
+  return out;
+}
 
 export interface LabEvent { generation: number; text: string }
 
@@ -43,6 +63,13 @@ export interface LabState {
   speciesSlots: Map<number, number>;
   /** Scene of the featured viewport (for mapping selections to scene indices). */
   scene: SceneDescription | null;
+  /** Recent genomes by id (population members, archive, best) — lets the lineage view feature ancestors. */
+  genomeCache: Map<string, Genome>;
+  /** Robust champion re-checks by genome id (worst case vs nominal). */
+  champions: Map<string, ChampionCheck>;
+  addChampion(genomeId: string, c: ChampionCheck): void;
+  /** Feature an individual that is not in the current population (e.g. a re-evaluated lineage ancestor). */
+  featureIndividual(ind: Individual): void;
 
   setScene(s: SceneDescription | null): void;
   setChallenges(c: ChallengeSpec[]): void;
@@ -85,6 +112,8 @@ export const useLab = create<LabState>((set, get) => ({
   events: [],
   speciesSlots: new Map(),
   scene: null,
+  genomeCache: new Map(),
+  champions: new Map(),
 
   setScene: (scene) => set({ scene }),
   setChallenges: (challenges) => set({ challenges }),
@@ -105,6 +134,18 @@ export const useLab = create<LabState>((set, get) => ({
     set({ pinned });
   },
   select: (selection) => set({ selection }),
+  addChampion: (genomeId, c) => {
+    const champions = new Map(get().champions);
+    champions.delete(genomeId);
+    champions.set(genomeId, c);
+    while (champions.size > MAX_CHAMPIONS) champions.delete(champions.keys().next().value as string);
+    set({ champions });
+  },
+  featureIndividual: (ind) => {
+    const individuals = new Map(get().individuals);
+    if (!individuals.has(ind.genome.id)) individuals.set(ind.genome.id, ind);
+    set({ individuals, featuredId: ind.genome.id, followBest: false, selection: null });
+  },
 
   applyReports: (reports) => {
     if (!reports.length) return;
@@ -124,9 +165,22 @@ export const useLab = create<LabState>((set, get) => ({
       for (const e of r.events) events.push({ generation: r.stats.generation, text: e });
     }
     if (lineage.size > MAX_LINEAGE) {
-      // evict oldest generations first
-      const sorted = [...lineage.values()].sort((a, b) => a.generation - b.generation);
-      for (let i = 0; i < lineage.size - MAX_LINEAGE; i++) lineage.delete(sorted[i].id);
+      // evict oldest generations first, but never the ancestry of the best / featured / pinned candidates
+      const keep = ancestorsOf(lineage, [bestEver?.genome.id, s.featuredId, ...s.pinned].filter((x): x is string => !!x));
+      const sorted = [...lineage.values()].filter((r) => !keep.has(r.id)).sort((a, b) => a.generation - b.generation);
+      const excess = lineage.size - MAX_LINEAGE;
+      for (let i = 0; i < Math.min(excess, sorted.length); i++) lineage.delete(sorted[i].id);
+    }
+    // genome cache: newest last; evict oldest insertions past the cap
+    const genomeCache = s.genomeCache;
+    for (const r of reports) for (const i of r.population) { genomeCache.delete(i.genome.id); genomeCache.set(i.genome.id, i.genome); }
+    if (bestEver) genomeCache.set(bestEver.genome.id, bestEver.genome);
+    if (genomeCache.size > MAX_GENOME_CACHE) {
+      const protect = new Set([bestEver?.genome.id, s.featuredId, ...s.pinned]);
+      for (const id of genomeCache.keys()) {
+        if (genomeCache.size <= MAX_GENOME_CACHE) break;
+        if (!protect.has(id)) genomeCache.delete(id);
+      }
     }
     const last = reports[reports.length - 1];
     const individuals = new Map<string, Individual>();
@@ -156,6 +210,7 @@ export const useLab = create<LabState>((set, get) => ({
   resetRun: (history = []) => set({
     history, report: null, bestEver: null, lineage: new Map(), lineageVersion: 0, individuals: new Map(), pinned: [],
     featuredId: null, followBest: true, selection: null, events: [], speciesSlots: new Map(),
+    genomeCache: new Map(), champions: new Map(),
   }),
 }));
 

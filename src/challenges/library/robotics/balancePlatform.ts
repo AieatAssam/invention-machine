@@ -3,24 +3,27 @@ import { ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, M, always, and, ge, gt, inRegio
 /** Machine COM inside the deck zone that rides on the platform, and its height above the deck. */
 const onDeck = inRegion('machine', 'deck-zone');
 const height = sub(M('comY'), posY('object:platform'));
-const balanced = and(onDeck, gt(height, 0.45), gt(M('uprightness'), 0.85));
+const balanced = and(onDeck, gt(height, 0.7), gt(M('uprightness'), 0.85));
+/** Stepping stone: on deck and upright with the COM at least 35 cm up. */
+const steady = and(onDeck, gt(height, 0.35), gt(M('uprightness'), 0.85));
 
 export const roboBalancePlatform = spec({
   id: 'robo-balance-platform',
   title: 'Ship Deck Balance',
   summary: 'Stay standing — tall and upright — on a small platform that sways, heaves and then does both, faster.',
   description:
-    'A 1.6 m kinematic platform hangs over a pit. It sways sideways (±0.35 m, 0.7 Hz, peak ~0.7 g), at t = 6 s switches to ' +
+    'A narrow 1.0 m kinematic platform hangs over a pit. It sways sideways (±0.35 m, 0.8 Hz, peak ~0.9 g), at t = 6 s switches to ' +
     'heaving up and down (±0.2 m, 1.2 Hz), and at t = 12 s to a fast diagonal motion. The machine must stay on the deck with its ' +
-    'centre of mass held high (≥ 45 cm above the deck) and its main body upright. A flat pancake would be stable but scores ' +
-    'nothing: height is the point, so a tall machine has to actively balance — shifting mass, bracing legs or gripping. ' +
-    'Score: seconds balanced (on deck, COM ≥ 45 cm above it, uprightness ≥ 0.85), mean COM height while on deck, and ' +
-    'mean uprightness. Solved when the machine is never off the deck and stays balanced for at least 16 of the 18 s. ' +
+    'centre of mass held high (≥ 70 cm above the deck) and its main body upright. A flat pancake would be stable but scores ' +
+    'nothing, and a passive tall block on this narrow deck tips over at about 0.7 g of sway: the machine has to actively ' +
+    'balance — swinging a counter-mass, leaning into the motion or bracing against the deck lips. ' +
+    'Score: seconds balanced (on deck, COM ≥ 70 cm above it, uprightness ≥ 0.85), seconds steady (the same with the COM ' +
+    'only ≥ 35 cm up — a stepping stone) and mean COM height while on deck. Solved when the machine is never off the deck and stays balanced for at least 14 of the 18 s. ' +
     'Variations change the motion amplitudes and deck grip. Falling off the deck into the pit ends the run with fitness for ' +
     'the time balanced so far; leaving the world disqualifies.',
   category: 'robotics',
   tags: ['balance', 'moving-platform', 'stabilisation', 'disturbance'],
-  difficulty: 4,
+  difficulty: 5,
   visual: { description: 'A steel deck plate swinging over a dark pit on hidden actuators, like a ship deck in a swell.', camera: { center: { x: 0, y: 1.5 }, width: 10 }, accent: '#3d7fb8' },
   world: { bounds: { min: { x: -8, y: -4 }, max: { x: 8, y: 10 } }, gravity: { x: 0, y: -9.81 } },
   materials: {
@@ -30,14 +33,14 @@ export const roboBalancePlatform = spec({
   terrain: [slab('pit-floor', -8, 8, -3)],
   objects: [{
     id: 'platform', label: 'Swaying deck', body: 'kinematic', material: 'deck',
-    shapes: [{ type: 'box', width: 1.6, height: 0.12 }, { type: 'box', width: 0.06, height: 0.08, offset: { x: -0.77, y: 0.1, angle: 0 } }, { type: 'box', width: 0.06, height: 0.08, offset: { x: 0.77, y: 0.1, angle: 0 } }],
+    shapes: [{ type: 'box', width: 1.0, height: 0.12 }, { type: 'box', width: 0.06, height: 0.08, offset: { x: -0.47, y: 0.1, angle: 0 } }, { type: 'box', width: 0.06, height: 0.08, offset: { x: 0.47, y: 0.1, angle: 0 } }],
     pose: { x: 0, y: 0.94, angle: 0 },
-    motion: { type: 'oscillate', axis: { x: 1, y: 0 }, amplitude: 0.35, frequency: 0.7 },
+    motion: { type: 'oscillate', axis: { x: 1, y: 0 }, amplitude: 0.35, frequency: 0.8 },
   }],
-  regions: [{ id: 'deck-zone', label: 'Above the deck', role: 'target', attachedTo: 'platform', shape: { type: 'box', width: 1.6, height: 3 }, pose: { x: 0, y: 1.5, angle: 0 } }],
+  regions: [{ id: 'deck-zone', label: 'Above the deck', role: 'target', attachedTo: 'platform', shape: { type: 'box', width: 1.0, height: 3 }, pose: { x: 0, y: 1.5, angle: 0 } }],
   build: {
     spawn: { x: 0, y: 1.5, angle: 0 },
-    envelope: { min: { x: -0.74, y: 1.02 }, max: { x: 0.74, y: 2.6 } },
+    envelope: { min: { x: -0.44, y: 1.02 }, max: { x: 0.44, y: 2.8 } },
     allowedParts: ALL_PARTS, allowedJoints: ALL_JOINTS, allowedControllers: ALL_CONTROLLERS,
     allowMotors: true, allowSensors: true, allowGears: true,
     limits: { maxParts: 14, maxJoints: 20, maxMass: 50, maxMotors: 4, maxMotorTorque: 100, maxMotorSpeed: 10, maxPower: 1000 },
@@ -63,16 +66,16 @@ export const roboBalancePlatform = spec({
   },
   objectives: [
     { id: 'balanced', label: 'Time balanced', unit: 's', goal: 'maximize', weight: 3, expr: timeWhere(balanced), normalize: { worst: 0, best: 18 } },
-    { id: 'height', label: 'Mean COM height on deck', unit: 'm', goal: 'maximize', weight: 1, expr: meanOver(mul(height, num(onDeck))), normalize: { worst: 0.1, best: 0.8 } },
-    { id: 'upright', label: 'Mean uprightness on deck', goal: 'maximize', weight: 0.5, expr: meanOver(mul(M('uprightness'), num(onDeck))), normalize: { worst: 0, best: 1 } },
+    { id: 'steady', label: 'Time steady (COM ≥ 35 cm, upright)', unit: 's', goal: 'maximize', weight: 1, expr: timeWhere(steady), normalize: { worst: 0, best: 18 } },
+    { id: 'height', label: 'Mean COM height on deck', unit: 'm', goal: 'maximize', weight: 1, expr: meanOver(mul(height, num(onDeck))), normalize: { worst: 0, best: 1.0 } },
   ],
-  success: and(always(onDeck), ge(timeWhere(balanced), 16)),
+  success: and(always(onDeck), ge(timeWhere(balanced), 14)),
   disqualify: [leftWorld(-3.5), launched(4)],
   difficultyLevels: [
     { id: 'rough-sea', label: 'Rough sea (×1.4 amplitudes)', patch: { objects: [{
       id: 'platform', label: 'Swaying deck', body: 'kinematic', material: 'deck',
-      shapes: [{ type: 'box', width: 1.6, height: 0.12 }, { type: 'box', width: 0.06, height: 0.08, offset: { x: -0.77, y: 0.1, angle: 0 } }, { type: 'box', width: 0.06, height: 0.08, offset: { x: 0.77, y: 0.1, angle: 0 } }],
-      pose: { x: 0, y: 0.94, angle: 0 }, motion: { type: 'oscillate', axis: { x: 1, y: 0 }, amplitude: 0.5, frequency: 0.7 },
+      shapes: [{ type: 'box', width: 1.0, height: 0.12 }, { type: 'box', width: 0.06, height: 0.08, offset: { x: -0.47, y: 0.1, angle: 0 } }, { type: 'box', width: 0.06, height: 0.08, offset: { x: 0.47, y: 0.1, angle: 0 } }],
+      pose: { x: 0, y: 0.94, angle: 0 }, motion: { type: 'oscillate', axis: { x: 1, y: 0 }, amplitude: 0.5, frequency: 0.8 },
     }] } },
   ],
 });

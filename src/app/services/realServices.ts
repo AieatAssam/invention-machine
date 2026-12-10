@@ -81,7 +81,7 @@ function replayKey(genomeId: string, challengeId: string, seed: number, variatio
  * (keeps reports, engine state and checkpoints small). Explicit `record`
  * requests (champion re-check) pass through untouched.
  */
-function withPreviewCapture(inner: EvalBackend, sink: (spec: ChallengeSpec, r: EvalResult) => void): EvalBackend {
+function withPreviewCapture(inner: EvalBackend, sink: (spec: ChallengeSpec, r: EvalResult) => void, onSubmit?: (n: number) => void): EvalBackend {
   const strip = (spec: ChallengeSpec, rs: EvalResult[]) => {
     for (const r of rs) {
       if (r.replay) { sink(spec, r); delete r.replay; }
@@ -97,10 +97,12 @@ function withPreviewCapture(inner: EvalBackend, sink: (spec: ChallengeSpec, r: E
       const b = inner.bind(spec, opts);
       const rec: Partial<EvalOptions> = { record: true, recordStride: previewStride(spec) };
       return {
-        evaluate: (gs, signal) => b.evaluateWith(gs, rec, signal).then((rs) => strip(spec, rs)),
-        evaluateWith: (gs, overrides, signal) => (overrides.record
-          ? b.evaluateWith(gs, overrides, signal)
-          : b.evaluateWith(gs, { ...rec, ...overrides }, signal).then((rs) => strip(spec, rs))),
+        evaluate: (gs, signal) => { onSubmit?.(gs.length); return b.evaluateWith(gs, rec, signal).then((rs) => strip(spec, rs)); },
+        evaluateWith: (gs, overrides, signal) => {
+          if (overrides.record) return b.evaluateWith(gs, overrides, signal);
+          onSubmit?.(gs.length);
+          return b.evaluateWith(gs, { ...rec, ...overrides }, signal).then((rs) => strip(spec, rs));
+        },
         pause: () => b.pause(),
         resume: () => b.resume(),
         get paused() { return b.paused; },
@@ -148,10 +150,11 @@ export async function createLabServices(): Promise<LabServices> {
       if (builtIn.has(r.id)) continue;
       const cached = userSpecs.get(r.id);
       if (cached && cached.updatedAt === r.updatedAt) { out.push(cached.spec); continue; }
+      // Stored data is untrusted too: only the validator's normalised object is ever used.
       const v = validateChallenge(r.spec);
-      if (!v.ok) continue;
-      userSpecs.set(r.id, { updatedAt: r.updatedAt, spec: r.spec });
-      out.push(r.spec);
+      if (!v.ok || !v.spec || v.spec.id !== r.id) continue;
+      userSpecs.set(r.id, { updatedAt: r.updatedAt, spec: v.spec });
+      out.push(v.spec);
     }
     return out;
   }
@@ -173,7 +176,14 @@ export async function createLabServices(): Promise<LabServices> {
   const previews = new Lru<Replay>(PREVIEW_CACHE);
   const replays = new Lru<Replay>(REPLAY_CACHE);
   const rawBackend = createDefaultBackend('balanced');
-  const evoBackend = withPreviewCapture(rawBackend, (spec, r) => { if (r.replay) previews.set(`${spec.id}:${r.genomeId}`, r.replay); });
+  // within-generation progress: genomes submitted by the engine since the generation began vs. completed by the pool
+  const genProgress = { index: 0, submitted: 0, base: 0, startedAt: 0, active: false };
+  const markGeneration = (index: number) => {
+    genProgress.index = index; genProgress.submitted = 0; genProgress.base = rawBackend.stats().completed;
+    genProgress.startedAt = performance.now(); genProgress.active = true;
+  };
+  const evoBackend = withPreviewCapture(rawBackend, (spec, r) => { if (r.replay) previews.set(`${spec.id}:${r.genomeId}`, r.replay); },
+    (n) => { if (genProgress.active) genProgress.submitted += n; });
   // Interactive work never waits behind a generation: a dedicated single worker (lazy).
   const interactive: EvalBackend = supportsModuleWorkers()
     ? new WorkerPool({ perfMode: 'balanced', size: 1, createWorker: createEvalWorker })
@@ -213,6 +223,7 @@ export async function createLabServices(): Promise<LabServices> {
         const now = performance.now();
         if (lastReportAt) generationMs = now - lastReportAt;
         lastReportAt = now;
+        markGeneration(report.stats.generation + 1);
         emit({ type: 'report', report });
       }),
       c.on('champion', ({ generation, individual, result }) => {
@@ -289,6 +300,7 @@ export async function createLabServices(): Promise<LabServices> {
       ctl = c;
       generationMs = 0;
       lastReportAt = performance.now();
+      markGeneration(setup.resumeFrom ? setup.resumeFrom.generation + 1 : 0);
       wire(c);
       try {
         if (setup.resumeFrom) {
@@ -471,9 +483,15 @@ export async function createLabServices(): Promise<LabServices> {
   const throughput = (): Throughput => {
     const all = [rawBackend.stats(), ...(interactive !== rawBackend ? [interactive.stats()] : [])];
     const s = sumStats(all);
+    const running = !!ctl && ctl.state === 'running';
+    const done = Math.max(0, Math.min(genProgress.submitted, all[0].completed - genProgress.base));
     return {
       simStepsPerSec: s.steps, evalsPerSec: s.evals, workers: s.workers, busyWorkers: s.busy,
       perfMode: evoBackend.perfMode, generationMs,
+      generation: running && genProgress.active ? {
+        index: genProgress.index, done, total: genProgress.submitted, startedAt: genProgress.startedAt,
+        warmingUp: genProgress.index === 0 && done === 0,
+      } : undefined,
     };
   };
   function subscribeThroughput(cb: (t: Throughput) => void) {

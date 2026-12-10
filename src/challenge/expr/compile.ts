@@ -8,9 +8,10 @@
  * Every numeric result passes through `fin`, which replaces NaN/±Infinity
  * with 0 and counts the replacement in `rt.nonFinite`.
  */
-import type { ChallengeSpec, Expr, ExprNode, Kinematics, MachineMeasure, RegionSpec, WorldProbe } from '../../core';
+import { CHALLENGE_LIMITS, type ChallengeSpec, type Expr, type ExprNode, type Kinematics, type MachineMeasure, type RegionSpec, type WorldProbe } from '../../core';
 import type { ValidationIssue } from '../util';
 import { checkExprStructure, typeCheckExpr, type ExprEnv } from './check';
+import { buildCostEnv, exprCost } from './cost';
 import { INVALID, type VCtx } from '../dsl';
 import { OPS, type ValType } from './ops';
 import { buildPathGeometry, type TargetPath } from './paths';
@@ -476,6 +477,12 @@ export function compileExpression(
   if (clean === INVALID || ctx.issues.some((i) => i.severity === 'error')) return { ok: false, issues: ctx.issues };
   const t = typeCheckExpr(clean as Expr, expected, buildExprEnv(spec), '$', ctx.issues);
   if (!t) return { ok: false, issues: ctx.issues };
+  const cost = exprCost(clean as Expr, buildCostEnv(spec));
+  if (cost > CHALLENGE_LIMITS.maxExprCost) {
+    ctx.issues.push({ severity: 'error', path: '$', message: `expression is too expensive to evaluate (≈ ${Math.round(Math.min(cost, 1e12))} cost units per step, limit ${CHALLENGE_LIMITS.maxExprCost})`,
+      hint: 'Nested tag aggregations multiply their cost by the tag sizes; avoid nesting or use smaller tags.' });
+    return { ok: false, issues: ctx.issues };
+  }
   const sc = createScope(spec);
   const fn = compileNode(clean as Expr, sc);
   const ups = sc.updaters;

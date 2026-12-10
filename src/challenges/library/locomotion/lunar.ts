@@ -31,7 +31,7 @@ export const locoLunar = spec({
     'Variations change gravity between 1.3 and 1.9 m/s² and the regolith grip.',
   category: 'locomotion',
   tags: ['low-gravity', 'moon', 'hopping', 'craters'],
-  difficulty: 3,
+  difficulty: 2,
   visual: { description: 'A grey, dusty lunar plain with crisp-rimmed craters under a black sky.', camera: { center: { x: 10, y: 1.5 }, width: 26 }, accent: '#c9c9c9' },
   world: { bounds: { min: { x: -6, y: -3 }, max: { x: 44, y: 16 } }, gravity: { x: 0, y: -1.62 } },
   materials: { regolith: { friction: 0.7, restitution: 0.1, density: 1500, color: '#9b9b98' } },

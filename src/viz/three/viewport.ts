@@ -392,7 +392,8 @@ export class LabViewport {
   /** Frame the machine with context: ≥ 1 m (or ~0.8 machine sizes) around it. */
   frameMachine(animate = true): void {
     const m = this.computeMachineBox();
-    if (!m) { this.fitScene(animate, 'scene'); return; }
+    // no machine (challenge-only scene): show everything but stay in follow mode
+    if (!m) { const b = this.computeContentBox(true); this.rig.fit(b[0], b[1], b[2], b[3], this.rig.mode === '3d' ? 1.15 : 1.08, animate); this.invalidate(); return; }
     const pad = this.machinePad(m);
     this.rig.fit(m[0] - pad, m[1] - pad * 0.5, m[2] + pad, m[3] + pad * 0.7, this.rig.mode === '3d' ? 1.1 : 1.05, animate);
     this.invalidate();

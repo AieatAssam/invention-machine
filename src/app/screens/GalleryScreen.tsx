@@ -6,6 +6,7 @@ import { href, navigate } from '../router';
 import { useServices } from '../services/context';
 import { useLab } from '../state/labStore';
 import { getDb } from '../state/persistence';
+import { safeImageUrl } from '../state/safeImport';
 import { useUi } from '../state/uiStore';
 
 function download(name: string, text: string) {
@@ -48,7 +49,7 @@ export function GalleryScreen() {
           <ul className="gal-grid" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {items.map((it) => (
               <li key={it.id} className="gal">
-                {it.thumbnail ? <img src={it.thumbnail} alt={`Drawing of ${it.name}`} /> : <div className="gal__ph" />}
+                {safeImageUrl(it.thumbnail) ? <img src={safeImageUrl(it.thumbnail)} alt={`Drawing of ${it.name}`} /> : <div className="gal__ph" />}
                 <div className="gal__body">
                   <input className="input" aria-label="Invention name" defaultValue={it.name} style={{ fontWeight: 600 }}
                     onBlur={async (e) => { if (e.target.value !== it.name) { await (await getDb()).updateInvention(it.id, { name: e.target.value }); void reload(); } }} />

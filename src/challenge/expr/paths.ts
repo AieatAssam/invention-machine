@@ -25,6 +25,17 @@ export interface PathGeometry {
   distance(x: number, y: number): number;
 }
 
+/** Number of polyline segments `buildPathGeometry` will produce for a path (used by the cost model). */
+export function pathSegmentCount(path: TargetPath): number {
+  switch (path.type) {
+    case 'line': return 1;
+    case 'polyline': return Math.max(1, path.points.length - 1 + (path.closed ? 1 : 0));
+    case 'circle': return CURVE_SAMPLES;
+    case 'lissajous': return CURVE_SAMPLES * Math.max(1, Math.min(4, Math.max(path.a, path.b)));
+    default: return CURVE_SAMPLES * 4;
+  }
+}
+
 function samplePolyline(path: TargetPath): Float64Array {
   switch (path.type) {
     case 'line':

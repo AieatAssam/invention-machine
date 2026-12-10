@@ -68,6 +68,20 @@ export interface Throughput {
   perfMode: PerfMode;
   /** Wall time of the last generation, ms. */
   generationMs: number;
+  /** (optional) Progress of the generation currently being evaluated. */
+  generation?: GenerationProgress;
+}
+
+/** Within-generation progress: evaluations done of those submitted for this generation. */
+export interface GenerationProgress {
+  /** Generation being evaluated (0 = initial population). */
+  index: number;
+  done: number;
+  total: number;
+  /** performance.now() when this generation's evaluations began. */
+  startedAt: number;
+  /** True while workers are still starting up (first generation, nothing finished yet). */
+  warmingUp: boolean;
 }
 
 export interface ExperimentControl {

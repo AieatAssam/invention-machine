@@ -12,6 +12,7 @@ import {
 } from '../core';
 import { check, INVALID, type VCtx } from './dsl';
 import { checkExprStructure, typeCheckExpr } from './expr/check';
+import { buildCostEnv, challengeExprCost, describeCostDriver } from './expr/cost';
 import { buildExprEnv } from './expr/compile';
 import { applyMergePatch } from './mergePatch';
 import { normalizeChallenge } from './normalize';
@@ -320,6 +321,26 @@ function semantic(s: ChallengeSpec, issues: ValidationIssue[], checkLevels: bool
     tc(d.when, 'boolean', `$.disqualify[${i}].when`);
     if (d.when === true) warn(`$.disqualify[${i}].when`, 'this rule disqualifies every candidate');
   });
+
+  // evaluation-cost budget (DoS guard: nested tag aggregations multiply per-step work)
+  const cost = challengeExprCost(s);
+  if (cost.total > cost.limit) {
+    const top = cost.items[0];
+    const lookup = new Map<string, Expr>();
+    s.objectives.forEach((o, i) => lookup.set(`$.objectives[${i}].expr`, o.expr));
+    for (const [k, m] of Object.entries(s.metrics)) lookup.set(`$.metrics.${k}.expr`, m.expr);
+    lookup.set('$.success', s.success);
+    s.penalties.forEach((pn, i) => lookup.set(`$.penalties[${i}].expr`, pn.expr));
+    s.disqualify.forEach((d, i) => lookup.set(`$.disqualify[${i}].when`, d.when));
+    const driver = describeCostDriver(lookup.get(top.path) ?? 0, buildCostEnv(s));
+    const fmt = (n: number) => (n >= 1e6 ? n.toExponential(1) : String(Math.round(n)));
+    err(top.path,
+      `expressions are too expensive to evaluate: estimated ${fmt(cost.total)} cost units per step for all expressions combined (limit ${cost.limit}); `
+      + `this one costs ${fmt(top.cost)}${driver ? `, mostly from ${driver}` : ''}`,
+      'A tag aggregation multiplies the cost of its argument by the number of tagged objects, and nesting multiplies again. '
+      + 'Avoid nested tag aggregations, aggregate over smaller tags, prefer one rule over many near-identical ones, '
+      + 'or move work out of per-step rules (disqualify / temporal arguments). See "Evaluation cost" in docs/CHALLENGE_FORMAT.md.');
+  }
 
   // reference genomes (shape only; full genome validation belongs to src/genome)
   s.reference?.genomes?.forEach((g, i) => {

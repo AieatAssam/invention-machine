@@ -32,7 +32,7 @@ export const expProcedural = spec({
     '"robust" (8 courses) to measure generality. Leaving the world or launching disqualifies.',
   category: 'experimental',
   tags: ['procedural', 'generalisation', 'randomised', 'obstacle-course'],
-  difficulty: 4,
+  difficulty: 3,
   visual: { description: 'A test lane of grey and blue-glazed blocks whose layout reshuffles every run.', camera: { center: { x: 14, y: 1 }, width: 32 }, accent: '#3c9c8c' },
   world: { bounds: { min: { x: -6, y: -3 }, max: { x: 40, y: 12 } }, gravity: { x: 0, y: -9.81 } },
   materials: {

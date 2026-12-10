@@ -26,7 +26,7 @@ export const locoSlope = spec({
     'climbed at least 3 m. Leaving the world or launching disqualifies. Power is capped at 1 kW, so heavy machines climb slowly.',
   category: 'locomotion',
   tags: ['slope', 'hill', 'climbing', 'traction'],
-  difficulty: 3,
+  difficulty: 2,
   visual: { description: 'A long, even dirt incline at 25° leading up to a flat grassy plateau.', camera: { center: { x: 8, y: 2.5 }, width: 18 }, accent: '#9a7b4f' },
   world: { bounds: { min: { x: -6, y: -3 }, max: { x: 30, y: 16 } }, gravity: { x: 0, y: -9.81 } },
   materials: { ground: { friction: 0.85, restitution: 0.05, density: 1000, color: '#7d6a50' } },

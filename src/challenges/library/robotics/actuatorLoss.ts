@@ -18,7 +18,7 @@ export const roboActuatorLoss = spec({
     'costly. Different seeds pick different motors, so robustness to ANY single failure is what pays off.',
   category: 'robotics',
   tags: ['fault-tolerance', 'redundancy', 'actuator-failure', 'resilience'],
-  difficulty: 3,
+  difficulty: 2,
   visual: { description: 'A bumpy service road; a warning light flashes when a motor dies.', camera: { center: { x: 8, y: 1 }, width: 22 }, accent: '#e05a2b' },
   world: { bounds: { min: { x: -6, y: -3 }, max: { x: 40, y: 12 } }, gravity: { x: 0, y: -9.81 } },
   materials: { ground: { friction: 0.85, restitution: 0.05, density: 1000, color: '#6c6458' } },

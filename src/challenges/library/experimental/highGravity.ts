@@ -14,7 +14,7 @@ export const expHighGravity = spec({
     'Solved after 10 m. Variations change gravity between 2.6 g and 3.4 g and the ground grip. Leaving the world disqualifies.',
   category: 'experimental',
   tags: ['high-gravity', 'heavy', 'strength', 'locomotion'],
-  difficulty: 3,
+  difficulty: 2,
   visual: { description: 'A dense, dark planet surface with low rolling hills under a heavy orange sky.', camera: { center: { x: 8, y: 1 }, width: 20 }, accent: '#c8642c' },
   world: { bounds: { min: { x: -6, y: -3 }, max: { x: 38, y: 10 } }, gravity: { x: 0, y: -29.4 } },
   materials: { ground: { friction: 0.85, restitution: 0.02, density: 1000, color: '#5d4636' } },

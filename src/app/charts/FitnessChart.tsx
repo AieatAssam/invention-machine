@@ -14,13 +14,15 @@ export function FitnessChart({ history }: { history: GenerationStats[] }) {
   const { idx, setIdx, onKeyDown } = useCursor(data.length);
 
   const geo = useMemo(() => {
+    // Auto-range on the lines that matter (best ever, generation best, median) with ~8 % padding;
+    // the mean ± sd band is clipped to that range instead of stretching it.
     const vals: number[] = [];
-    for (const s of data) {
-      for (const v of [s.bestEver, s.best, s.median, s.mean - s.std, s.mean + s.std]) if (Number.isFinite(v) && !isDisqualified(v)) vals.push(v);
-    }
-    const lo = vals.length ? Math.min(...vals) : 0, hi = vals.length ? Math.max(...vals) : 1;
+    for (const s of data) for (const v of [s.bestEver, s.best, s.median]) if (Number.isFinite(v) && !isDisqualified(v)) vals.push(v);
+    let lo = vals.length ? Math.min(...vals) : 0, hi = vals.length ? Math.max(...vals) : 1;
+    const span = Math.max(hi - lo, Math.abs(hi) * 0.05, 1e-3);
+    lo -= span * 0.08; hi += span * 0.08;
     const x = linear([data[0]?.[xKey] ?? 0, data.at(-1)?.[xKey] ?? 1], [M.l, width - M.r], 6, false);
-    const y = linear([Math.max(lo, (data.at(-1)?.worst ?? lo) - Math.abs(hi - lo)), hi], [H - M.b, M.t], 4);
+    const y = linear([lo, hi], [H - M.b, M.t], 4, false);
     const clamp = (v: number) => Math.max(y.domain[0], Math.min(y.domain[1], isDisqualified(v) ? y.domain[0] : v));
     const pt = (s: GenerationStats, v: number): [number, number] => [x(s[xKey]), y(clamp(v))];
     const band = data.length ? path([...data.map((s) => pt(s, Math.min(s.best, s.mean + s.std))), ...data.slice().reverse().map((s) => pt(s, Math.max(s.worst, s.mean - s.std)))]) + 'Z' : '';
@@ -86,6 +88,20 @@ export function FitnessChart({ history }: { history: GenerationStats[] }) {
           </Tip>
         )}
       </div>
+      {history.length >= 2 && (
+        <details className="chart-data">
+          <summary>Data table</summary>
+          <table className="table num">
+            <caption className="sr-only">Fitness per generation (latest {Math.min(20, history.length)})</caption>
+            <thead><tr><th scope="col">Gen</th><th scope="col">Evals</th><th scope="col">Best ever</th><th scope="col">Gen best</th><th scope="col">Median</th><th scope="col">Mean ± sd</th></tr></thead>
+            <tbody>
+              {history.slice(-20).reverse().map((s) => (
+                <tr key={s.generation}><td>{s.generation}</td><td>{s.evaluations}</td><td>{fmtFit(s.bestEver)}</td><td>{fmtFit(s.best)}</td><td>{fmtFit(s.median)}</td><td>{fmtFit(s.mean)} ± {s.std.toFixed(3)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
     </figure>
   );
 }

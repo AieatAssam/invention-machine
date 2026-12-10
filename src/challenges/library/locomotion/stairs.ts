@@ -26,7 +26,7 @@ export const locoStairs = spec({
     'Leaving the world or launching into the air disqualifies. Wheels, legs and tracks are all allowed; 4 motors, 120 N·m.',
   category: 'locomotion',
   tags: ['stairs', 'climbing', 'steps', 'terrain'],
-  difficulty: 3,
+  difficulty: 2,
   visual: { description: 'A concrete staircase of eight steps rising to the right, with a long landing at the top.', camera: { center: { x: 6, y: 1.5 }, width: 16 }, accent: '#c08a3e' },
   world: { bounds: { min: { x: -6, y: -3 }, max: { x: 24, y: 12 } }, gravity: { x: 0, y: -9.81 } },
   materials: { ground: { friction: 0.9, restitution: 0.05, density: 1000, color: '#8a8478' } },

@@ -55,8 +55,8 @@ export const energyCostOfTransport = define({
     mass: { label: 'Machine mass', unit: 'kg', expr: m('mass') },
   },
   objectives: [
-    { id: 'distance', label: 'Distance (capped at 8 m)', unit: 'm', goal: 'maximize', weight: 2, expr: min(progress, 8), normalize: { worst: 0, best: 8 } },
-    { id: 'cot', label: 'Cost of transport', goal: 'minimize', weight: 2, expr: min(cotScored, 3), normalize: { worst: 1.5, best: 0.03 } },
+    { id: 'distance', label: 'Distance (capped at 8 m)', unit: 'm', goal: 'maximize', weight: 1, expr: min(progress, 8), normalize: { worst: 0, best: 8 } },
+    { id: 'cot', label: 'Cost of transport', goal: 'minimize', weight: 3, expr: min(cotScored, 3), normalize: { worst: 0.3, best: 0.02 } },
   ],
   success: and(ge(progress, 8), le(cot, 0.08)),
   penalties: [],

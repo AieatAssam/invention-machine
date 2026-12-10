@@ -1,10 +1,12 @@
 import type { ChallengeSpec, Expr } from '../../../core';
-import { ALL_JOINTS, AUTHOR, MAT, OPEN_LOOP, and, ge, lt, machineOutside, opp, pathLength } from '../automation/kit';
+import { ALL_JOINTS, AUTHOR, OPEN_LOOP, add, mul, sub, and, ge, lt, machineOutside, opp, pathLength } from '../automation/kit';
 
 const CIRCLE = { type: 'circle', center: { x: 0, y: 0 }, radius: 0.12 };
 const EIGHT = { type: 'lissajous', center: { x: 0, y: 0 }, ax: 0.15, ay: 0.08, a: 1, b: 2 };
 const err = (path: object): Expr => opp('trackingError', { ref: 'machine', path });
 const cov = (path: object, tolerance: number): Expr => opp('pathCoverage', { ref: 'machine', path, tolerance, bins: 32 });
+/** Shape error plus an uncovered-fraction term, so a centre of mass parked on the curve is not "accurate". */
+const accuracy = (path: object, scale: number): Expr => add(err(path), mul(scale, sub(1, cov(path, 0.03))));
 
 /**
  * Shaking-force synthesis: the invention's own centre of mass is the "pen".
@@ -23,7 +25,7 @@ export const comTrace: ChallengeSpec = {
     'Seen from above (no gravity), your machine is pinned to a hub at the centre of the table. Its combined centre of mass is the pen: ' +
     'arrange cranks, counterweights and linkages so that the centre of mass traces a circle of radius 0.12 m centred on the hub. This is ' +
     'the inverse of machine balancing — the shaking force of a rotating mechanism is exactly the motion of its centre of mass. ' +
-    'Scoring: mean distance of the centre of mass from the circle (trackingError, shape mode) and the fraction of the circle visited ' +
+    'Scoring: a tracing error (mean distance of the centre of mass from the circle — trackingError, shape mode — plus 0.12 m times the fraction of the circle never visited) and the fraction of the circle visited ' +
     'within 3 cm (pathCoverage, 32 checkpoints), so parking on one point of the circle does not pay. The harder level asks for a ' +
     'figure-eight (Lissajous 1:2), which needs two harmonics — gears make that easy. Solved when the mean error is below 1.5 cm and 90 % ' +
     'of the curve is covered. Drifting off the table disqualifies.',
@@ -67,7 +69,7 @@ export const comTrace: ChallengeSpec = {
     travel: { label: 'Centre-of-mass travel', unit: 'm', expr: pathLength('machine') },
   },
   objectives: [
-    { id: 'accuracy', label: 'Mean distance from the circle', unit: 'm', goal: 'minimize', weight: 2, expr: err(CIRCLE), normalize: { worst: 0.12, best: 0.003 } },
+    { id: 'accuracy', label: 'Tracing error (mean distance + 0.12 m × uncovered fraction)', unit: 'm', goal: 'minimize', weight: 2, expr: accuracy(CIRCLE, 0.12), normalize: { worst: 0.2, best: 0.005 } },
     { id: 'coverage', label: 'Circle covered (±3 cm)', goal: 'maximize', weight: 2, expr: cov(CIRCLE, 0.03), normalize: { worst: 0, best: 1 } },
   ],
   success: and(lt(err(CIRCLE), 0.015), ge(cov(CIRCLE, 0.03), 0.9)),
@@ -83,7 +85,7 @@ export const comTrace: ChallengeSpec = {
           coverage8: { label: 'Figure-eight covered', expr: cov(EIGHT, 0.03) },
         },
         objectives: [
-          { id: 'accuracy', label: 'Mean distance from the figure-eight', unit: 'm', goal: 'minimize', weight: 2, expr: err(EIGHT), normalize: { worst: 0.1, best: 0.003 } },
+          { id: 'accuracy', label: 'Tracing error (mean distance + 0.12 m × uncovered fraction)', unit: 'm', goal: 'minimize', weight: 2, expr: accuracy(EIGHT, 0.12), normalize: { worst: 0.2, best: 0.005 } },
           { id: 'coverage', label: 'Figure-eight covered (±3 cm)', goal: 'maximize', weight: 2, expr: cov(EIGHT, 0.03), normalize: { worst: 0, best: 1 } },
         ],
         success: and(lt(err(EIGHT), 0.015), ge(cov(EIGHT, 0.03), 0.9)),

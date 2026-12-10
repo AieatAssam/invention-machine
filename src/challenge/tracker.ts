@@ -14,6 +14,7 @@ import {
 } from '../core';
 import { buildExprEnv, compileNode, createScope, type BoolFn, type NumFn } from './expr/compile';
 import { typeCheckExpr } from './expr/check';
+import { challengeExprCost } from './expr/cost';
 import type { ValidationIssue } from './util';
 
 export function normalizeObjective(v: number, worst: number, best: number): number {
@@ -34,7 +35,8 @@ export interface ChallengeObjectiveTracker extends ObjectiveTracker {
 
 /**
  * Create a tracker for a VALIDATED spec (use validateChallenge / resolveChallenge first).
- * Throws if an expression fails type/reference checking.
+ * Throws if an expression fails type/reference checking or the expressions
+ * exceed the evaluation-cost budget (CHALLENGE_LIMITS.maxExprCost).
  */
 export function createObjectiveTracker(spec: ChallengeSpec): ChallengeObjectiveTracker {
   const env = buildExprEnv(spec);
@@ -46,6 +48,10 @@ export function createObjectiveTracker(spec: ChallengeSpec): ChallengeObjectiveT
   spec.disqualify.forEach((d, i) => typeCheckExpr(d.when, 'boolean', env, `$.disqualify[${i}].when`, issues));
   const errs = issues.filter((i) => i.severity === 'error');
   if (errs.length) throw new Error(`challenge "${spec.id}" has invalid expressions: ${errs.slice(0, 3).map((e) => `${e.path}: ${e.message}`).join('; ')}`);
+  // Defence in depth for callers that skipped validateChallenge (e.g. stored specs): never compile a
+  // program whose per-step cost is unbounded (nested tag aggregations).
+  const cost = challengeExprCost(spec);
+  if (cost.total > cost.limit) throw new Error(`challenge "${spec.id}" expressions exceed the evaluation-cost budget (${Math.round(Math.min(cost.total, 1e12))} > ${cost.limit} units; largest: ${cost.items[0].path})`);
 
   const sc = createScope(spec);
   const rt = sc.rt;

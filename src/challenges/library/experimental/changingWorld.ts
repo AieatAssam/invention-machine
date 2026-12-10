@@ -24,7 +24,7 @@ export const expChangingWorld = spec({
     'Evaluate with "robust" to see how a design copes across terrain variants.',
   category: 'experimental',
   tags: ['adaptation', 'changing-gravity', 'variations', 'robustness'],
-  difficulty: 4,
+  difficulty: 3,
   visual: { description: 'A test strip whose blocks rearrange themselves; the sky flickers as gravity changes.', camera: { center: { x: 12, y: 1 }, width: 28 }, accent: '#8a6fd0' },
   world: { bounds: { min: { x: -6, y: -3 }, max: { x: 34, y: 14 } }, gravity: { x: 0, y: -9.81 } },
   materials: {

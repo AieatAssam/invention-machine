@@ -21,7 +21,10 @@ const parts = (limit: number): ObjectSpec[] => [
   ];
 
 const sep: Expr = { op: 'distance', a: obj('latch'), b: 'region:cradle-cup' };
+/** Flung: the latch ever moved faster than 2 m/s (it must be lifted off, not knocked across the room). */
+const thrown: Expr = { op: 'gt', args: [{ op: 'maxOver', args: [{ op: 'speed', ref: obj('latch') }] }, 2] };
 const separated: Expr = and(
+  not(thrown),
   { op: 'gt', args: [sep, 0.9] },
   slow('latch', 0.05),
   not(touching(obj('latch'), obj('cradle'))),
@@ -45,7 +48,7 @@ export const separateHooks: ChallengeSpec = {
     'A 1 kg J-shaped latch (0.8 m bar) hangs hooked into a U-shaped cradle fixed to a wall: its tab dips inside the cradle and its ' +
     'bar rests on the cradle lip. Pulling it sideways only jams the tab against the lip — it must be lifted at least ' +
     '0.25 m, moved clear and put down. The latch is fragile: an impact over 4 N·s breaks it, which zeroes the ' +
-    'separation score and costs a small penalty. The machine is built above the latch and may anchor to the pillar mount. Scored on the final distance of ' +
+    'separation score and costs a small penalty; so does flinging it faster than 2 m/s. The machine is built above the latch and may anchor to the pillar mount. Scored on the final distance of ' +
     'the unbroken latch from the cradle (weight 2), the time it rests separated, still and released (weight 3) and a ' +
     'shaping terms for touching the latch and for the largest separation reached. Solved when the unbroken latch rests at least 0.9 m ' +
     'from the cradle, released, for 2 continuous seconds.',
@@ -85,7 +88,7 @@ export const separateHooks: ChallengeSpec = {
     allowGears: true,
     limits: { maxParts: 12, maxJoints: 16, maxMass: 50, maxMotors: 3, maxMotorTorque: 120, maxMotorSpeed: 4, maxPower: 400 },
   },
-  simulation: { duration: 14, timestep: 1 / 120, settleTime: 1 },
+  simulation: { duration: 14, timestep: 1 / 120, settleTime: 0.3 },
   events: [],
   variations: {
     count: 4,
@@ -100,9 +103,10 @@ export const separateHooks: ChallengeSpec = {
     peakSep: { label: 'Largest separation', unit: 'm', expr: { op: 'maxOver', args: [sep] } },
     sepTime: { label: 'Time separated & released', unit: 's', expr: { op: 'timeWhere', args: [separated] } },
     broken: { label: 'Latch broken', expr: num(broken('latch')) },
+    peakSpeed: { label: 'Peak latch speed', unit: 'm/s', expr: { op: 'maxOver', args: [{ op: 'speed', ref: obj('latch') }] } },
   },
   objectives: [
-    { id: 'separation', label: 'Final separation (unbroken)', unit: 'm', goal: 'maximize', weight: 2, expr: { op: 'if', args: [broken('latch'), 0, { op: 'min', args: [sep, 1.2] }] }, normalize: { worst: 0.25, best: 1.2 } },
+    { id: 'separation', label: 'Final separation (unbroken, not flung)', unit: 'm', goal: 'maximize', weight: 2, expr: { op: 'if', args: [{ op: 'or', args: [broken('latch'), thrown] }, 0, { op: 'min', args: [sep, 1.2] }] }, normalize: { worst: 0.25, best: 1.2 } },
     { id: 'separated', label: 'Time separated & released', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [separated] }, normalize: { worst: 0, best: 7 } },
     { id: 'contact', label: 'Touched the latch (shaping)', goal: 'maximize', weight: 0.3, expr: num({ op: 'ever', args: [touching(obj('latch'), 'machine')] }), normalize: { worst: 0, best: 1 } },
     { id: 'peak', label: 'Largest separation (shaping)', unit: 'm', goal: 'maximize', weight: 0.5, expr: { op: 'maxOver', args: [{ op: 'min', args: [sep, 1.2] }] }, normalize: { worst: 0.25, best: 1.2 } },
@@ -110,6 +114,7 @@ export const separateHooks: ChallengeSpec = {
   success: { op: 'heldFor', seconds: 2, args: [separated] },
   penalties: [
     { id: 'broken', label: 'Latch broken', expr: num(broken('latch')), weight: 0.05 },
+    { id: 'flung', label: 'Latch flung (> 2 m/s)', expr: num(thrown), weight: 0.1 },
   ],
   disqualify: [
     { id: 'latch-lost', label: 'Latch thrown out of the cell', when: outside('latch', -3.5, 4.5, -1, 4) },

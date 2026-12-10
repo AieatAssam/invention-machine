@@ -4,7 +4,7 @@ import { fmtFit, fmtSi, isDisqualified, shortId } from '../format';
 import { useRenderers, useServices } from '../services/context';
 import { saveToGallery } from '../state/labActions';
 import { selectChallenge, selectFeatured, useLab } from '../state/labStore';
-import { explain } from './explain';
+import { analyse } from './explain';
 
 export function BestCard() {
   const ind = useLab(selectFeatured);
@@ -16,13 +16,14 @@ export function BestCard() {
   const services = useServices();
   const { mini } = useRenderers();
   const [saving, setSaving] = useState(false);
-  const findings = useMemo(() => (ind ? explain(ind.result, spec) : []), [ind, spec]);
+  const population = useLab((s) => s.report?.population);
+  const champion = useLab((s) => (ind ? s.champions.get(ind.genome.id) ?? null : null));
+  const a = useMemo(() => (ind ? analyse(ind, spec, { population, champion }) : null), [ind, spec, population, champion]);
 
-  if (!ind) return <p className="muted">No candidate yet. Start an experiment to see the best design, its score breakdown and why it works.</p>;
+  if (!ind || !a) return <p className="muted">No candidate yet. Start an experiment to see the best design, its score breakdown and why it works.</p>;
   const r = ind.result, ph = r.physical;
   const isBest = best?.genome.id === ind.genome.id;
-  const objectives = spec?.objectives ?? Object.keys(r.score.normalized).map((id) => ({ id, label: id, unit: undefined, weight: 1, goal: 'maximize' as const }));
-  const totalW = objectives.reduce((s, o) => s + Math.abs(o.weight), 0) || 1;
+  const findings = a.findings;
 
   return (
     <div>
@@ -47,31 +48,40 @@ export function BestCard() {
         {!isBest && <button type="button" className="btn btn--sm" onClick={() => setFollowBest(true)}><Icon name="trophy" />Show best</button>}
       </div>
 
-      <div className="section">
-        <h3>Score breakdown</h3>
-        {objectives.map((o) => {
-          const n = r.score.normalized[o.id];
-          const raw = r.score.objectives[o.id];
-          const share = Math.abs(o.weight) / totalW;
-          return (
-            <div className="objbar" key={o.id}>
-              <span title={`weight ${o.weight}`}>{o.label}<span className="faint"> ×{o.weight}</span></span>
-              <span className="objbar__track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((n ?? 0) * 100)} aria-label={`${o.label}: ${Math.round((n ?? 0) * 100)}% of target range`}>
-                <span className="objbar__fill" style={{ width: `${Math.max(0, Math.min(1, n ?? 0)) * 100}%`, opacity: 0.45 + share * 0.55 }} />
+      {!a.rejected && (
+        <div className="section">
+          <h3>Score breakdown</h3>
+          <p className="faint score-formula">Fitness = weighted mean of objectives (each 0–1 across its range) − penalties.</p>
+          {a.contributions.map((c) => (
+            <div className="objbar objbar--pts" key={c.id}>
+              <span title={c.range ? `${c.goal === 'maximize' ? 'More is better' : 'Less is better'}: ${fmtSi(c.range.worst)} → 0 %, ${fmtSi(c.range.best)} → 100 %` : undefined}>
+                {c.label}<span className="faint"> ×{c.weight}</span>
+                <span className="objbar__raw num">{c.raw !== undefined ? fmtSi(c.raw) : '—'}{c.unit ? ` ${c.unit}` : ''}</span>
+              </span>
+              <span className="objbar__track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(c.normalized * 100)}
+                aria-label={`${c.label}: ${Math.round(c.normalized * 100)}% of its range${c.popMedian !== undefined ? `, population median ${Math.round(c.popMedian * 100)}%` : ''}`}>
+                <span className="objbar__fill" style={{ width: `${Math.max(0, Math.min(1, c.normalized)) * 100}%` }} />
+                {c.popMedian !== undefined && <span className="objbar__median" style={{ left: `${Math.max(0, Math.min(1, c.popMedian)) * 100}%` }} title="Population median" />}
                 <span className="objbar__tick" style={{ left: '100%' }} />
               </span>
-              <span className="num">{raw !== undefined ? fmtSi(raw) : '—'}{o.unit ? ` ${o.unit}` : ''}</span>
+              <span className="num" title="Fitness points earned / available">+{c.points.toFixed(3)}<span className="faint">/{c.max.toFixed(2)}</span></span>
             </div>
-          );
-        })}
-        {Object.entries(r.score.penalties).filter(([, v]) => v > 0).map(([id, v]) => (
-          <div className="objbar" key={id}>
-            <span style={{ color: 'var(--amber)' }}>− {spec?.penalties.find((p) => p.id === id)?.label ?? id}</span>
-            <span className="objbar__track"><span className="objbar__fill" style={{ width: `${Math.min(1, v) * 100}%`, background: 'var(--amber)' }} /></span>
-            <span className="num">{fmtSi(v)}</span>
+          ))}
+          {a.penalties.map((p) => (
+            <div className="objbar objbar--pts" key={p.id}>
+              <span style={{ color: 'var(--amber)' }}>− {p.label}</span>
+              <span className="objbar__track"><span className="objbar__fill" style={{ width: `${Math.min(1, p.points / Math.max(0.05, a.objectivePoints)) * 100}%`, background: 'var(--amber)' }} /></span>
+              <span className="num" style={{ color: 'var(--amber)' }}>−{p.points.toFixed(3)}</span>
+            </div>
+          ))}
+          <div className="score-sum num">
+            <span>{a.objectivePoints.toFixed(3)}</span>{a.penaltyPoints > 0 && <><span className="faint"> − </span><span style={{ color: 'var(--amber)' }}>{a.penaltyPoints.toFixed(3)}</span></>}
+            <span className="faint"> = </span><strong>{a.disqualified ? 'DQ' : fmtFit(r.fitness)}</strong>
+            {a.contributions.some((c) => c.popMedian !== undefined) && <span className="faint score-sum__legend"><i aria-hidden="true" />population median</span>}
           </div>
-        ))}
-      </div>
+          {a.limitingText && <p className="limiting"><strong>Limiting factor.</strong> {a.limitingText}</p>}
+        </div>
+      )}
 
       <div className="section">
         <h3>Why it {r.score.success ? 'succeeds' : 'falls short'}</h3>
@@ -85,19 +95,48 @@ export function BestCard() {
         </ul>
       </div>
 
+      {a.robust && (
+        <div className="section">
+          <h3>Robustness check</h3>
+          <dl className="kv kv--3">
+            <div><dt>Nominal</dt><dd>{fmtFit(a.robust.nominal)}</dd></div>
+            <div><dt>Mean over variations</dt><dd>{fmtFit(a.robust.mean)}</dd></div>
+            <div><dt>Worst case</dt><dd style={{ color: a.robust.worst < a.robust.nominal - Math.max(0.05, Math.abs(a.robust.nominal) * 0.15) ? 'var(--amber)' : undefined }}>{fmtFit(a.robust.worst)}</dd></div>
+          </dl>
+          <p className="faint" style={{ marginTop: 6, fontSize: 'var(--fs-sm)' }}>{a.robust.text}</p>
+        </div>
+      )}
+
+      <div className="section">
+        <h3>Energy and work</h3>
+        <dl className="kv">
+          {a.facts.map((f) => <div key={f.label} title={f.note}><dt>{f.label}</dt><dd>{f.value}{f.unit && <small>{f.unit}</small>}</dd></div>)}
+        </dl>
+        <details className="chart-data"><summary>How these are defined</summary>
+          <ul className="defs">{a.facts.map((f) => <li key={f.label}><strong>{f.label}:</strong> {f.note}</li>)}</ul>
+        </details>
+      </div>
+
+      {a.metrics.length > 0 && (
+        <div className="section">
+          <h3>Challenge measurements</h3>
+          <dl className="kv">
+            {a.metrics.map((m) => <div key={m.id}><dt>{m.label}</dt><dd>{fmtSi(m.value)}{m.unit && <small>{m.unit}</small>}</dd></div>)}
+          </dl>
+        </div>
+      )}
+
       <div className="section">
         <h3>Physical measurements</h3>
         <dl className="kv">
           <div><dt>Mass</dt><dd>{fmtSi(ph.mass)}<small>kg</small></dd></div>
-          <div><dt>Energy used</dt><dd>{fmtSi(ph.energyUsed)}<small>J</small></dd></div>
-          <div><dt>Work done</dt><dd>{fmtSi(ph.workDone)}<small>J</small></dd></div>
-          <div><dt>Peak power</dt><dd>{fmtSi(ph.peakPower)}<small>W</small></dd></div>
-          <div><dt>Efficiency</dt><dd>{(ph.efficiency * 100).toFixed(0)}<small>%</small></dd></div>
           <div><dt>Complexity</dt><dd>{fmtSi(ph.complexity)}</dd></div>
           <div><dt>Displacement</dt><dd>{fmtSi(ph.displacement.x)}<small>m</small></dd></div>
           <div><dt>Top speed</dt><dd>{fmtSi(ph.maxSpeed)}<small>m/s</small></dd></div>
           <div><dt>Parts · joints · motors</dt><dd>{ph.partCount}·{ph.jointCount}·{ph.motorCount}</dd></div>
           <div><dt>Peak joint force</dt><dd>{fmtSi(ph.peakJointForce)}<small>N</small></dd></div>
+          <div title="Deepest overlap between parts or with the ground"><dt>Max penetration</dt><dd>{fmtSi(ph.maxPenetration * 1000)}<small>mm</small></dd></div>
+          {ph.brokenJoints > 0 && <div><dt>Broken joints</dt><dd style={{ color: 'var(--amber)' }}>{ph.brokenJoints}</dd></div>}
         </dl>
       </div>
     </div>

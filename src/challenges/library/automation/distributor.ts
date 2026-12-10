@@ -63,7 +63,8 @@ export const distributor: ChallengeSpec = {
     { id: 'bin-c', label: 'Bin C', role: 'target', shape: { type: 'box', width: 0.96, height: 1.0 }, pose: { x: 3.0, y: 0.5, angle: 0 } },
   ],
   mounts: [
-    { id: 'pivot-centre', label: 'Centre pivot (under the dispenser)', on: 'ground', position: { x: 2.0, y: 1.3 }, capacity: 2 },
+    { id: 'pivot-left', label: 'Flap pivot left of the stream', on: 'ground', position: { x: 1.55, y: 1.45 }, capacity: 2 },
+    { id: 'pivot-right', label: 'Flap pivot right of the stream', on: 'ground', position: { x: 2.45, y: 1.45 }, capacity: 2 },
     { id: 'post-left', label: 'Left post', on: 'ground', position: { x: 0.9, y: 1.8 }, capacity: 2 },
     { id: 'post-right', label: 'Right post', on: 'ground', position: { x: 3.1, y: 1.8 }, capacity: 2 },
   ],

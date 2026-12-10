@@ -115,7 +115,8 @@ export class Canvas2DViewport {
   fitMachine(): void {
     if (!this.scene) return;
     const b = this.machineBox();
-    if (!b) { this.fitScene(); return; }
+    // no machine (challenge-only scene): show everything but stay in follow mode
+    if (!b) { fitView(contentBounds(this.scene, this.frame, 'scene'), this.view.width, this.view.height, this.view.dpr, 0.08, this.view); this.invalidate(); return; }
     fitView(b, this.view.width, this.view.height, this.view.dpr, 0.04, this.view);
     this.followScale = 0;
     this.invalidate();

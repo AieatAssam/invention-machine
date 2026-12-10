@@ -16,6 +16,7 @@ import { getDb } from './state/persistence';
 import { useUi } from './state/uiStore';
 import type { Renderers } from './viewport/types';
 import './styles/app.css';
+import './styles/lab.css';
 
 export interface AppProps {
   /** Inject the Three.js viewport / mini renderer (src/viz). Defaults to the Canvas2D stand-in. */

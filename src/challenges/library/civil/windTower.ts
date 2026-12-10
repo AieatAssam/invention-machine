@@ -34,8 +34,8 @@ export const civilWindTower = define({
     'Four anchors sit on the ground. A 10 kg nacelle is released at 2.75 m just after the start. Your passive mast ' +
     '(no motors) must catch it — or weld onto its mounting plate — and keep it up while the wind blows at 8–12 m/s from ' +
     'alternating sides and three sharp side pushes (120–180 N) hit the nacelle. Scored on the time the nacelle ' +
-    'stays above 2.4 m, its mean height, its horizontal sway (standard deviation of x; a fallen nacelle counts as 0.4 m) and peak ' +
-    'drift, and the mast mass. Solved when the nacelle never drops below 2.4 m after t = 1 s, sways less than 2 cm ' +
+    'stays above 2.4 m, its mean height, its horizontal sway (standard deviation of x; a fallen nacelle counts as 0.4 m), ' +
+    'and the mast mass (peak drift is reported as a metric). Solved when the nacelle never drops below 2.4 m after t = 1 s, sways less than 2 cm ' +
     '(std) and the mast weighs at most 25 kg.',
   category: 'civil',
   tags: ['tower', 'wind', 'bracing', 'lateral-load'],
@@ -80,7 +80,6 @@ export const civilWindTower = define({
     { id: 'height', label: 'Mean nacelle height', unit: 'm', goal: 'maximize', weight: 1.5, expr: meanOver(ny), normalize: { worst: 0.2, best: 2.6 } },
     { id: 'up', label: 'Time nacelle held up', unit: 's', goal: 'maximize', weight: 3, expr: timeWhere(up), normalize: { worst: 0, best: 11.5 } },
     { id: 'sway', label: 'Nacelle sway (std x)', unit: 'm', goal: 'minimize', weight: 1.5, expr: sway, normalize: { worst: 0.3, best: 0.005 } },
-    { id: 'drift', label: 'Peak drift', unit: 'm', goal: 'minimize', weight: 0.5, expr: min(peakDrift, 1), normalize: { worst: 0.6, best: 0.01 } },
     { id: 'mass', label: 'Mast mass', unit: 'kg', goal: 'minimize', weight: 0.5, expr: iff(gt(timeWhere(up), 8), m('mass'), 60), normalize: { worst: 60, best: 6 } },
   ],
   success: and(always(or(lt(time(), 1), up)), lt(sway, 0.02), lt(m('mass'), 25)),

@@ -27,7 +27,7 @@ export const locoRough = spec({
     'gait tuned to one exact bump sequence does not generalise. Leaving the world or launching disqualifies.',
   category: 'locomotion',
   tags: ['rough', 'heightfield', 'terrain', 'robustness'],
-  difficulty: 3,
+  difficulty: 2,
   visual: { description: 'A long strip of uneven brown ground with rolling humps and scattered rubble.', camera: { center: { x: 8, y: 1 }, width: 22 }, accent: '#8f6d3f' },
   world: { bounds: { min: { x: -6, y: -4 }, max: { x: 48, y: 14 } }, gravity: { x: 0, y: -9.81 } },
   materials: { ground: { friction: 0.85, restitution: 0.05, density: 1000, color: '#6e5a40' } },

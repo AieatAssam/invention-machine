@@ -21,7 +21,7 @@ export const energyVibration = define({
     'A 25 kg machine frame sits on a horizontal spring mount (3 kN/m). On it, a rotor with an off-centre lump is driven ' +
     'at about 9 rad/s — close to the frame\'s natural frequency — so the frame shakes hard. Attach passive parts (no ' +
     'motors) to the rotor hub or the frame lugs: a balancing mass opposite the lump, a tuned spring-mass absorber, ' +
-    'dampers, or simply detuning mass. You cannot reach the ground, and touching the floor is penalised. Scored on ' +
+    'or dampers (at most 6 kg in total, so simply dumping dead weight on the frame cannot detune it). You cannot reach the ground, and touching the floor is penalised. Scored on ' +
     'the RMS horizontal velocity of the frame (only while the rotor averages ≥ 7 rad/s — jamming it scores as fully ' +
     'shaking), and on the frame\'s position spread. Solved when the frame RMS velocity falls below 0.02 m/s with the ' +
     'rotor at speed.',
@@ -34,7 +34,7 @@ export const energyVibration = define({
   terrain: [{ id: 'floor', shape: box(6, 0.4), pose: pose(0, -0.2), material: 'ground' }],
   objects: [
     { id: 'frame', label: 'Frame (25 kg)', body: 'dynamic', material: 'steel', mass: 25, shapes: [box(1.0, 0.25)], pose: pose(0, 0.6) },
-    { id: 'rotor', label: 'Unbalanced rotor', body: 'dynamic', material: 'steel', mass: 4, shapes: [circle(0.14), { type: 'circle', radius: 0.07, offset: v(0.12, 0) }], pose: pose(0, 1.0), collidesWithMachine: false },
+    { id: 'rotor', label: 'Unbalanced rotor', body: 'dynamic', material: 'steel', mass: 6, shapes: [circle(0.14), { type: 'circle', radius: 0.09, offset: v(0.14, 0) }], pose: pose(0, 1.0), collidesWithMachine: false },
   ],
   joints: [
     { id: 'mount', kind: 'prismatic', a: 'ground', b: 'frame', anchorA: v(0, 0.6), anchorB: v(0, 0), axis: v(1, 0), limits: [-0.35, 0.35], stiffness: 3000, damping: 15 },
@@ -50,14 +50,14 @@ export const energyVibration = define({
     spawn: pose(0, 1.1), envelope: { min: v(-0.9, 0.7), max: v(0.9, 1.6) },
     allowedParts: ['beam', 'plate', 'weight', 'wheel', 'polygon'], allowedJoints: ['weld', 'revolute', 'spring', 'prismatic', 'distance'],
     allowedControllers: [], allowMotors: false, allowSensors: false, allowGears: false,
-    limits: { maxParts: 8, maxJoints: 12, maxMass: 15, maxMotors: 0, maxMotorTorque: 0, maxMotorSpeed: 0, maxSprings: 3, maxSpringStiffness: 10000 },
+    limits: { maxParts: 8, maxJoints: 12, maxMass: 6, maxMotors: 0, maxMotorTorque: 0, maxMotorSpeed: 0, maxSprings: 3, maxSpringStiffness: 10000 },
   },
   simulation: { duration: 12, timestep: 1 / 120, settleTime: 0.5 },
   variations: {
     count: 3,
     params: [
-      { path: 'joints[rotor].drive.speed', distribution: { type: 'uniform', min: 8.2, max: 10 } },
-      { path: 'joints[mount].stiffness', distribution: { type: 'uniform', min: 2600, max: 3400 } },
+      { path: 'joints[rotor].drive.speed', distribution: { type: 'uniform', min: 8.7, max: 9.4 } },
+      { path: 'joints[mount].stiffness', distribution: { type: 'uniform', min: 2800, max: 3300 } },
     ],
   },
   metrics: {
@@ -67,8 +67,8 @@ export const energyVibration = define({
     floor: { label: 'Fraction of time touching the floor', expr: fractionWhere(touching('machine', 'terrain')) },
   },
   objectives: [
-    { id: 'shake', label: 'Frame RMS velocity', unit: 'm/s', goal: 'minimize', weight: 3, expr: min(shakeScored, 1), normalize: { worst: 0.35, best: 0.01 } },
-    { id: 'spread', label: 'Frame position spread', unit: 'm', goal: 'minimize', weight: 1, expr: iff(lt(rotorMean, 7), 0.2, std(posX('object:frame'))), normalize: { worst: 0.06, best: 0.002 } },
+    { id: 'shake', label: 'Frame RMS velocity', unit: 'm/s', goal: 'minimize', weight: 3, expr: min(shakeScored, 1), normalize: { worst: 0.45, best: 0.01 } },
+    { id: 'spread', label: 'Frame position spread', unit: 'm', goal: 'minimize', weight: 1, expr: iff(lt(rotorMean, 7), 0.2, std(posX('object:frame'))), normalize: { worst: 0.05, best: 0.002 } },
   ],
   success: and(lt(shake, 0.02), gt(rotorMean, 7)),
   penalties: [{ id: 'floor', label: 'Leaning on the floor', expr: fractionWhere(touching('machine', 'terrain')), weight: 1 }],

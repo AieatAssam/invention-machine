@@ -1,4 +1,4 @@
-import { useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 import { Tabs, TabPanel } from '../components/controls';
 import { Panel, Splitter } from '../components/Panel';
@@ -12,15 +12,8 @@ import { Inspector } from './Inspector';
 import { LabBar } from './LabBar';
 import { PopulationGrid } from './PopulationGrid';
 import { ResumeBanner } from './ResumeBanner';
+import { useIsMobile } from './useIsMobile';
 
-const MOBILE_Q = '(max-width: 760px)';
-function useIsMobile(): boolean {
-  return useSyncExternalStore(
-    (cb) => { const m = matchMedia(MOBILE_Q); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); },
-    () => matchMedia(MOBILE_Q).matches,
-    () => false,
-  );
-}
 
 export function LabScreen() {
   const mobile = useIsMobile();

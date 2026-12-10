@@ -1,5 +1,5 @@
 import type { TerrainSpec } from '../locomotion/kit';
-import { ALL_JOINTS, M, NO_WHEEL_PARTS, and, clamp, div, ge, launched, leftWorld, meanOver, mul, progress, spec } from '../locomotion/kit';
+import { ALL_JOINTS, M, NO_WHEEL_PARTS, and, clamp, div, ge, le, launched, leftWorld, meanOver, mul, progress, spec, sub } from '../locomotion/kit';
 
 /** A long straight incline descending to the right at `deg`, its surface passing through (0, 0). */
 function incline(deg: number): TerrainSpec[] {
@@ -11,6 +11,8 @@ function incline(deg: number): TerrainSpec[] {
   ];
 }
 const upright = meanOver(M('uprightness'));
+/** Distance that only counts while the main body stays steady: tumbling / rolling bodies earn nothing here. */
+const walked = mul(progress, clamp(div(sub(upright, 0.2), 0.5), 0, 1));
 
 export const roboPassiveWalker = spec({
   id: 'robo-passive-walker',
@@ -22,9 +24,10 @@ export const roboPassiveWalker = spec({
     'are forbidden (beams, plates, polygons; hinges, sliders, welds, springs and links allowed). The slope is 4° — too ' +
     'shallow for anything to slide, so the machine has to rock and step. A gentle 20 N·s nudge starts it moving at t = 0. ' +
     'Score: distance travelled down the slope by the whole machine (smaller of the advance of the rearmost point and of the ' +
-    'centre of mass) and how upright the main (heaviest) body stays, scaled by distance so that standing still earns nothing; ' +
-    'rimless-wheel style tumbling therefore scores lower than a walker with a steady torso. Solved after 8 m with the main ' +
-    'body averaging uprightness ≥ 0.6. Variations change the slope friction and the size of the nudge.',
+    'centre of mass), distance covered with a steady torso (zero for a body that tumbles or rolls), and how upright the main ' +
+    '(heaviest) body stays, scaled by distance so that standing still earns nothing. The machine must weigh at least 10 kg so ' +
+    'the start nudge cannot simply launch it, and no part may ever exceed 4 m/s (no runaway rolling). Solved after 8 m with the main ' +
+    'body averaging uprightness ≥ 0.6 and no part faster than 4 m/s. Variations change the slope friction and the size of the nudge.',
   category: 'robotics',
   tags: ['passive', 'walking', 'no-motors', 'gravity'],
   difficulty: 4,
@@ -37,7 +40,7 @@ export const roboPassiveWalker = spec({
     envelope: { min: { x: 0, y: 0.02 }, max: { x: 2.8, y: 1.6 } },
     allowedParts: NO_WHEEL_PARTS, allowedJoints: ALL_JOINTS, allowedControllers: [],
     allowMotors: false, allowSensors: false, allowGears: false,
-    limits: { maxParts: 14, maxJoints: 20, maxMass: 60, maxMotors: 0, maxMotorTorque: 0, maxMotorSpeed: 0, maxSprings: 6, maxSpringStiffness: 5000 },
+    limits: { maxParts: 14, maxJoints: 20, maxMass: 60, minMass: 10, maxMotors: 0, maxMotorTorque: 0, maxMotorSpeed: 0, maxSprings: 6, maxSpringStiffness: 5000 },
   },
   simulation: { duration: 18, timestep: 1 / 120, settleTime: 0.5 },
   events: [{ at: 0, type: 'impulse', target: 'machine', impulse: { x: 20, y: 0 } }],
@@ -55,10 +58,11 @@ export const roboPassiveWalker = spec({
     descent: { label: 'Height lost', unit: 'm', expr: { op: 'neg', args: [{ op: 'delta', args: [M('comY')] }] } },
   },
   objectives: [
-    { id: 'distance', label: 'Distance walked', unit: 'm', goal: 'maximize', weight: 3, expr: progress, normalize: { worst: 0, best: 16 } },
+    { id: 'distance', label: 'Distance travelled', unit: 'm', goal: 'maximize', weight: 1.5, expr: progress, normalize: { worst: 0, best: 16 } },
+    { id: 'walked', label: 'Distance with a steady torso', unit: 'm', goal: 'maximize', weight: 2, expr: walked, normalize: { worst: 0, best: 12 } },
     { id: 'posture', label: 'Steady torso (× fraction of 8 m)', goal: 'maximize', weight: 1.5, expr: mul(upright, clamp(div(progress, 8), 0, 1)), normalize: { worst: 0, best: 1 } },
   ],
-  success: and(ge(progress, 8), ge(upright, 0.6)),
+  success: and(ge(progress, 8), ge(upright, 0.6), le(M('maxSpeed'), 4)),
   disqualify: [leftWorld(), launched(2)],
   difficultyLevels: [
     { id: 'shallow', label: 'Shallower slope (2.5°)', patch: { terrain: incline(2.5) } },
