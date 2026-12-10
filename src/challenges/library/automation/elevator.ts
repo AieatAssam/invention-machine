@@ -130,9 +130,9 @@ export const elevator: ChallengeSpec = {
   ],
   reference: {
     baselineFitness: 0.003,
-    targetFitness: 0.008,
+    targetFitness: 0.01,
     notes:
-      'Lab (nominal, 10 gens x 24): weak gradient: random machines rarely reach the cradle. The lift/peak-lift terms reward any can raised past x 1.1; a timed lifting arm (oscillator on the pivot mount) is the intended solution.',
+      'Lab (nominal): weak gradient. 10 gens x 24 reached 0.008, 30 gens x 40 reached 0.010 (best can raised to 0.22 m, none delivered): random machines rarely get under a can in the cradle. The lift and peak-lift terms reward any can raised past x 1.1 m; the intended answer is a timed lifting arm or bucket wheel on the lift pivot that tips each can onto the shelf. Hard on purpose (difficulty 4).',
   },
 };
 

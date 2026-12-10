@@ -124,8 +124,8 @@ export const transfer: ChallengeSpec = {
   ],
   reference: {
     baselineFitness: 0.214,
-    targetFitness: 0.25,
+    targetFitness: 0.357,
     notes:
-      'Lab (nominal, 10 gens x 24): riding/reach credit comes from keeping the tote on platform A; champions add a pusher that shoves it across when the platforms line up. Crossing onto platform B intact was not reached in short runs.',
+      'Lab (nominal): 10 gens x 24 reached 0.250; 30 gens x 40 reached 0.357 with a motorised pusher (revolute arm plus sprung slider) that shoves the tote 3.07 m along, just short of platform B. Riding across intact needs the push to be timed to the moment the two platforms line up.',
   },
 };

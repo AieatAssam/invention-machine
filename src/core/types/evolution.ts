@@ -13,6 +13,8 @@ export interface GenomeContext {
   mounts: MountSpec[];
   /** World poses of challenge objects by id, so joints onto object mounts can be placed/validated geometrically. */
   objectPoses?: Record<string, { x: number; y: number; angle: number }>;
+  /** World-space AABBs [minX, minY, maxX, maxY] of terrain/objects intersecting the build envelope: generators and repair should keep parts out of them (physics rejects parts that start inside scenery). */
+  keepOut?: [number, number, number, number][];
 }
 
 export interface ValidationIssue {
