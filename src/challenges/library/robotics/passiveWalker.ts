@@ -14,23 +14,24 @@ const upright = meanOver(M('uprightness'));
 /** Distance that only counts while the main body stays steady: tumbling / rolling bodies earn nothing here. */
 /** Steps: rising edges of "exactly one part on the ground" (double → single support). A rigid slider or roller never changes support. */
 const steps = { op: 'eventCount', args: [{ op: 'eq', args: [M('groundContacts'), 1], tol: 0.1 }] };
-const walked = mul(progress, clamp(div(sub(upright, 0.2), 0.5), 0, 1), clamp(div(steps, 10), 0, 1));
+const walked = mul(progress, clamp(div(sub(upright, 0.2), 0.5), 0, 1), clamp(div(steps, 12), 0, 1));
 
 export const roboPassiveWalker = spec({
   id: 'robo-passive-walker',
   title: 'Passive Dynamic Walker',
-  summary: 'With no motors at all, walk 1.5 m down a gentle 4° slope on legs, powered only by gravity.',
+  summary: 'With no motors at all, walk 4 m down a gentle 4° slope on legs, powered only by gravity.',
   description:
     'Passive dynamic walkers (McGeer, 1990) walk down shallow slopes with no motors or control: gravity supplies the energy, ' +
-    'and the swing of the legs is set purely by their geometry and mass distribution. Build one: motors and round parts ' +
+    'and the swing of the legs is set purely by their geometry and mass distribution. The simplest is the rimless wheel: a hub with ' +
+    'a ring of spoke legs that vaults from one leg to the next, which keeps a steady torso if the torso hangs from the hub. Build one: motors and round parts ' +
     'are forbidden (beams, plates, polygons; hinges, sliders, welds, springs and links allowed). The slope is 4° — too ' +
     'shallow for anything to slide, so the machine has to rock and step. A gentle 20 N·s nudge starts it moving at t = 0. ' +
     'Score: distance travelled down the slope by the whole machine (smaller of the advance of the rearmost point and of the ' +
     'centre of mass), distance covered with a steady torso while actually stepping (zero for a body that tumbles, rolls or slides without ' +
-    'changing its ground support; full credit needs ≥ 10 steps, counted as changes from several to exactly one part on the ground), and how upright the main ' +
-    '(heaviest) body stays, scaled by distance so that standing still earns nothing. The machine must weigh at least 10 kg so ' +
-    'the start nudge cannot simply launch it, and no part may ever exceed 4 m/s (no runaway rolling). Solved after 1.5 m with the main ' +
-    'body averaging uprightness ≥ 0.6, at least 10 steps and no part faster than 4 m/s. Variations change the slope friction and the size of the nudge.',
+    'changing its ground support; full credit needs ≥ 12 steps, counted as changes from several to exactly one part on the ground), and how upright the main ' +
+    '(heaviest) body stays, scaled by the fraction of 4 m covered so that standing still earns nothing. The machine must weigh at least 10 kg so ' +
+    'the start nudge cannot simply launch it, and no part may ever exceed 4 m/s (no runaway rolling). Solved after 4 m with the main ' +
+    'body averaging uprightness ≥ 0.6, at least 12 steps and no part faster than 4 m/s. Variations change the slope friction and the size of the nudge.',
   category: 'robotics',
   tags: ['passive', 'walking', 'no-motors', 'gravity'],
   difficulty: 4,
@@ -63,11 +64,11 @@ export const roboPassiveWalker = spec({
     descent: { label: 'Height lost', unit: 'm', expr: { op: 'neg', args: [{ op: 'delta', args: [M('comY')] }] } },
   },
   objectives: [
-    { id: 'distance', label: 'Distance travelled', unit: 'm', goal: 'maximize', weight: 1.5, expr: progress, normalize: { worst: 0, best: 4 } },
-    { id: 'walked', label: 'Distance with a steady torso', unit: 'm', goal: 'maximize', weight: 2, expr: walked, normalize: { worst: 0, best: 3 } },
-    { id: 'posture', label: 'Steady torso (× fraction of 1.5 m)', goal: 'maximize', weight: 1.5, expr: mul(upright, clamp(div(progress, 1.5), 0, 1)), normalize: { worst: 0, best: 1 } },
+    { id: 'distance', label: 'Distance travelled', unit: 'm', goal: 'maximize', weight: 1.5, expr: progress, normalize: { worst: 0, best: 8 } },
+    { id: 'walked', label: 'Distance with a steady torso', unit: 'm', goal: 'maximize', weight: 2, expr: walked, normalize: { worst: 0, best: 6 } },
+    { id: 'posture', label: 'Steady torso (× fraction of 4 m)', goal: 'maximize', weight: 1.5, expr: mul(upright, clamp(div(progress, 4), 0, 1)), normalize: { worst: 0, best: 1 } },
   ],
-  success: and(ge(progress, 1.5), ge(upright, 0.6), ge(steps, 10), le(M('maxSpeed'), 4)),
+  success: and(ge(progress, 4), ge(upright, 0.6), ge(steps, 12), le(M('maxSpeed'), 4)),
   disqualify: [leftWorld(), launched(2)],
   difficultyLevels: [
     { id: 'shallow', label: 'Shallower slope (2.5°)', patch: { terrain: incline(2.5) } },

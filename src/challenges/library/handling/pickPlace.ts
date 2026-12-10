@@ -47,7 +47,7 @@ export const pickPlace: ChallengeSpec = {
     'The box counts as placed while it is inside the tray zone, upright (tilt < 0.15 rad), nearly still (< 0.1 m/s) and ' +
     'the drop-off table carries at least 80 % of its weight — a box still hanging from the arm does not count. The carry ' +
     'must be deliberate: a box that ever moves faster than 2.5 m/s or tips more than 0.8 rad was flung or tumbled, which ' +
-    'costs a penalty, voids the distance and placement scores and rules out success. Scored on the final distance of ' +
+    'costs a penalty, voids the distance, placement and lift scores and rules out success. Scored on the final distance of ' +
     'the box from the tray (weight 2), the time it spends placed after a gentle carry (weight 3), and two small shaping terms: how far the arm reaches toward the pick-up table and how ' +
     'high the box is lifted. Dropping the box on the floor costs a penalty; flinging it out of the cell disqualifies. ' +
     'Solved when the box stays placed for 2 continuous seconds and was never flung or tumbled.',
@@ -128,7 +128,10 @@ export const pickPlace: ChallengeSpec = {
     // Only placements by a carry that has stayed gentle so far count (a flung box earns no placement time).
     { id: 'placed', label: 'Time placed after a gentle carry', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [and(placed, not(rough))] }, normalize: { worst: 0, best: 8 } },
     { id: 'reach', label: 'Arm reaches the pick-up table (shaping)', unit: 'm', goal: 'maximize', weight: 0.25, expr: { op: 'maxOver', args: [{ op: 'min', args: [{ op: 'measure', name: 'maxX' }, 1.0] }] }, normalize: { worst: 0.5, best: 1.0 } },
-    { id: 'lift', label: 'Peak box height (shaping)', unit: 'm', goal: 'maximize', weight: 0.5, expr: { op: 'maxOver', args: [{ op: 'min', args: [{ op: 'posY', ref: obj('box') }, 1.3] }] }, normalize: { worst: 0.65, best: 1.3 } },
+    {
+      id: 'lift', label: 'Peak box height in a gentle carry (shaping)', unit: 'm', goal: 'maximize', weight: 0.75,
+      expr: { op: 'if', args: [rough, 0.65, { op: 'maxOver', args: [{ op: 'min', args: [{ op: 'posY', ref: obj('box') }, 1.3] }] }] }, normalize: { worst: 0.65, best: 1.3 },
+    },
   ],
   // A flung or tumbled box (random gen-0 arms can catapult it into the tray at 8 m/s) does not count as a placement.
   success: and({ op: 'heldFor', seconds: 2, args: [placed] }, not(rough)),
@@ -145,9 +148,9 @@ export const pickPlace: ChallengeSpec = {
     { id: 'weak', label: 'Weak drives (120 N·m, 300 W)', patch: { build: { limits: { maxMotorTorque: 120, maxPower: 300 } } } },
   ],
   reference: {
-    baselineFitness: 0.029,
-    targetFitness: 1.0,
+    baselineFitness: 0.097,
+    targetFitness: 1,
     notes:
-      'Redesigned 2026-12-10: the box has a lifting eye (it sits flush on its table, nothing can get under it) and placement means the drop-off table carries >= 80 % of its weight instead of no machine contact. Reference (references.test.ts): a single pedestal arm roped to the eye, swung over the top by a position servo, sets the box in the tray: fitness 1.0 on all 4 variations; doing nothing scores 0.029. challenge-lab 20 gens x 32 seed 1: 1.0 already in gen 0 (a random arm-to-eye chain); a 3-gen seed-2 run climbs 0.134 -> 0.456.',
+      'Redesigned 2026-12-10: the box has a lifting eye (it sits flush on its table, nothing can get under it) and placement means the drop-off table carries >= 80 % of its weight with the box upright (tilt < 0.15 rad). Tightened the same day because a gen-0 random machine catapulted the box into the tray at 8 m/s (it landed tumbled and still counted): a carry is rough if the box ever exceeds 2.5 m/s or tips past 0.8 rad; rough carries get a 0.25 penalty, no distance / placement / lift credit and no success. Reference (references.test.ts): a single pedestal arm roped to the eye, swung over the top by a position servo (box peak 1.24-1.50 m/s, peak tilt 0.19-0.44 rad): fitness 1.0 on all 4 variations; doing nothing scores 0.029, the old catapult 0.228 with no success. challenge-lab 20 gens x 32: seed 1 0.097 -> 0.251, seed 2 0.095 -> 0.169, seed 3 0.097 -> 0.283, no success (no gen-0 success on any seed).',
   },
 };

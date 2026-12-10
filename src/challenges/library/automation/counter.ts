@@ -16,15 +16,24 @@ const balls: ObjectSpec[] = Array.from({ length: N }, (_, i) => ({
   id: `ball${i + 1}`, label: `Token ${i + 1}`, body: 'static', material: 'token', mass: 1,
   shapes: [{ type: 'circle', radius: 0.08 }], pose: { x: -0.9 + 0.003 * (i % 3), y: 2.05 + i * 0.19, angle: 0 }, tags: ['token'], color: '#d4a017',
 }));
-/** Hexagonal ratchet wheel: six teeth (corners) 60° apart, a flat on top for the detent. */
+const SPOKE = 0.12; // spoke length beyond the hexagon corners
+/**
+ * Star wheel: a hexagonal core (a flat on top for the detent) with six spokes on its corners, 60° apart. A token
+ * dropped into the pocket between two spokes on the rising side is carried down by its own weight and released
+ * one pocket later.
+ */
 const wheelShapes: ShapeSpec[] = [
   { type: 'polygon', vertices: Array.from({ length: 6 }, (_, k) => ({ x: R * Math.cos(k * STEP), y: R * Math.sin(k * STEP) })) },
+  ...Array.from({ length: 6 }, (_, k): ShapeSpec => ({
+    type: 'box', width: SPOKE + 0.02, height: 0.03,
+    offset: { x: (R + SPOKE / 2 - 0.01) * Math.cos(k * STEP), y: (R + SPOKE / 2 - 0.01) * Math.sin(k * STEP), angle: k * STEP },
+  })),
 ];
 
 /** Tokens counted so far: those that have dropped into the pit. */
 const COUNT: Expr = tagCount('token', inRegion('$item', 'pit'));
-/** Tokens due in the pit by now (token k released at 1.5·k s; ~1 s of slack after its natural arrival). */
-const XD: Expr = div(sub(time, 2.5), 1.5);
+/** Tokens due in the pit by now (token k released at 1.5·k s; ~2 s of slack after its natural fall time for the ride through the wheel). */
+const XD: Expr = div(sub(time, 3.5), 1.5);
 const DUE: Expr = clamp(add(sub(XD, mod(XD, 1)), 1), 0, N);
 /** Tokens held up by the machine (blocking the flow is not counting). */
 const LATE: Expr = max(0, sub(DUE, COUNT));
@@ -32,45 +41,53 @@ const LATE: Expr = max(0, sub(DUE, COUNT));
 const ERR: Expr = add(abs(sub(abs(jointPos('counter-axle')), mul(STEP, COUNT))), mul(STEP, LATE));
 const IN_STEP: Expr = lt(ERR, 0.15);
 
+/** Shallow V-shaped gravity pawl (30° flanks) on a vertical guide, resting on the tips of the two upper spokes. */
+const PAWL_W = 0.17; // half-width
+const PAWL_S = Math.tan(Math.PI / 6);
+const TIP = R + SPOKE; // spoke tip radius
+const PAWL_Y = DIAL.y + TIP * Math.sin(STEP) - TIP * Math.cos(STEP) * PAWL_S + 0.002;
 const DETENT: ObjectSpec = {
-  id: 'detent', label: 'Detent pad (weighted, on a vertical guide)', body: 'dynamic', material: 'brass', mass: 0.8,
-  shapes: [{ type: 'box', width: 0.1, height: 0.04 }], pose: { x: DIAL.x, y: DIAL.y + RI + 0.021, angle: 0 },
+  id: 'detent', label: 'Detent pawl (weighted, on a vertical guide)', body: 'dynamic', material: 'pawl', mass: 0.25,
+  shapes: [{ type: 'polygon', vertices: [{ x: 0, y: 0 }, { x: PAWL_W, y: PAWL_W * PAWL_S }, { x: -PAWL_W, y: PAWL_W * PAWL_S }] }], pose: { x: DIAL.x, y: PAWL_Y, angle: 0 },
 };
+const GUIDE = { id: 'detent-guide', kind: 'prismatic' as const, a: 'ground', b: 'detent', anchorA: { x: DIAL.x, y: PAWL_Y }, anchorB: { x: 0, y: 0 }, axis: { x: 0, y: 1 }, limits: [-0.01, 0.2] as [number, number] };
 const AXLE = (coulomb: number) => ({
   id: 'counter-axle', kind: 'revolute' as const, a: 'ground', b: 'dial', anchorA: { ...DIAL }, anchorB: { x: 0, y: 0 }, load: { coulomb, viscous: 0.3 },
 });
 
 /**
  * Mechanical tally counter. Tokens roll down a short chute one by one and drop
- * into a pit. Beside their path stands the counter dial: a six-tooth (hexagonal)
- * ratchet wheel with a weighted detent pad resting on its top flat, so it only
+ * into a pit. Beside their path stands the counter: a six-spoke star wheel on a
+ * free axle with a gravity pawl resting on its two upper spokes, so it only
  * rests at whole 60° steps. Left alone the tokens fall past it. No motors: the
- * machine must guide every token onto the wheel so that the token's own weight
- * indexes it by exactly one tooth on its way into the pit. Scored on the RMS
- * reading error over time and the fraction of time the reading is right; a dial
- * that never moves, or spins on, scores badly.
+ * machine must lead every token into the rising pocket of the star wheel and
+ * keep it there (a casing) while its weight carries the wheel round one step,
+ * then let it drop. Scored on the RMS reading error over time and the fraction
+ * of time the reading is right; a dial that never moves, or spins on, scores badly.
  */
 export const counter: ChallengeSpec = {
   formatVersion: 1,
   id: 'auto-counter',
   title: 'Token Counter',
-  summary: 'Every token that rolls past must index a six-tooth counter wheel by exactly one 60° step — powered only by the tokens.',
+  summary: 'Every token that rolls past must index a six-spoke counter wheel by exactly one 60° step — powered only by the tokens.',
   description:
-    'Eight 1 kg tokens drop from a hopper one every 1.5 s, roll down a short gentle chute and fall into the collection pit. Just to the ' +
-    'right of their fall line stands the counter: a hexagonal six-tooth ratchet wheel on a free axle, with a weighted detent pad ' +
-    'resting on its top flat, so the wheel only settles at whole 60° steps. Left alone, the tokens fall past it. Build a passive ' +
-    'mechanism (no motors) — a ramp, a deflector, a rocking lever — that leads every token onto the wheel so that its weight turns the ' +
-    'wheel by exactly one tooth (more than half a tooth, less than one and a half) on its way into the pit. At every step the reading ' +
-    '|rotation| is compared with 60° × tokens in the pit; every token held up beyond its due time adds one step of error, so blocking ' +
-    'the flow does not help. Scoring: RMS reading error over the run (main), the fraction of time the reading is within 0.15 rad, and ' +
-    'the final error. Solved when the final reading is exact (±0.15 rad, all eight counted) and the reading was right at least 70 % of ' +
-    'the time. Losing a token or the machine out of the cell disqualifies.',
+    'Eight 1 kg tokens drop from a hopper one every 1.5 s, roll down a short gentle chute and fall into the collection pit. To the ' +
+    'right of their fall line stands the counter: a six-spoke star wheel on a free axle, with a light V-shaped pawl on a vertical ' +
+    'guide resting on its two upper spokes, so the wheel only settles at whole 60° steps. Left alone, the tokens fall past it. Build a ' +
+    'passive mechanism (no motors) from the chute-lip pivot, the post and the bracket above the wheel — a ramp, a stop, a casing — ' +
+    'that leads every token into the pocket between two spokes on the wheel\'s left side and holds it there while its weight carries ' +
+    'the wheel round by exactly one tooth, then lets it drop into the pit. (Keep clear of the pawl: it rises about 0.15 m as a spoke ' +
+    'passes under it.) At every step the reading |rotation| is compared with 60° × tokens in the pit; every token held up beyond its ' +
+    'due time adds one step of error, so blocking the flow does not help. Scoring: RMS reading error over the run (main), the ' +
+    'fraction of time the reading is within 0.15 rad, and the final error. Solved when the final reading is exact (±0.15 rad, all ' +
+    'eight counted) and the reading was right at least 60 % of the time (each token takes a moment to ride the wheel round). Losing ' +
+    'a token or the machine out of the cell disqualifies.',
   category: 'automation',
   tags: ['counting', 'ratchet', 'indexing', 'passive', 'detent'],
   difficulty: 3,
   ...AUTHOR,
   visual: {
-    description: 'Golden tokens drop from a hopper down a short wooden chute into a pit; a brass hexagonal counter wheel with a detent pad stands beside the drop.',
+    description: 'Golden tokens drop from a hopper down a short wooden chute into a pit; a brass six-spoke counter wheel with a steel pawl on top stands beside the drop.',
     camera: { center: { x: 0.5, y: 1.2 }, width: 4.5 },
     accent: '#d4a017',
   },
@@ -79,6 +96,7 @@ export const counter: ChallengeSpec = {
     ground: MAT.ground, wood: MAT.wood,
     token: { friction: 0.6, restitution: 0.1, density: 2000, color: '#d4a017' },
     brass: { friction: 0.4, restitution: 0.05, density: 8500, color: '#b5a642' },
+    pawl: { friction: 0.1, restitution: 0, density: 7800, color: '#6b7a8f' },
   },
   terrain: [
     { id: 'floor', shape: { type: 'box', width: 10, height: 1 }, pose: { x: 1, y: -0.5, angle: 0 }, material: 'ground' },
@@ -98,7 +116,7 @@ export const counter: ChallengeSpec = {
   ],
   joints: [
     AXLE(0.3),
-    { id: 'detent-guide', kind: 'prismatic', a: 'ground', b: 'detent', anchorA: { x: DIAL.x, y: DIAL.y + RI + 0.021 }, anchorB: { x: 0, y: 0 }, axis: { x: 0, y: 1 }, limits: [-0.01, 0.12] },
+    GUIDE,
   ],
   regions: [
     { id: 'pit', label: 'Collection pit', role: 'target', shape: { type: 'box', width: 2.7, height: 0.6 }, pose: { x: 0.95, y: 0.3, angle: 0 } },
@@ -106,6 +124,7 @@ export const counter: ChallengeSpec = {
   mounts: [
     { id: 'chute-lip', label: 'Pivot below the chute lip', on: 'ground', position: { x: 0.12, y: 1.55 }, capacity: 2 },
     { id: 'post', label: 'Post left of the wheel', on: 'ground', position: { x: 0.8, y: 1.2 }, capacity: 2 },
+    { id: 'bracket', label: 'Bracket above the wheel', on: 'ground', position: { x: 1.2, y: 1.8 }, capacity: 2 },
   ],
   build: {
     spawn: { x: 0.6, y: 1.3, angle: 0 },
@@ -140,10 +159,10 @@ export const counter: ChallengeSpec = {
   },
   objectives: [
     { id: 'rms', label: 'RMS reading error', unit: 'rad', goal: 'minimize', weight: 3, expr: rms(ERR), normalize: { worst: 4.8, best: 0.1 } },
-    { id: 'correct', label: 'Fraction of time reading right', goal: 'maximize', weight: 1, expr: fractionWhere(IN_STEP), normalize: { worst: 0.15, best: 0.9 } },
+    { id: 'correct', label: 'Fraction of time reading right', goal: 'maximize', weight: 1, expr: fractionWhere(IN_STEP), normalize: { worst: 0.15, best: 0.8 } },
     { id: 'final', label: 'Final reading error', unit: 'rad', goal: 'minimize', weight: 1, expr: ERR, normalize: { worst: 8.4, best: 0 } },
   ],
-  success: and(eq(COUNT, N), lt(ERR, 0.15), ge(fractionWhere(IN_STEP), 0.7)),
+  success: and(eq(COUNT, N), lt(ERR, 0.15), ge(fractionWhere(IN_STEP), 0.6)),
   penalties: [],
   disqualify: [
     { id: 'token-lost', label: 'A token left the cell', when: tagAny('token', outside('$item', -3.5, -1, 7.5, 6.5)) },
@@ -152,13 +171,13 @@ export const counter: ChallengeSpec = {
   difficultyLevels: [
     { id: 'stiff-dial', label: 'Stiff dial (1.2 N·m friction)', patch: { joints: [
       AXLE(1.2),
-      { id: 'detent-guide', kind: 'prismatic', a: 'ground', b: 'detent', anchorA: { x: DIAL.x, y: DIAL.y + RI + 0.021 }, anchorB: { x: 0, y: 0 }, axis: { x: 0, y: 1 }, limits: [-0.01, 0.12] },
+      GUIDE,
     ] } },
   ],
   reference: {
-    baselineFitness: 0.062,
-    targetFitness: 0.317,
+    baselineFitness: 0.002,
+    targetFitness: 0.85,
     notes:
-      'Lab (nominal, passive): 10 gens x 24 reached 0.162; 30 gens x 40 reached 0.317 (final reading error 5.4 rad is still large) with a linkage of deflector beams and a sprung slider that steers tokens onto the dial pins. Blocking all tokens is punished by the LATE term; a clean one-pin-per-token escapement is the intended answer.',
+      'Redesigned (v2): v1 (hexagon dial with pins, the tokens meant to push a pin each) had no hand-built solution (GA best 0.317, final error 5.4 rad). Now the dial is a six-spoke star wheel with a light V pawl riding on the spoke tips (rests only at 60° steps; a token in a pocket outweighs it) and a bracket mount above the wheel. Hand-built reference (reference.test.ts): a ramp from the chute-lip pivot, a stop hanging from the bracket that drops each token into the upper-left pocket, and a two-chord casing from 165° to 190° on the post that keeps it there for one step: 8 counted, exact final reading, reading right ~75 % of the time, in all five variations.',
   },
 };

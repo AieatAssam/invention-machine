@@ -323,11 +323,11 @@ Open: civil-even-pads needs the envelope fix (min.y ≤ 0) and a lateral-stable 
 Seven handling challenges were redesigned (ids unchanged) and each now has a hand-built reference in
 `src/challenges/library/handling/references.test.ts`. The reference genomes are rounded to 3 decimals before they are
 evaluated with the real `evaluateGenome()` (seed 1, `variation: 'all'`). Each one is paired with do-nothing or naive
-machines that must not succeed. The handling suite passes: 60 tests (42 library + 18 reference).
+machines that must not succeed. The handling suite passes: 61 tests (42 library + 19 reference).
 
 | id | what changed | reference (all variations) | naive | GA 20×32 s1 first → last |
 |---|---|---|---|---|
-| handling-pick-place | Lifting eye on the box. Placed = in tray, < 0.1 m/s, drop-off table carries ≥ 80 % of the box weight (no "not touching machine" rule). Envelope widened to ±1.3 m | pedestal arm roped to the eye, one position servo: 1.000 | inert 0.029 | 1.000 → 1.000 (success in gen 0); seed 2, 3 gens: 0.134 → 0.456 |
+| handling-pick-place | Lifting eye on the box. Placed = in tray, upright (tilt < 0.15 rad), < 0.1 m/s, drop-off table carries ≥ 80 % of the box weight. Gentle-carry rule: a box that ever exceeds 2.5 m/s or tips past 0.8 rad gets a 0.25 penalty, no distance/placement/lift credit and no success. Envelope widened to ±1.3 m | pedestal arm roped to the eye, one position servo: 1.000 (box peak 1.24–1.50 m/s, tilt ≤ 0.44 rad) | inert 0.029; old gen-0 catapult 0.228, no success | `--json` seeds 1/2/3: 0.097 → 0.251, 0.095 → 0.169, 0.097 → 0.283; no success at gen 0 or gen 20 |
 | handling-steady-hold | Two lifting lugs. Pillar lowered to 0.4 m. Held = in zone, < 0.5 m/s, off floor and stand. maxPower 800 → 2000 W | prismatic hoist, boom pinned to both lugs: 0.991 (worst 0.982), hard-shoves 0.982 | inert 0.009 | 0.114 → 0.322, no success |
 | handling-retrieve-alcove | Pull ring on the puck. Collection shelf with the zone on it. Low envelope (y 0.6–1.0) reaching into the slot. New shaping term: how far the puck was ever drawn out | slider probe roped to the ring: 0.983 | inert 0.031 | 0.161 → 0.978, success from gen 10 |
 | handling-stack | Two blocks instead of three, one on each side of the pillar. Lifting eye on block 2. Tower = block 1 carries ≥ 80 % of block 2. Shaping: distance to the spot on top of block 1 | pillar arm roped to block 2: 0.984 | inert 0.023 | 0.174 → 1.000, success from gen 10 |
@@ -349,6 +349,10 @@ Findings:
 - Several new designs use object mounts (lifting eyes, a pull ring) as the planar stand-in for a gripper, following
   handling-irregular-lift. "Released" tests were therefore replaced by support tests (contact force ≥ 80 % of the
   weight) or by "not touching other supports".
+
+Pick-place follow-up: the first redesign was solved by a generation-0 random machine (seed 1). It was a motorised link
+pinned to the eye that catapulted the box into the tray at 8 m/s, where it landed tumbled on the tray wall. That
+catapult is now a regression test in `references.test.ts`. The handling suite is 61 tests.
 
 Note on the GA columns: only pick-place was run with `--json`. The other six runs printed the per-generation table
 instead, with the same tool, seed and settings.

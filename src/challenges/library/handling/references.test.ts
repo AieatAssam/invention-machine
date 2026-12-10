@@ -131,6 +131,13 @@ function pusherCart(seconds = 7): Genome {
   ], { controllers: [{ id: 'drive', kind: 'sequence', loop: false, steps: [{ duration: seconds, value: -0.5 }, { duration: 1.5, value: 0.4 }, { duration: 30, value: 0 }] }] });
 }
 
+/**
+ * The generation-0 random machine (challenge-lab seed 1, pop 32) that solved the first pick-and-place redesign: a
+ * motorised link pinned to the eye catapults the box into the tray at 8 m/s, where it lands tumbled. It must not
+ * succeed now (gentle-carry rule: box never faster than 2.5 m/s nor tipped past 0.8 rad).
+ */
+const PICK_PLACE_CATAPULT: Genome = {"formatVersion": 1, "id": "g1-6", "parts": [{"id": "p-cfc0f833", "x": 0.11230682222658278, "y": -0.47770665532567463, "angle": 0.68789086215896, "density": 385.7410057046732, "friction": 0.6685154275037348, "restitution": 0.13040084042586386, "layer": 1, "kind": "beam", "length": 0.29072931596113305, "thickness": 0.044997311671275526}, {"id": "p-327b4f13", "x": 0.6873068222265828, "y": -0.3642780411411485, "angle": -0.015761504739756616, "density": 187.44311309480787, "friction": 0.78476123358123, "restitution": 0.1917356763733551, "layer": 2, "kind": "beam", "length": 0.925501312013336, "thickness": 0.04886329767653953}], "joints": [{"id": "j-8dbe65ef", "a": {"mount": "base"}, "b": {"part": "p-cfc0f833"}, "anchorA": {"x": 0, "y": 0}, "anchorB": {"x": -0.14536465798056653, "y": 0}, "kind": "weld"}, {"id": "j-b6329cc7", "a": {"part": "p-cfc0f833"}, "b": {"part": "p-327b4f13"}, "anchorA": {"x": 0.14536465798056653, "y": 0}, "anchorB": {"x": -0.4623025968215112, "y": -0.028425083067939085}, "kind": "revolute", "limits": null, "motor": {"mode": "velocity", "maxTorque": 145.48430431634188, "maxSpeed": 4, "controller": "c-3bd7704f"}}, {"id": "j-feffebf6", "a": {"mount": "eye"}, "b": {"part": "p-327b4f13"}, "anchorA": {"x": 0, "y": 2.7755575615628914e-17}, "anchorB": {"x": 0.4631987151918248, "y": -0.028425083067939085}, "kind": "revolute", "limits": null, "motor": null}], "gears": [], "sensors": [], "controllers": [{"id": "c-3bd7704f", "kind": "neuron", "inputs": [], "bias": 0.5460382346063852}], "lineage": {"parents": [], "generation": 0, "operator": "random"}};
+
 function evaluate(spec: ChallengeSpec, g: Genome, variation: number | 'all' = 'all') {
   const v = validateChallenge(spec);
   expect(v.ok).toBe(true);
@@ -198,6 +205,13 @@ describe('handling reference solutions', () => {
       naive: [['do nothing', inert], ['a cart that stops in the pit', () => pusherCart(3)]],
     },
   ];
+
+  it('handling-pick-place: the gen-0 catapult arm that used to solve it is no longer a success', () => {
+    const r = evaluate(pickPlace, PICK_PLACE_CATAPULT, 0);
+    expect(r.score.metrics.peakSpeed).toBeGreaterThan(2.5);
+    expect(r.score.success).toBe(false);
+    expect(r.fitness).toBeLessThan(0.3);
+  }, 60_000);
 
   for (const c of cases) {
     it(`${c.spec.id}: ${c.what}, on every variation`, () => {

@@ -1,11 +1,15 @@
-import { ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, M, always, and, ge, gt, inRegion, launched, leftWorld, meanOver, mul, num, posY, slab, spec, sub, timeWhere } from '../locomotion/kit';
+import { ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, M, always, and, ge, gt, inRegion, launched, leftWorld, meanOver, mul, num, posY, slab, spec, sub, time, timeWhere } from '../locomotion/kit';
 
-/** Machine COM inside the deck zone that rides on the platform, and its height above the deck. */
+/** Deck plate with a 12 cm coaming (lip) on each side: a foot as wide as the deck can brace against the lips. */
+const DECK_SHAPES = [{ type: 'box' as const, width: 1.0, height: 0.12 }, { type: 'box' as const, width: 0.06, height: 0.12, offset: { x: -0.47, y: 0.12, angle: 0 } }, { type: 'box' as const, width: 0.06, height: 0.12, offset: { x: 0.47, y: 0.12, angle: 0 } }];
+/** Machine COM inside the deck zone that rides on the platform, and its height above the deck plate's centre line. */
 const onDeck = inRegion('machine', 'deck-zone');
 const height = sub(M('comY'), posY('object:platform'));
-const balanced = and(onDeck, gt(height, 0.5), gt(M('uprightness'), 0.85));
-/** Stepping stone: on deck and roughly upright with the COM at least 35 cm up. */
-const steady = and(onDeck, gt(height, 0.35), gt(M('uprightness'), 0.7));
+const balanced = and(onDeck, gt(height, 0.6), gt(M('uprightness'), 0.85));
+/** Stepping stone: on deck and roughly upright with the COM at least 40 cm up. */
+const steady = and(onDeck, gt(height, 0.4), gt(M('uprightness'), 0.7));
+/** Seconds balanced during the last (diagonal) phase, t ≥ 12 s. */
+const lastPhase = timeWhere(and(balanced, ge(time, 12)));
 
 export const roboBalancePlatform = spec({
   id: 'robo-balance-platform',
@@ -28,12 +32,12 @@ export const roboBalancePlatform = spec({
   world: { bounds: { min: { x: -8, y: -4 }, max: { x: 8, y: 10 } }, gravity: { x: 0, y: -9.81 } },
   materials: {
     ground: { friction: 0.8, restitution: 0.05, density: 1000, color: '#3e3a36' },
-    deck: { friction: 0.7, restitution: 0.05, density: 7800, color: '#7a8a99' },
+    deck: { friction: 0.9, restitution: 0.05, density: 7800, color: '#7a8a99' },
   },
   terrain: [slab('pit-floor', -8, 8, -3)],
   objects: [{
     id: 'platform', label: 'Swaying deck', body: 'kinematic', material: 'deck',
-    shapes: [{ type: 'box', width: 1.0, height: 0.12 }, { type: 'box', width: 0.06, height: 0.08, offset: { x: -0.47, y: 0.1, angle: 0 } }, { type: 'box', width: 0.06, height: 0.08, offset: { x: 0.47, y: 0.1, angle: 0 } }],
+    shapes: DECK_SHAPES,
     pose: { x: 0, y: 0.94, angle: 0 },
     motion: { type: 'oscillate', axis: { x: 1, y: 0 }, amplitude: 0.3, frequency: 0.6 },
   }],
@@ -48,34 +52,35 @@ export const roboBalancePlatform = spec({
   simulation: { duration: 18, timestep: 1 / 120, settleTime: 0.5 },
   events: [
     { at: 6, type: 'setMotion', object: 'platform', motion: { type: 'oscillate', axis: { x: 0, y: 1 }, amplitude: 0.12, frequency: 1.2 } },
-    { at: 12, type: 'setMotion', object: 'platform', motion: { type: 'oscillate', axis: { x: 0.8, y: 0.6 }, amplitude: 0.35, frequency: 0.85 } },
+    { at: 12, type: 'setMotion', object: 'platform', motion: { type: 'oscillate', axis: { x: 0.8, y: 0.6 }, amplitude: 0.25, frequency: 0.72 } },
   ],
   variations: {
     count: 4,
     params: [
-      { path: 'objects[platform].motion.amplitude', distribution: { type: 'uniform', min: 0.22, max: 0.4 } },
+      { path: 'objects[platform].motion.amplitude', distribution: { type: 'uniform', min: 0.24, max: 0.36 } },
       { path: 'events[0].motion.amplitude', distribution: { type: 'uniform', min: 0.08, max: 0.16 } },
-      { path: 'events[1].motion.amplitude', distribution: { type: 'uniform', min: 0.3, max: 0.45 } },
-      { path: 'materials.deck.friction', distribution: { type: 'uniform', min: 0.45, max: 0.9 } },
+      { path: 'events[1].motion.amplitude', distribution: { type: 'uniform', min: 0.21, max: 0.29 } },
+      { path: 'materials.deck.friction', distribution: { type: 'uniform', min: 0.7, max: 1.1 } },
     ],
   },
   metrics: {
     balancedTime: { label: 'Time balanced', unit: 's', expr: timeWhere(balanced) },
     onDeckTime: { label: 'Time on the deck', unit: 's', expr: timeWhere(onDeck) },
+    lastPhaseTime: { label: 'Time balanced in the last phase (t ≥ 12 s)', unit: 's', expr: lastPhase },
     height: { label: 'Mean COM height above the deck (on deck)', unit: 'm', expr: meanOver(mul(height, num(onDeck))) },
     upright: { label: 'Mean uprightness', expr: meanOver(M('uprightness')) },
   },
   objectives: [
     { id: 'balanced', label: 'Time balanced', unit: 's', goal: 'maximize', weight: 3, expr: timeWhere(balanced), normalize: { worst: 0, best: 18 } },
-    { id: 'steady', label: 'Time steady (COM ≥ 35 cm, uprightness ≥ 0.7)', unit: 's', goal: 'maximize', weight: 1, expr: timeWhere(steady), normalize: { worst: 0, best: 18 } },
+    { id: 'steady', label: 'Time steady (COM ≥ 40 cm, uprightness ≥ 0.7)', unit: 's', goal: 'maximize', weight: 1, expr: timeWhere(steady), normalize: { worst: 0, best: 18 } },
     { id: 'height', label: 'Mean COM height on deck', unit: 'm', goal: 'maximize', weight: 1, expr: meanOver(mul(height, num(onDeck))), normalize: { worst: 0, best: 1.0 } },
   ],
-  success: and(always(onDeck), ge(timeWhere(balanced), 14), balanced),
+  success: and(always(onDeck), ge(timeWhere(balanced), 14), ge(lastPhase, 5)),
   disqualify: [leftWorld(-3.5), launched(4)],
   difficultyLevels: [
     { id: 'rough-sea', label: 'Rough sea (first-phase sway ±0.45 m at 0.7 Hz)', patch: { objects: [{
       id: 'platform', label: 'Swaying deck', body: 'kinematic', material: 'deck',
-      shapes: [{ type: 'box', width: 1.0, height: 0.12 }, { type: 'box', width: 0.06, height: 0.08, offset: { x: -0.47, y: 0.1, angle: 0 } }, { type: 'box', width: 0.06, height: 0.08, offset: { x: 0.47, y: 0.1, angle: 0 } }],
+      shapes: DECK_SHAPES,
       pose: { x: 0, y: 0.94, angle: 0 }, motion: { type: 'oscillate', axis: { x: 1, y: 0 }, amplitude: 0.45, frequency: 0.7 },
     }] } },
   ],
