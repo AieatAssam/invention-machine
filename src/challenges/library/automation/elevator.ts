@@ -137,10 +137,10 @@ export const elevator: ChallengeSpec = {
     { id: 'eggshell', label: 'Eggshell cans (3 N·s)', patch: { objects: cans.map((c) => ({ ...c, fragile: { maxImpulse: 3 } })) } },
   ],
   reference: {
-    baselineFitness: 0.003,
-    targetFitness: 0.01,
+    baselineFitness: 0.002,
+    targetFitness: 0.1,
     notes:
-      'Lab (nominal): weak gradient. 10 gens x 24 reached 0.008, 30 gens x 40 reached 0.010 (best can raised to 0.22 m, none delivered): random machines rarely get under a can in the cradle. The lift and peak-lift terms reward any can raised past x 1.1 m; the intended answer is a timed lifting arm or bucket wheel on the lift pivot that tips each can onto the shelf. Hard on purpose (difficulty 4).',
+      'Lab (GA pop 32, seed 1, 20 gens): 0.002 -> 0.100 with the old terms (a can lifted to 1.4 m, none delivered); with the reach term replacing the final-lift term 0.002 -> 0.051. Random machines rarely get under a can; lifting is found, carrying it right onto the shelf is not. Hard on purpose (difficulty 4); no hand-built reference yet.',
   },
 };
 

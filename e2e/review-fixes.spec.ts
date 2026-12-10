@@ -84,6 +84,10 @@ test.describe('short screens (H3)', () => {
   }
 });
 
+test.describe('engine failure (H4)', () => {
+  // the precaching service worker would serve the worker script past page.route
+  test.use({ serviceWorkers: 'block' });
+  test.describe.configure({ timeout: 150_000 });
 test('engine failure is announced with recovery actions (H4)', async ({ page, issues }) => {
   // the simulation worker fails to start: every evaluation errors
   await page.route(/sim\.worker[^/]*\.js(\?.*)?$/, (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: 'throw new Error("e2e: simulated worker crash");' }));
@@ -106,6 +110,7 @@ test('engine failure is announced with recovery actions (H4)', async ({ page, is
   issues.consoleErrors.length = 0;
   issues.pageErrors = issues.pageErrors.filter((e) => !/simulated worker crash/.test(e));
   expectClean(issues);
+});
 });
 
 test.describe('replay viewport, grid and runs drawer (real engine)', () => {
@@ -184,6 +189,36 @@ test.describe('replay viewport, grid and runs drawer (real engine)', () => {
     await expect(page.locator('.transport__time')).toHaveText(/^2\.00 \//);
     await page.getByRole('button', { name: 'Close replay' }).click();
     await expect(page.getByRole('button', { name: 'Close replay' })).toBeHidden();
+    expectClean(issues);
+  });
+});
+
+test.describe('live viewport (H2)', () => {
+  test.describe.configure({ timeout: 300_000 });
+
+  test('Live mode keeps the running simulation when a new best arrives', async ({ page, issues }) => {
+    test.skip(isPhone(page), 'desktop layout');
+    await startSprint(page, './?renderer=2d');
+    await waitForGeneration(page, 1);
+    await page.getByRole('radiogroup', { name: 'Playback source' }).getByRole('radio', { name: 'Live' }).click();
+    const time = async () => {
+      const m = /(-?\d+\.\d+) \/ (\d+\.\d+) s/.exec((await page.locator('.transport__time').textContent()) ?? '');
+      return m ? { t: Number(m[1]), d: Number(m[2]) } : null;
+    };
+    await expect.poll(async () => (await time())?.t ?? -9, { timeout: 30_000 }).toBeGreaterThan(0);
+    const startGen = await generation(page);
+    const seen: number[] = [];
+    // sample until the run has produced at least one more generation (normally a new best) while Live plays
+    const until = Date.now() + 120_000;
+    while (Date.now() < until && (await generation(page)) < startGen + 2) {
+      const s = await time();
+      if (s) seen.push(s.t);
+      if (s && s.t >= s.d - 0.5) break; // the trial ended: a pending best may take over here
+      await page.waitForTimeout(200);
+    }
+    expect(seen.length).toBeGreaterThan(5);
+    // the clock never jumps back (a restart would show a reset to 0 or the negative settling time)
+    for (let i = 1; i < seen.length; i++) expect(seen[i], seen.join(' ')).toBeGreaterThanOrEqual(seen[i - 1] - 0.011);
     expectClean(issues);
   });
 });

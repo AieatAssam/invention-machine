@@ -91,9 +91,9 @@ export const civilUnevenGap = define({
     { id: 'lean', label: 'Lean budget (50 kg)', patch: { build: { limits: { maxMass: 50, maxMaterialArea: 1.5 } } } },
   ],
   reference: {
-    baselineFitness: 0.163,
-    targetFitness: 0.174,
+    baselineFitness: 0.627,
+    targetFitness: 0.775,
     notes:
-      'challenge-lab 10x24: 0.163 -> 0.174; only 42% valid (uneven banks make random parts overlap terrain). No crossing yet.',
+      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10), economy gated on mid-span: 0.627 -> 0.775 (block held, wheel reaches x = 0.3 m, just short of the low bank: blocked by the deck end), 81% valid, no success. Ungated: 0.619 -> 0.767. Generation-0 fitness is high because the wheel rolls 2.5 m on its own bank before the gap.',
   },
 });

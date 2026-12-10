@@ -109,9 +109,9 @@ export const holdAngle: ChallengeSpec = {
     { id: 'gusty', label: 'Strong gusts (100 N down, 60 N up)', patch: { events: gusts(100, 60) } },
   ],
   reference: {
-    baselineFitness: 0.13,
-    targetFitness: 0.278,
+    baselineFitness: 0.218,
+    targetFitness: 0.88,
     notes:
-      'Lab (nominal): the vane drops onto whatever is built underneath, so any prop gives coarse credit; a static prop can match at most one of the three setpoints (probes score at most 0.12). 10 gens x 24 reached 0.255; 30 gens x 40 reached 0.278 with a motorised linkage that props the vane just below level. Following the 0 / 0.7 / 0.2 rad schedule needs a position-mode lever under the vane with a sequence controller, or an angle-sensor loop.',
+      'Lab (GA pop 32, seed 1, 20 gens): 0.218 -> 0.377 (motorised linkages propping the vane near level). Success now uses the steady-state RMS (1 s after the start and after each setpoint step excluded): the old all-time RMS < 0.05 rad was physically unreachable because the 0.7 rad step alone costs more. Hand-built reference (reference.test.ts): a 1 m position-servo lever on the lever pivot with a calibrated 3-step sequence, solved at 0.87.',
   },
 };

@@ -105,9 +105,9 @@ export const civilImpactBarrier = define({
     { id: 'featherweight', label: 'Featherweight barrier (≤ 10 kg)', patch: { build: { limits: { maxMass: 10 } } } },
   ],
   reference: {
-    baselineFitness: 0.318,
+    baselineFitness: 0.281,
     targetFitness: 0.87,
     notes:
-      'challenge-lab 10x24 (crash-cushion design): 0.318 -> 0.357, no evolved success. A hand-built cushion (post welded to anchor C, 0.7 m ram on a damped prismatic slide k=200 N/m, c=900 N s/m, face plate; 11.4 kg) scores 0.85-0.87 and succeeds on all 4 variations. Trivial probes: heavy block 0.17, welded posts 0.29 (rigid stops break the instruments).',
+      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10), with the peak-impact-force term: 0.281 -> 0.786 (vase and instruments survive, barrier anchored, boulder stopped at x = 0.95 m; 24.7 kg, so the 15 kg success limit is not met yet). Before (vase-displacement term instead): flat at 0.357 for 20 generations, every rigid stop scored the same. Earlier hand-built cushion (post welded to anchor C, 0.7 m ram on a damped prismatic slide k=200 N/m, c=900 N s/m, face plate; 11.4 kg) scored 0.85-0.87 and succeeded on all 4 variations; trivial probes: heavy block 0.17, welded posts 0.29.',
   },
 });

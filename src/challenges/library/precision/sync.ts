@@ -116,9 +116,9 @@ export const sync: ChallengeSpec = {
     { id: 'jerky', label: 'Jerky driver (5 rad/s bursts of 1 s)', patch: { joints: [driveA(5, 1, 1), axleB(1.5)] } },
   ],
   reference: {
-    baselineFitness: 0.044,
-    targetFitness: 0.088,
+    baselineFitness: 0.1,
+    targetFitness: 1.0,
     notes:
-      'Lab (nominal, 10 gens x 24): champions drop a wheel or linkage onto both rims so B is dragged along with slip. The intended answer is a gravity- or spring-loaded idler resting in the valley between the wheels (radius about 0.6 m) on a hinged arm from the idler-arm bracket.',
+      "Lab (GA pop 32, seed 1, 20 gens): 0.101 -> 0.218 (motorised linkages that drag B with slip). Fixed: phase is measured from the start of scoring (settling onto the rims was a permanent offset), the speed-match term only counts while A turns (two jammed wheels used to score 0.42) and a 'drive' term rewards rotation transmitted to B. Hand-built reference (reference.test.ts): one free 0.52 m idler wheel dropped into the valley, solved at 1.0.",
   },
 };

@@ -186,7 +186,12 @@ function MobileLab() {
     setTab(id);
     // short screens scroll the whole lab: bring the chosen panel into view under the drawing
     if (typeof matchMedia === 'function' && matchMedia(SHORT_Q).matches) {
-      requestAnimationFrame(() => panelRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' }));
+      // scroll only the lab's own scroller (scrollIntoView would also nudge the page and push the header away)
+      requestAnimationFrame(() => {
+        const panel = panelRef.current, scroller = panel?.closest<HTMLElement>('.lab__grid');
+        if (!panel || !scroller) return;
+        scroller.scrollTop += panel.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      });
     }
   };
   const onTabKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {

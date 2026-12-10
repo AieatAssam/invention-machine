@@ -104,9 +104,10 @@ export const pitExtract: ChallengeSpec = {
     { id: 'weak', label: 'Weak drives (120 N·m, 500 W)', patch: { build: { limits: { maxMotorTorque: 120, maxPower: 500 } } } },
   ],
   reference: {
-    baselineFitness: 0.008,
+    baselineFitness: 0.025,
     targetFitness: 0.385,
-    notes: 'GA 20 gen × 32: a rocking lever/catapult scoops the sack out of the pit onto the near rim; moving it on to the far rim is not yet found.',
+    notes:
+      'challenge-lab 12 gens x 32 (seed 1, 2026-12-10), with the reach-the-sack bonus in the shaping term: 0.025 -> 0.091, no success. Without it: 0.031 -> 0.032 (flat). An earlier 20-gen run found a rocking lever/catapult that scoops the sack onto the near rim (0.385); moving it on to the far rim was not found.',
   },
 };
 

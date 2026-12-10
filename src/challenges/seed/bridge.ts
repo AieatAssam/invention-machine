@@ -193,8 +193,10 @@ export const bridge: ChallengeSpec = {
       expr: { op: 'if', args: [crossed, { op: 'measure', name: 'peakJointForce' }, 1e6] }, normalize: { worst: 40000, best: 4000 },
     },
     {
-      id: 'economy', label: 'Bridge mass', unit: 'kg', goal: 'minimize', weight: 0.5,
-      expr: { op: 'if', args: [crossed, { op: 'measure', name: 'mass' }, 150] }, normalize: { worst: 150, best: 15 },
+      // normalised over the range that matters for the 30 kg target (80 kg and up = 0): with worst 150 / weight 0.5,
+      // lightening a working 44 kg truss to 30 kg was worth < 0.01 fitness and evolution never did it
+      id: 'economy', label: 'Bridge mass', unit: 'kg', goal: 'minimize', weight: 1,
+      expr: { op: 'if', args: [crossed, { op: 'measure', name: 'mass' }, 150] }, normalize: { worst: 80, best: 20 },
     },
   ],
   success: {

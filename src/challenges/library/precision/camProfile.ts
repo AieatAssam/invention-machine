@@ -110,9 +110,9 @@ export const camProfile: ChallengeSpec = {
     ], success: lt(rms(abs(sub(Q, profile(LIFT, 1)))), 0.012) } },
   ],
   reference: {
-    baselineFitness: 0.009,
-    targetFitness: 0.252,
+    baselineFitness: 0.111,
+    targetFitness: 0.88,
     notes:
-      'Lab: 10 gens x 24 only reached 0.016; 30 gens x 40 reached 0.252 with a motor-driven crank under the follower that lifts it once per turn. Matching the dwells needs a shaped cam or a sequence-controlled lever.',
+      "Lab (GA pop 32, seed 1, 20 gens): 0.111 -> 0.346 (a motor-driven crank lifting the follower once per turn). Default success relaxed to RMS < 1.5 cm and 60 % within +-1 cm (the old 1.2 cm / 80 % is kept as the 'precise' level): servo bandwidth limits how sharply a machine can turn the dwell corners. Hand-built reference (reference.test.ts): a rocker lever with a 12-step looping position sequence, solved at 0.88.",
   },
 };

@@ -97,6 +97,9 @@ test('author, validate, save, test and share a challenge', async ({ page }) => {
   await openPanel(page, 'Test');
   await panel(page).locator('.etest').first().getByRole('button', { name: 'Evaluate', exact: true }).click();
   await expect(panel(page).locator('.etest').first().locator('.score__table, .hero-fit__v').first()).toBeVisible({ timeout: 60_000 });
+  // the empty-machine baseline is a real score of the world alone, not a disqualification (review M4)
+  await expect(panel(page).locator('.etest').first().locator('.hero-fit__v')).not.toHaveText('DQ');
+  await expect(panel(page).locator('.etest').first().locator('.notice--bad')).toHaveCount(0);
 
   // ── share: export JSON and a link ──
   await openPanel(page, 'Save & share');

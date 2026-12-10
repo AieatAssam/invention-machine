@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Genome, PartGene, JointGene, MotorGene } from '../../../core';
 import { evaluateGenome } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
+import { roboObstacleCourse } from './obstacleCourse';
 import { roboShapeShifter } from './shapeShifter';
 
 const part = (p: Omit<PartGene, 'friction' | 'restitution' | 'density' | 'layer'> & Partial<PartGene>): PartGene =>
@@ -38,6 +39,25 @@ const SHAPE_SHIFTER: Genome = {
   lineage: { parents: [], generation: 0, operator: 'manual' },
 };
 
+/**
+ * Plain two-wheel cart with large (0.38 m) wheels and a heavy 1 m deck plate: big wheels roll over both logs, the step,
+ * the rubble and the see-saw. Evolution stalls at the 28 cm log because random wheels are small.
+ */
+const BIG_WHEEL_CART: Genome = {
+  formatVersion: 1, id: 'ref-big-wheel-cart', gears: [], sensors: [],
+  parts: [
+    part({ id: 'ch', kind: 'plate', x: 0, y: 0, angle: 0, width: 1.0, height: 0.08, density: 450, friction: 0.6 }),
+    part({ id: 'w0', kind: 'wheel', x: -0.4, y: 0, angle: 0, radius: 0.38, density: 40, friction: 1.0, layer: 1 }),
+    part({ id: 'w1', kind: 'wheel', x: 0.4, y: 0, angle: 0, radius: 0.38, density: 40, friction: 1.0, layer: 1 }),
+  ],
+  joints: [
+    { id: 'a0', kind: 'revolute', a: { part: 'ch' }, b: { part: 'w0' }, anchorA: { x: -0.4, y: 0 }, anchorB: { x: 0, y: 0 }, motor: motor('c', 150, 12) },
+    { id: 'a1', kind: 'revolute', a: { part: 'ch' }, b: { part: 'w1' }, anchorA: { x: 0.4, y: 0 }, anchorB: { x: 0, y: 0 }, motor: motor('c', 150, 12) },
+  ] as JointGene[],
+  controllers: [{ id: 'c', kind: 'constant', value: -1 }],
+  lineage: { parents: [], generation: 0, operator: 'manual' },
+};
+
 describe('robotics reference solutions', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -49,5 +69,15 @@ describe('robotics reference solutions', () => {
     const robust = evaluateGenome(realRuntimeDeps, roboShapeShifter, SHAPE_SHIFTER, { seed: 1, variation: 'all' });
     expect(robust.score.success).toBe(true);
     expect(robust.fitnessWorst).toBeGreaterThan(0.9);
+  }, 120_000);
+
+  it('robo-obstacle-course: a big-wheel cart finishes the whole course in every variation', () => {
+    const nominal = evaluateGenome(realRuntimeDeps, roboObstacleCourse, BIG_WHEEL_CART, { seed: 1 });
+    expect(nominal.valid, JSON.stringify(nominal.integrity)).toBe(true);
+    expect(nominal.score.success).toBe(true);
+    expect(nominal.fitness).toBeGreaterThan(0.85);
+    const robust = evaluateGenome(realRuntimeDeps, roboObstacleCourse, BIG_WHEEL_CART, { seed: 1, variation: 'all' });
+    expect(robust.score.success).toBe(true);
+    expect(robust.fitnessWorst).toBeGreaterThan(0.85);
   }, 120_000);
 });

@@ -129,9 +129,9 @@ export const feeder: ChallengeSpec = {
     { id: 'one-motor', label: 'Single motor, 300 W', patch: { build: { limits: { maxMotors: 1, maxPower: 300 } } } },
   ],
   reference: {
-    baselineFitness: 0.011,
-    targetFitness: 0.167,
+    baselineFitness: 0.006,
+    targetFitness: 0.608,
     notes:
-      'Lab (nominal, 10 gens x 24): inert machines score 0 because progress only counts parts past the end stop. Evolution first finds a motorised sweeper arm on the base mount that flicks the queued front part over the stop; clearing the 0.7 m wall into the bin needs a timed lifting paddle (not found in short runs).',
+      'Lab (GA pop 32, seed 1, 20 gens): before the lift term gen 0 was flat at 0.000 and 20 gens reached 0.041. With the peak-lift shaping term: 0.006 -> 0.608, 3 of 6 parts resting in the bin (motorised paddles that flick queued parts over the wall).',
   },
 };

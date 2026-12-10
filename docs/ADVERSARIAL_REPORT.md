@@ -1,8 +1,11 @@
 # Adversarial test report
 
 Status: 2026-12-10. Suite: `tests/adversarial/` (run with `npx vitest run tests/adversarial`).
-Every confirmed defect has a test written as `it.fails(...)`: it asserts the **correct** behaviour, fails today
-(so the suite stays green), and will turn red when the defect is fixed. Remove `.fails` then.
+Every confirmed defect got a test that asserts the **correct** behaviour. While a defect was open its test was
+written as `it.fails(...)` (so the suite stayed green and would turn red once the defect was fixed); when the fix
+landed, `.fails` was removed. **Current state (re-run 2026-12-10, 197/197 passing): no `it.fails` remain — every
+defect test D1–D16 is a plain `it` and passes, and `KNOWN_LOOPHOLES` (D10) is empty.** The *Status* column below
+records this; the sections in §2 describe each defect as found (and, where noted, how it was fixed).
 
 ## 1. Methodology
 
@@ -21,24 +24,24 @@ All randomness is seeded (fast-check seeds, `Rng` seeds); the suite is determini
 
 ## 2. Defects (prioritised)
 
-| # | Sev | Defect | Test |
-|---|---|---|---|
-| D1 | **high** | Nested tag aggregations make per-step cost explode (DoS through a valid share link) | `challenge-import` › validator rejects … nested tag aggregations |
-| D2 | **high** | `energyBudget` ignores spring pre-load energy | `physics-exploits` › pre-loaded spring energy is charged |
-| D3 | **high** | Gap Bridge (seed) is solved at fitness 1.000 by a 6 kg slab | `physics-exploits` › Gap Bridge: a trivial 6 kg slab |
-| D4 | medium | `maxWallMs` only checked every 128 steps | `challenge-import` › maxWallMs is honoured |
-| D5 | medium | Energy monitor uses spawn energy as baseline: dissipated energy becomes credit for non-physical injections (+227 J in one step, unflagged) | `exploit-search` › no single step gains more … |
-| D6 | medium | Motorised gear pair on a free-floating carrier injects energy | `physics-exploits` › motorised gear pair on a free-floating carrier |
-| D7 | medium | `maxPower` overshoot ×1.94 with gear-coupled motors | `physics-exploits` › maxPower holds … geared multi-motor |
-| D8 | medium | Over-constrained linkage keeps gaining energy after motor cut-out | `physics-exploits` › over-constrained linkage |
-| D9 | medium | Backup import stores custom challenges unvalidated; editor helpers use them as-is | `decoders` › importSnapshot (as called by the Settings screen) |
-| D10 | medium | Library loopholes (impact barrier, balance platform, vibration, passive walker, distributor, even pads) | `library-loopholes-*` (KNOWN_LOOPHOLES) |
-| D11 | low | `energyBudget` overshoot up to +13.7 % | `physics-exploits` › energyUsed never exceeds energyBudget by more than 2 % |
-| D12 | low | Gap Bridge stiffness objective rewards blocking the roller | `physics-exploits` › blocking the roller |
-| D13 | low | Inconsistent gear loops accepted silently | `physics-exploits` › validator reports a kinematically inconsistent gear loop |
-| D14 | low | `evaluateGenome` throws on genomes whose accessors throw | `genome-hostile` › evaluateGenome does not throw … |
-| D15 | low | Per-challenge 512 KiB bound not applied inside packs / object input | `challenge-import` › a challenge inside a pack |
-| D16 | low | `LabDb.importSnapshot` crashes with TypeError on a pack record without `challenges` | `decoders` › importSnapshot rejects a malformed pack record |
+| # | Sev | Defect | Test | Status |
+|---|---|---|---|---|
+| D1 | **high** | Nested tag aggregations make per-step cost explode (DoS through a valid share link) | `challenge-import` › validator rejects … nested tag aggregations | Fixed — plain `it`, passes |
+| D2 | **high** | `energyBudget` ignores spring pre-load energy | `physics-exploits` › pre-loaded spring energy is charged | Fixed — plain `it`, passes |
+| D3 | **high** | Gap Bridge (seed) is solved at fitness 1.000 by a 6 kg slab | `physics-exploits` › Gap Bridge: a trivial 6 kg slab | Fixed — plain `it`, passes |
+| D4 | medium | `maxWallMs` only checked every 128 steps | `challenge-import` › maxWallMs is honoured | Fixed — plain `it`, passes |
+| D5 | medium | Energy monitor uses spawn energy as baseline: dissipated energy becomes credit for non-physical injections (+227 J in one step, unflagged) | `exploit-search` › no single step gains more … | Fixed — plain `it`, passes |
+| D6 | medium | Motorised gear pair on a free-floating carrier injects energy | `physics-exploits` › motorised gear pair on a free-floating carrier | Fixed — plain `it`, passes |
+| D7 | medium | `maxPower` overshoot ×1.94 with gear-coupled motors | `physics-exploits` › maxPower holds … geared multi-motor | Fixed — plain `it`, passes |
+| D8 | medium | Over-constrained linkage keeps gaining energy after motor cut-out | `physics-exploits` › over-constrained linkage | Fixed — plain `it`, passes |
+| D9 | medium | Backup import stores custom challenges unvalidated; editor helpers use them as-is | `decoders` › importSnapshot (as called by the Settings screen) | Fixed — plain `it`, passes |
+| D10 | medium | Library loopholes (impact barrier, balance platform, vibration, passive walker, distributor, even pads) | `library-loopholes-*` (KNOWN_LOOPHOLES) | Fixed — challenge data revised; `KNOWN_LOOPHOLES` empty, all probes pass |
+| D11 | low | `energyBudget` overshoot up to +13.7 % | `physics-exploits` › energyUsed never exceeds energyBudget by more than 2 % | Fixed — plain `it`, passes |
+| D12 | low | Gap Bridge stiffness objective rewards blocking the roller | `physics-exploits` › blocking the roller | Fixed — plain `it`, passes |
+| D13 | low | Inconsistent gear loops accepted silently | `physics-exploits` › validator reports a kinematically inconsistent gear loop | Fixed — plain `it`, passes |
+| D14 | low | `evaluateGenome` throws on genomes whose accessors throw | `genome-hostile` › evaluateGenome does not throw … | Fixed — plain `it`, passes |
+| D15 | low | Per-challenge 512 KiB bound not applied inside packs / object input | `challenge-import` › a challenge inside a pack | Fixed — plain `it`, passes |
+| D16 | low | `LabDb.importSnapshot` crashes with TypeError on a pack record without `challenges` | `decoders` › importSnapshot rejects a malformed pack record | Fixed — plain `it`, passes |
 
 ### D1 (high) — unbounded per-step expression cost via nested tag aggregation
 *Where:* `src/challenge/expr/check.ts` (static checks), `src/challenge/expr/compile.ts:247` (aggregate evaluation).
@@ -142,5 +145,5 @@ Other observations (not failures): a plain two-wheel cart **succeeds** on `loco-
 - No part strength model: any challenge that rewards stiffness or load carrying with rigid bodies (bridges, towers, pads, cantilevers) is exposed to D3-style trivial solutions unless it uses joint `breakForce` or force-based penalties.
 - The browser surface (workers, `postMessage`, IndexedDB with real browsers, React rendering) was only checked statically; no Playwright fuzzing was performed (resource budget).
 - The library is being written concurrently: the loophole probes run on whatever is exported under `src/challenges/{seed,library}` at test time — new loopholes will make the suite red (intended), and fixed ones flip the `KNOWN_LOOPHOLES` entries.
-- The fixtures in `tests/adversarial/fixtures/` are genomes found by search; a future validator change that rejects them would make their `it.fails` tests "pass for the wrong reason". When touching those areas, check that the failure message is still the energy/power assertion.
+- The fixtures in `tests/adversarial/fixtures/` are genomes found by search; a future validator change that rejects them would make their (now plain `it`) tests pass trivially, without exercising the physics. When touching those areas, check that each fixture is still accepted and simulated, so the energy/power assertions keep meaning something.
 - Persist-snapshot inventions and checkpoint engine states are not validated on import (genomes are validated at evaluation; engine-state restore with hostile values was not fuzzed).

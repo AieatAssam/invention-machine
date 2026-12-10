@@ -96,9 +96,9 @@ export const stage: ChallengeSpec = {
     { id: 'slippery', label: 'Low-friction rail (4 N)', patch: { joints: [{ id: 'stage-rail', kind: 'prismatic', a: 'ground', b: 'carriage', anchorA: { x: 1.0, y: 0.62 }, anchorB: { x: 0, y: 0 }, axis: { x: 1, y: 0 }, limits: [-0.3, 1.9], load: { coulomb: 4, viscous: 4 } }] } },
   ],
   reference: {
-    baselineFitness: 0.017,
-    targetFitness: 0.124,
+    baselineFitness: 0.0,
+    targetFitness: 0.995,
     notes:
-      'Lab (nominal, 10 gens x 24): champions are motorised levers that shove the carriage; the fine/hold terms need a sensed stop or a closed loop on a distance sensor and were not reached in short runs.',
+      'Lab (GA pop 32, seed 1, 20 gens): 0.000 -> 0.995, solved (6 % of the population at gen 20) by a motorised lever with a sprung slider that parks the carriage within 2 mm. Hand-built reference (reference.test.ts): a position-mode prismatic ram on a welded column, solved on all variations.',
   },
 };

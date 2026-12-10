@@ -96,9 +96,9 @@ export const pressForce: ChallengeSpec = {
     { id: 'fine-band', label: 'Tight band (±3 N)', patch: { success: { op: 'and', args: [lt(rms(ERR), 4), ge(fractionWhere(lt(ERR, 3)), 0.7)] } } },
   ],
   reference: {
-    baselineFitness: 0.001,
-    targetFitness: 0.118,
+    baselineFitness: 0.0,
+    targetFitness: 0.95,
     notes:
-      'Lab (nominal, 10 gens x 24): champions lean a heavy linkage on the anvil (a constant force, at most one step matched) and get coarse credit; following the staircase needs a torque-scheduled lever (sequence controller) or a closed loop on a force sensor.',
+      'Lab (GA pop 32, seed 1, 20 gens): 0.000 -> 0.420 (a motorised slider leaning on the anvil, in band 45 % of the time). Coarse RMS now normalises to 10 N (was 35 N, which a static ~100 N prop saturated). A stalled servo always ends at its torque limit, so the solution is series-elastic: the hand-built reference in reference.test.ts (position servo winding a 80 N·m/rad torsional spring, 3-step sequence) is solved at 0.95.',
   },
 };
