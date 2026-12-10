@@ -66,6 +66,10 @@ export const transReduction = define({
     baselineFitness: 0.154,
     targetFitness: 0.995,
     notes:
-      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10): 0.154 -> 0.325 (ratio 0.11, accuracy 0.43), 100% valid, no success. A hand-built 1:4 friction-wheel pair (0.1 / 0.4 m, 1 cm interference) on a carrier link pinned to both wheel centres scores 0.995 and succeeds on every variation (references.test.ts). Evolution rarely finds it: genome validation counts two wheels welded to two different shaft discs as disconnected, and repair joins them directly (which disables their rolling contact), so a carrier link is required.',
+      'challenge-lab 20 gens x 32 (2026-12-10, after the connectivity fix): seed 1 0.138 -> 0.539 (ratio 0.18, accuracy ' +
+      '0.72, unsteady), seed 2 0.000 -> 0.218, no success. A hand-built 1:4 friction-wheel pair (0.1 / 0.4 m, 1 cm ' +
+      'interference), one wheel welded to each hub and nothing else, scores 0.994 and succeeds on every variation ' +
+      '(references.test.ts). Such a pair is now a valid one-assembly machine (it used to count as disconnected and repair ' +
+      'welded the wheels together), but random generation rarely builds one on both hubs and evolution did not find it.',
   },
 });

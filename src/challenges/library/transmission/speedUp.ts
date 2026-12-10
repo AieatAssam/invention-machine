@@ -63,8 +63,12 @@ export const transSpeedUp = define({
   ],
   reference: {
     baselineFitness: 0.035,
-    targetFitness: 0.81,
+    targetFitness: 0.83,
     notes:
-      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10): 0.035 -> 0.092, 100% valid, no success. A hand-built 3:1 friction-wheel pair (0.51 / 0.17 m, 1 cm interference) on a carrier link pinned to both wheel centres scores 0.81 and succeeds on every variation (references.test.ts). Evolution rarely finds it: genome validation treats wheels welded to two different shaft discs as disconnected, and repair joins them directly (disabling their rolling contact).',
+      'challenge-lab 20 gens x 32 (2026-12-10, after the connectivity fix): seed 1 0.035 -> 0.261, seed 2 0.226 -> 0.455 ' +
+      '(linkages, ratio 1.4 / 2.4, unsteady), no success. A hand-built 3.25:1 friction-wheel pair (0.52 / 0.16 m, 1 cm ' +
+      'interference), one wheel welded to each hub and nothing else, succeeds on every variation (references.test.ts). Such ' +
+      'a pair is now a valid one-assembly machine (it used to count as disconnected and repair welded the wheels together); ' +
+      'random generation produces one in ~0.7% of genomes (those score 0.03-0.97 by ratio), too rarely for 20 x 32.',
   },
 });
