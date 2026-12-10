@@ -368,7 +368,7 @@ describe('robotics reference solutions', () => {
     expect(robust.fitnessWorst).toBeGreaterThan(0.85);
   }, 240_000);
 
-  it('robo-balance-platform: a squat block, a narrow pole and an unbraced tower all fail', () => {
+  it('robo-balance-platform: a squat tower, a narrow pole, an unbraced tower and full-budget solid blocks all fail', () => {
     // Squat: stable but its COM stays below 50 cm.
     const squat = evaluateGenome(realRuntimeDeps, roboBalancePlatform, deckTower({ ...DECK_TOWER_PARAMS, len: 0.4 }, 'naive-squat'), { seed: 1 });
     expect(squat.valid, JSON.stringify(squat.integrity)).toBe(true);
@@ -380,6 +380,18 @@ describe('robotics reference solutions', () => {
       expect(r.valid, JSON.stringify(r.integrity)).toBe(true);
       expect(r.score.success).toBe(false);
       expect(r.score.metrics.onDeckTime as number).toBeLessThan(6);
+    }
+    // Solid blocks that use the whole 0.3 m² material budget (the adversarial heavy-block probe, and a deck-wide slab): too low or tip over.
+    for (const [w, h] of [[0.46, 0.62], [0.86, 0.34]]) {
+      const block: Genome = round3({
+        formatVersion: 1, id: `naive-block-${w}`, gears: [], sensors: [], controllers: [], joints: [],
+        parts: [part({ id: 'block', kind: 'plate', x: 0, y: 1.02 + h / 2 + 0.03 - 1.5, angle: 0, width: w, height: h, density: 48.5 / (w * h), layer: 0 })],
+        lineage: { parents: [], generation: 0, operator: 'manual' },
+      });
+      const r = evaluateGenome(realRuntimeDeps, roboBalancePlatform, block, { seed: 1 });
+      expect(r.valid, JSON.stringify(r.integrity)).toBe(true);
+      expect(r.score.success).toBe(false);
+      expect(r.fitness).toBeLessThan(0.6);
     }
   }, 240_000);
 });

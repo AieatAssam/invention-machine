@@ -291,3 +291,19 @@ GA (`challenge-lab --gens 20 --pop 32 --seed 1`):
   the eyes: 51 % recovered, riser 0.77 m.
 
 Unverified: whether a rod linkage on the foot eyes can beat the straight lever (no hand-built rod reference); GA on other seeds.
+
+### Part 6 addendum: robo-balance-platform heavy-block loophole (2026-12-10)
+
+`tests/adversarial/library-loopholes-0.test.ts` failed: the heavy-block probe (one plate 0.79 × 1.07 m, 50 kg, sitting in the
+deck gap) scored fitness 0.949 and succeeded on the softened deck. Fix: material budget `maxMaterialArea` none → 0.3 m² in
+`balancePlatform.ts`, and the description says so. All other values are unchanged from Part 6.
+
+- Probes (nominal): heavy-block (now 0.46 × 0.62 m) 0.293, no success. tiny 0.010, falls-apart 0.014. flung and cart leave the world
+  (DQ). empty is invalid.
+- The braced-tower reference uses 0.13 m² and is unchanged. Nominal and variations 1–4: 18/18 s balanced, 6 s in the last phase,
+  COM 0.66 m, fitness 0.964–0.965, robust worst 0.964.
+- New naive check in `reference.test.ts`: full-budget solid blocks (0.46 × 0.62 m, and a deck-wide 0.86 × 0.34 m slab) fail with
+  fitness < 0.6.
+- GA, 20 gens, pop 32, seed 1: 0.048 → 0.299, not solved.
+- Tests: `npx vitest run src/challenges/library/robotics` 32 passed. `library-loopholes-0` and `-1` filtered to `robo-`: 10 passed.
+- The solution is still a passive braced frame. Active or compliant stabilisation is not required and has no reference.
