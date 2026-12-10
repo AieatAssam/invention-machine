@@ -31,15 +31,25 @@ async function importFile(page: Page, path: string) {
 }
 
 /**
- * Opens the editor's challenge list. The editor keeps an open challenge in memory across in-app
- * navigation, so a hash change can land back in the editor rather than the list; a fresh load
- * drops that state and reads "My challenges" from the database.
+ * Opens the editor on a fresh page: no challenge is open yet, so the start screen (the "My challenges"
+ * list) is the landing. `.estart` is the start screen itself; the "Challenge editor" heading alone is not
+ * enough, because the lazy-loading fallback shows the same heading before the screen is mounted.
  */
 async function openEditorList(page: Page) {
   await page.goto('./#/editor');
-  await page.reload();
   await waitForBoot(page);
-  await expect(page.getByRole('heading', { name: 'Challenge editor' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.estart')).toBeVisible({ timeout: 20_000 });
+}
+
+/**
+ * Plain navigation back to the editor after the Lab (the nav's "Editor" route). The editor session
+ * keeps the open challenge, so its workspace is the landing; the list is reached from the header.
+ */
+async function returnToEditor(page: Page) {
+  await page.goto('./#/editor');
+  await expect(page.locator('.ed__title strong')).toHaveText(NEW_TITLE, { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Back to challenge list' }).click();
+  await expect(page.locator('.estart')).toBeVisible({ timeout: 20_000 });
 }
 
 /** Desktop: the Share tab is a side-panel tab; on a phone the bottom sheet must be expanded first. */
@@ -119,7 +129,7 @@ test.describe('custom challenge loop', () => {
     expect(stoppedAt).toBeGreaterThanOrEqual(2);
 
     // (e) export it again from the editor and check the JSON round-trips
-    await openEditorList(page);
+    await returnToEditor(page);
     await page.locator('.estart__item', { hasText: NEW_TITLE }).getByRole('button', { name: 'Edit', exact: true }).click();
     await expect(page.locator('.ed__title strong')).toHaveText(NEW_TITLE);
     await openEditorPanel(page, 'Save & share');

@@ -19,6 +19,7 @@ import {
 } from './entities';
 import { cloneId, decodeShared } from './io';
 import { useEditor, type EdTool } from './store';
+import { createRunGate, routeIntent } from './routeGate';
 import { clearDraft, cloneSpec, newBlank, StartScreen, writeDraft } from './StartScreen';
 import { Inspector, Outline } from './panels/Inspector';
 import { BriefPanel, BuildPanel, EnvironmentPanel, SimulationPanel } from './panels/Settings';
@@ -84,28 +85,39 @@ export function ChallengeEditor({ services, route }: EditorHostProps) {
   const refreshLibrary = useCallback(() => { void loadLibrary(services).then(setLibrary); }, [services]);
   useEffect(() => { refreshLibrary(); }, [refreshLibrary]);
 
-  // ── routing: shared link (?c=), ?clone=<id>, ?edit=<id>, ?new ──
+  // ── routing: shared link (?c=), ?clone=<id>, ?edit=<id>, ?new (see routeGate.ts for the landing rules) ──
   const [shared, setShared] = useState<{ status: 'ok'; spec: ChallengeSpec; warnings: ValidationIssue[] } | { status: 'invalid'; issues: ValidationIssue[] } | null>(null);
   const qs = route.query.toString();
+  // The services handle arrives asynchronously (null until the engine is ready). It is read through a ref
+  // so that its arrival does not re-run a one-shot route load, which would overwrite edits made meanwhile.
+  const servicesRef = useRef(services);
+  servicesRef.current = services;
+  const routeGate = useRef(createRunGate());
   useEffect(() => {
-    const q = new URLSearchParams(qs);
-    const c = q.get('c'), clone = q.get('clone'), edit = q.get('edit');
-    if (!c && !clone && !edit && !q.has('new')) return;
+    const gate = routeGate.current;
+    // leaving the route (or unmounting) drops a load that is still in flight
+    const cancel = () => gate.cancel();
+    const intent = routeIntent(qs);
+    if (intent.kind === 'none') return cancel;
     const clean = () => { try { history.replaceState(null, '', '#/editor'); } catch { /* ignore */ } };
-    if (c) { setShared(decodeShared(c)); clean(); return; }
-    if (q.has('new')) { useEditor.getState().load(newBlank(new Set(ALL_CHALLENGES.map((x) => x.id))), { kind: 'new' }); clean(); return; }
+    if (intent.kind === 'shared') { setShared(decodeShared(intent.code)); clean(); return cancel; }
+    if (intent.kind === 'new') { useEditor.getState().load(newBlank(new Set(ALL_CHALLENGES.map((x) => x.id))), { kind: 'new' }); clean(); return cancel; }
+    const live = gate.begin();
+    const id = intent.id;
     void (async () => {
-      const id = (clone ?? edit)!;
-      const found = await findChallenge(services, id);
+      const found = await findChallenge(servicesRef.current, id);
+      if (!live()) return;
       if (!found) { toast(`Challenge “${id}” not found.`); clean(); return; }
-      const lib = await loadLibrary(services);
+      const lib = await loadLibrary(servicesRef.current);
+      if (!live()) return;
       const taken = new Set([...lib.builtIn, ...lib.custom].map((x) => x.id));
       const isCustom = lib.custom.some((x) => x.id === id);
-      if (edit && isCustom) useEditor.getState().load(found, { kind: 'custom', id, title: found.title }, { saved: true });
+      if (intent.mode === 'edit' && isCustom) useEditor.getState().load(found, { kind: 'custom', id, title: found.title }, { saved: true });
       else useEditor.getState().load(cloneSpec(found, taken), { kind: 'library', id, title: found.title });
       clean();
     })();
-  }, [qs, services, toast]);
+    return cancel;
+  }, [qs, toast]);
 
   // ── validation (debounced) ──
   const [validation, setValidation] = useState<{ issues: ValidationIssue[]; valid: boolean; checking: boolean }>({ issues: [], valid: true, checking: false });
