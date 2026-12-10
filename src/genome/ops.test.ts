@@ -171,7 +171,8 @@ describe('mutation', () => {
   });
 
   it('each operator is applicable somewhere in an open context', () => {
-    const ctx = openContext();
+    // two mounts so that the mount operators (attachToMount, bridgeMounts, detachMount, swapMount) have something to act on
+    const ctx = openContext({}, [{ id: 'mA', on: 'ground', position: { x: -1.5, y: 1 } }, { id: 'mB', on: 'ground', position: { x: 1.2, y: 1.6 } }]);
     const hits = new Map<string, number>();
     for (let s = 0; s < 40; s++) {
       const rng = new Rng(s);

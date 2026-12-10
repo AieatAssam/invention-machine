@@ -518,25 +518,28 @@ instance, so throughput scales with the worker count up to the core count.
 
 ### Regression test
 
-`tests/experiments/improvement.test.ts` (vitest, real physics, sprint, seeds
-1–4, population 10, 60 evaluations per run):
+`tests/experiments/improvement.test.ts` (vitest, real physics). **Since
+2026-12-10** it runs *crate-lift* with the default configuration (GA,
+population 32), seeds 1–4, 128 evaluations per run (scored at ≤ 128: GA 116,
+random 128 counted):
 
-- (a) GA best-ever after the budget > generation-0 best for every seed — passes
-  (the margins are small at this budget, e.g. 0.1105 → 0.1108).
-- (b) **GA mean > random mean at equal evaluations could not be made true at
-  any budget we could afford** (measured GA 0.311 vs random 0.448 at 60
-  evaluations; GA 0.447 / ES 0.447 vs random 0.515 at 112 evaluations, seeds
-  1–4; and the A/A′ results above). The test therefore pins the *known negative
-  result* with `it.fails`: it passes while GA ≤ random and will fail — prompting
-  a documentation update — if GA starts beating random search here.
-- (c) champion topology differs from all its generation-0 ancestors in ≥ 1 seed — passes (seed 2).
-- (d) identical seeds → identical curve, evaluation hash and champion — passes.
-- The test also checks that GA and random start from the same generation 0 and
-  use ≥ the same number of evaluations.
+- (a) GA best-ever after the budget > generation-0 best for every seed.
+- (b) **mean GA final best > mean random-search final best at equal
+  evaluations — now a real, passing assertion** (it was pinned as a known
+  negative result with `it.fails` before; see history below). At this budget
+  the 8-seed means from `tuned-crate-lift.runs.jsonl` are GA 0.159 vs random
+  0.140 (seeds 1–4: 0.163 vs 0.136); the statistical evidence is §F at 640
+  evaluations. *Sprint* is deliberately not used for (b): at test-sized
+  budgets it is a "jackpot" landscape on which random search wins on seeds 5–8
+  (§F), so a sprint assertion on seeds 1–4 would be seed luck.
+- (c) champion topology differs from all its generation-0 ancestors in ≥ 1 seed.
+- (d) a shorter rerun reproduces the full run's curve prefix bit-for-bit.
+- GA and random start from the same generation 0 and use ≥ the same budget.
 
-Stability: run 3 times (`npx vitest run tests/experiments`), all passed with
-identical outcomes (the stack is deterministic); durations 56 s, 101 s (while a
-second experiment process ran) and 46 s at load average ≈ 11.
+History (until 2026-12-10, old defaults, sprint, seeds 1–4, population 10, 60
+evaluations): (b) did not hold at any affordable budget (GA 0.311 vs random
+0.448 at 60 evaluations; GA 0.447 / ES 0.447 vs random 0.515 at 112) and was
+pinned with `it.fails`.
 
 ### Defects and tuning recommendations found by the experiments
 
@@ -590,6 +593,14 @@ experiments own no product code).
    unrelated topologies (5.7–9.1 %) is less productive than plain mutation.
    Adaptive operator selection already down-weights them; a lower default
    crossover rate for small populations is worth testing.
+
+**Status 2026-12-10.** Items 3, 4 and 6 are fixed (lineage keeps the genome
+module's operator label; `loopCount` counts loops on the simple body graph and
+`addJoint` / `rewireJoint` no longer create parallel joints; `compareAlgorithms`
+scores best-so-far at ≤ `evaluationBudget`). Items 5 and 7 were addressed by the
+tuning in §F. Items 1 and 2 were fixed in the challenge specs by their owner
+(crate-lift now scores 0 for doing nothing; gap-bridge was redesigned); the
+tables above still show the old specs.
 
 ### Claims these experiments do NOT support
 

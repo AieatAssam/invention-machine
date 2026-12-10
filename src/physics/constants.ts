@@ -20,6 +20,19 @@ export const POS_LOOP_RATE = 15;
 /** Gear coupling: fraction of the velocity-coupling error removed per step, and phase-drift correction rate per step. */
 export const GEAR_GAIN = 0.9;
 export const GEAR_PHASE_GAIN = 0.05;
+/** Gauss-Seidel passes over all gear couplings per step (gear trains sharing joints). */
+export const GEAR_PASSES = 3;
+/** Rigid distance joints: mass of the link body = FRAC × the lighter dynamic end, clamped (kg). */
+export const LINK_MASS_FRAC = 0.02;
+export const LINK_MASS_MIN = 1e-3;
+export const LINK_MASS_MAX = 0.5;
+/** Actuator throttle: a step may use at most this fraction of the remaining energy budget (predicted). */
+export const BUDGET_STEP_FRACTION = 0.5;
+/** Motors cut out once the remaining budget is below this fraction of energyBudget. */
+export const BUDGET_CUTOUT_FRAC = 2e-3;
+/** Power-prediction safety factor: per-step relaxation towards 1, and its maximum. */
+export const POWER_TRUST_DECAY = 0.97;
+export const POWER_TRUST_MAX = 20;
 /** Max corrective gear impulse per step expressed as torque (N·m). */
 export const GEAR_MAX_TORQUE = 1e5;
 /** Wind: F = WIND_COEF·|w|·S·(w − v), S = body diameter (2 × bounding radius), unit depth. */
@@ -44,6 +57,11 @@ export const ENERGY_REL_TOL = 0.15;
 export const ENERGY_ABS_TOL = 2;           // J
 export const ENERGY_STEPS = 10;
 export const ENERGY_HEIGHT_SCALE = 0.5;    // m — adds Σm|g|·0.5 m to the energy scale
+/** Windowed energy check: the unexplained energy may not rise above its minimum over the last ENERGY_WINDOW s. */
+export const ENERGY_WINDOW = 0.5;          // s
+/** …where the baseline is the running max over this time, so a dip shorter than that (a hard impact that
+ *  kills velocities for a few steps before the contact solver hands part of it back) is not credit. */
+export const ENERGY_DIP_TIME = 0.1;        // s (≥ 2 steps)
 /** Initial overlap deeper than max(INITIAL_OVERLAP_MIN, INITIAL_OVERLAP_FRAC·minDim) with terrain/objects → invalid-genome. */
 export const INITIAL_OVERLAP_MIN = 0.01;
 export const INITIAL_OVERLAP_FRAC = 0.2;

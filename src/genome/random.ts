@@ -6,9 +6,11 @@ import type { ModuleKind } from './library';
 import { Draft, MODULE_BUILDERS, availableModules } from './modules';
 import { add, clamp, rot, toWorld } from './math';
 import { regularPolygon, repair } from './repair';
+import { buildScale, longAxisAngle, sceneryViolations, usableMountsFor } from './mountGeom';
+import { attachToMountRaw, bridgeRandomPair, mountPairs, mountReach } from './mountOps';
 import {
-  type GenomeContextExt, cloneGenome, contextScale, createEmptyGenome, effectiveLimits, envelopeCentreBuild, motorCount, mountAllows,
-  mountBuildPos, mountCapacity, springCount, stampLineage,
+  type GenomeContextExt, cloneGenome, createEmptyGenome, effectiveLimits, envelopeCentreBuild, motorCount, mountAllows,
+  springCount, stampLineage,
 } from './util';
 
 const L = GENOME_LIMITS;
@@ -56,7 +58,7 @@ export function attachPrimitive(d: Draft, host: BodyRef, W: Vec2, mount?: MountS
   const kind = rng.pick(ctx.build.allowedParts);
   const jk = pickJointKind(ctx, rng, g, mount);
   if (!jk) return null;
-  const angle = rng.range(-Math.PI, Math.PI);
+  const angle = (kind === 'beam' || kind === 'plate') && rng.bool(0.3) ? longAxisAngle(ctx) + rng.gauss(0, 0.2) : rng.range(-Math.PI, Math.PI);
   const dims = randomDims(kind, d.s, rng);
   const tmp = { id: 'tmp', kind, x: 0, y: 0, angle, density: 1, friction: 0, restitution: 0, layer: 0, ...dims } as unknown as PartGene;
   const aps = attachmentPoints(tmp);
@@ -90,22 +92,14 @@ export function attachPrimitive(d: Draft, host: BodyRef, W: Vec2, mount?: MountS
   return p;
 }
 
-/** Mounts whose position is known and inside the envelope, with spare capacity. */
+/**
+ * Mounts with a known pose, spare capacity and an allowed joint kind whose
+ * effective anchor lies inside the envelope. A mount ON (or just outside) the
+ * envelope edge is usable: its anchor point is pulled inside through the
+ * joint's mount-anchor offset (see mountGeom.mountAnchor). `pos` is that point.
+ */
 export function usableMounts(g: Genome, ctx: GenomeContextExt): { m: MountSpec; pos: Vec2 }[] {
-  const env = ctx.build.envelope;
-  const out: { m: MountSpec; pos: Vec2 }[] = [];
-  for (const m of ctx.mounts ?? []) {
-    const pos = mountBuildPos(ctx, m);
-    if (!pos) continue;
-    const w = toWorld(ctx.build.spawn, pos);
-    const margin = 0.02;
-    if (w.x < env.min.x + margin || w.x > env.max.x - margin || w.y < env.min.y + margin || w.y > env.max.y - margin) continue;
-    const usedN = g.joints.filter((j) => ('mount' in j.a && j.a.mount === m.id) || ('mount' in j.b && j.b.mount === m.id)).length;
-    if (usedN >= mountCapacity(m)) continue;
-    if (!ctx.build.allowedJoints.some((k) => mountAllows(m, k))) continue;
-    out.push({ m, pos });
-  }
-  return out;
+  return usableMountsFor(g, ctx).map(({ m, pos }) => ({ m, pos }));
 }
 
 /** Random module hosted at a random attachment point of a random part (or a mount). */
@@ -121,30 +115,48 @@ export function addRandomModule(d0: Genome, ctx: GenomeContext, rng: Rng, host?:
     const res = MODULE_BUILDERS[k](d0, ctx, rng, {
       ...(h ? { host: h.ref, at: h.at } : {}),
       angle: rng.range(-Math.PI, Math.PI),
-      scale: contextScale(ctx) * rng.range(0.6, 1.2),
+      scale: buildScale(ctx) * rng.range(0.6, 1.2),
     });
     if (res) return true;
   }
   return false;
 }
 
-/** Generate a varied small machine (2–8 parts) valid for the context. */
+/** Share of random genomes seeded with a construction connecting two mount sites (when ≥ 2 sites are usable). */
+export const P_BRIDGE = 0.5;
+/** Share of the remaining genomes seeded on one mount (when a mount is usable). */
+export const P_ANCHOR = 0.6;
+
+/**
+ * Generate a varied small machine (2–8 parts) valid for the context. With
+ * mounts available, about half the machines start from a randomised chain
+ * that connects two different mount sites (single link, dyad, four-bar,
+ * gear / friction-wheel pair, arch or truss), most of the rest start on one
+ * mount; the machine then grows from random modules and primitives. Parts
+ * are kept out of the context's scenery keep-out boxes where possible.
+ */
 export function randomGenome(ctxIn: GenomeContext, rng: Rng): Genome {
   const ctx = ctxIn as GenomeContextExt;
   const lim = effectiveLimits(ctx);
+  let fallback: Genome | null = null;
   for (let attempt = 0; attempt < 6; attempt++) {
     const g = createEmptyGenome('tmp');
     const d = new Draft(g, ctx, rng, 'lever', { at: envelopeCentreBuild(ctx) });
-    const target = Math.min(lim.maxParts, rng.int(2, 8));
+    let target = Math.min(lim.maxParts, rng.int(2, 8));
     const mounts = usableMounts(g, ctx);
-    const s = contextScale(ctx);
-    // seed: a mount-anchored module/part, or a free core body
-    if (mounts.length && rng.bool(0.55)) {
+    const s = buildScale(ctx);
+    let wantSites = 0;
+    // seed: a chain between two mount sites, a mount-anchored module/part, or a free core body
+    if (mountPairs(g, ctx).length && rng.bool(P_BRIDGE) && bridgeRandomPair(g, ctx, rng, Math.min(8, lim.maxParts))) {
+      wantSites = 2;
+      target = Math.min(lim.maxParts, g.parts.length + (rng.bool(0.5) ? 0 : rng.int(1, 3)));
+    } else if (mounts.length && rng.bool(P_ANCHOR)) {
       const { m, pos } = rng.pick(mounts);
       const pivotMods = (['lever', 'crank', 'wheelAxle', 'counterweightArm', 'leg', 'springStrut', 'fourBar', 'trussCell'] as ModuleKind[])
         .filter((k) => availableModules(ctx).includes(k));
       const ok = rng.bool(0.6) && addRandomModule(g, ctx, rng, { ref: { mount: m.id }, at: pos }, pivotMods);
       if (!ok) attachPrimitive(d, { mount: m.id }, pos, m);
+      if (g.parts.length) wantSites = 1;
     }
     if (!g.parts.length) {
       if (rng.bool(0.35) && addRandomModule(g, ctx, rng)) { /* standalone module */ }
@@ -152,7 +164,8 @@ export function randomGenome(ctxIn: GenomeContext, rng: Rng): Genome {
         const core = (['plate', 'beam', 'polygon'] as PartKind[]).filter((k) => ctx.build.allowedParts.includes(k));
         const kind = core.length && rng.bool(0.8) ? rng.pick(core) : rng.pick(ctx.build.allowedParts);
         const c = envelopeCentreBuild(ctx);
-        d.addPart(kind, { x: c.x + rng.gauss(0, s * 0.2), y: c.y + rng.gauss(0, s * 0.2) }, rng.bool(0.5) ? -ctx.build.spawn.angle : rng.range(-Math.PI, Math.PI), randomDims(kind, s * rng.range(0.8, 1.6), rng));
+        const ang = rng.bool(0.5) ? longAxisAngle(ctx) : rng.range(-Math.PI, Math.PI);
+        d.addPart(kind, { x: c.x + rng.gauss(0, s * 0.2), y: c.y + rng.gauss(0, s * 0.2) }, ang, randomDims(kind, s * rng.range(0.8, 1.6), rng));
       }
     }
     const cap = Math.min(8, lim.maxParts);
@@ -168,6 +181,12 @@ export function randomGenome(ctxIn: GenomeContext, rng: Rng): Genome {
       const ap = rng.pick(attachmentPoints(host));
       attachPrimitive(d, { part: host.id }, toWorld(host, ap));
     }
+    // a free machine sometimes gets tied to the nearest mount
+    if (!wantSites && mounts.length && rng.bool(0.3)) {
+      const snap = cloneGenome(g);
+      if (attachToMountRaw(g, ctx, rng, 0.5) && g.parts.length <= cap) wantSites = 1;
+      else Object.assign(g, snap);
+    }
     if (ctx.build.allowMotors && lim.maxMotors > 0 && motorCount(g) === 0 && rng.bool(0.85)) {
       const cands = g.joints.filter((j): j is JointGene & { kind: 'revolute' | 'prismatic' } => j.kind === 'revolute' || j.kind === 'prismatic');
       if (cands.length) d.motorize(rng.pick(cands));
@@ -178,10 +197,17 @@ export function randomGenome(ctxIn: GenomeContext, rng: Rng): Genome {
     }
     stampLineage(g, rng, [], 'random');
     const r = repair(g, ctx, rng);
-    if (r && (r.parts.length >= 2 || lim.maxParts < 2 || attempt >= 4)) return r;
+    if (!r) continue;
+    const sizeOk = r.parts.length >= 2 || lim.maxParts < 2;
+    const reach = wantSites ? mountReach(r, ctx) : null;
+    const keptMounts = !reach || (wantSites >= 2 ? reach.sites >= 2 : reach.mounted);
+    const clear = !ctx.keepOut?.length || !sceneryViolations(r, ctx).length;
+    if (sizeOk && keptMounts && clear) return r;
+    if (!fallback || (sizeOk && clear && (fallback.parts.length < 2 || !!ctx.keepOut?.length && sceneryViolations(fallback, ctx).length > 0))) fallback = r;
+    if (attempt >= 4 && sizeOk && clear) return r;
   }
+  if (fallback) return fallback;
   const g = createEmptyGenome(rng.id('g'));
   g.lineage = { parents: [], generation: 0, operator: 'random' };
   return repair(g, ctx, rng) ?? g;
 }
-

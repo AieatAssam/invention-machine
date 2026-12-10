@@ -7,16 +7,15 @@
    "sites": 0,
    "keepOut": 1,
    "n": 200,
-   "valid": 191,
+   "valid": 196,
    "genomeValid": 200,
    "m1": 0,
    "m2site": 0,
    "m2body": 0,
-   "ms": 2.4,
+   "ms": 8.1,
    "reasons": {
-    "energy-gain": 6,
     "penetration": 2,
-    "joint-violation": 1
+    "energy-gain": 2
    }
   },
   "crate-lift": {
@@ -26,16 +25,15 @@
    "sites": 0,
    "keepOut": 1,
    "n": 200,
-   "valid": 189,
+   "valid": 195,
    "genomeValid": 200,
    "m1": 0,
    "m2site": 0,
    "m2body": 0,
-   "ms": 1.1,
+   "ms": 4.3,
    "reasons": {
-    "energy-gain": 7,
     "penetration": 3,
-    "joint-violation": 1
+    "energy-gain": 2
    }
   },
   "gap-bridge": {
@@ -50,7 +48,7 @@
    "m1": 71,
    "m2site": 0,
    "m2body": 0,
-   "ms": 0.8,
+   "ms": 3.5,
    "reasons": {
     "energy-gain": 2
    }
@@ -62,15 +60,14 @@
    "sites": 0,
    "keepOut": 1,
    "n": 200,
-   "valid": 176,
+   "valid": 193,
    "genomeValid": 200,
    "m1": 0,
    "m2site": 0,
    "m2body": 0,
-   "ms": 0.7,
+   "ms": 2.3,
    "reasons": {
-    "joint-violation": 5,
-    "energy-gain": 15,
+    "energy-gain": 3,
     "penetration": 4
    }
   },
@@ -81,15 +78,14 @@
    "sites": 0,
    "keepOut": 1,
    "n": 200,
-   "valid": 178,
+   "valid": 194,
    "genomeValid": 200,
    "m1": 0,
    "m2site": 0,
    "m2body": 0,
-   "ms": 0.8,
+   "ms": 2.3,
    "reasons": {
-    "joint-violation": 4,
-    "energy-gain": 14,
+    "energy-gain": 2,
     "penetration": 4
    }
   },
@@ -100,15 +96,14 @@
    "sites": 0,
    "keepOut": 18,
    "n": 200,
-   "valid": 177,
+   "valid": 193,
    "genomeValid": 200,
    "m1": 0,
    "m2site": 0,
    "m2body": 0,
-   "ms": 0.9,
+   "ms": 2.5,
    "reasons": {
-    "joint-violation": 5,
-    "energy-gain": 14,
+    "energy-gain": 3,
     "penetration": 4
    }
   },
@@ -119,15 +114,14 @@
    "sites": 0,
    "keepOut": 1,
    "n": 200,
-   "valid": 177,
+   "valid": 194,
    "genomeValid": 200,
    "m1": 0,
    "m2site": 0,
    "m2body": 0,
-   "ms": 0.8,
+   "ms": 2.5,
    "reasons": {
-    "joint-violation": 5,
-    "energy-gain": 14,
+    "energy-gain": 2,
     "penetration": 4
    }
   },
@@ -138,16 +132,15 @@
    "sites": 0,
    "keepOut": 12,
    "n": 200,
-   "valid": 195,
+   "valid": 196,
    "genomeValid": 200,
    "m1": 0,
    "m2site": 0,
    "m2body": 0,
-   "ms": 1,
+   "ms": 2.2,
    "reasons": {
     "energy-gain": 1,
-    "penetration": 3,
-    "joint-violation": 1
+    "penetration": 3
    }
   },
   "loco-limbo": {
@@ -157,15 +150,14 @@
    "sites": 0,
    "keepOut": 1,
    "n": 200,
-   "valid": 182,
+   "valid": 194,
    "genomeValid": 200,
    "m1": 0,
    "m2site": 0,
    "m2body": 0,
-   "ms": 0.9,
+   "ms": 2.1,
    "reasons": {
-    "joint-violation": 4,
-    "energy-gain": 10,
+    "energy-gain": 2,
     "penetration": 4
    }
   },
@@ -176,16 +168,15 @@
    "sites": 0,
    "keepOut": 1,
    "n": 200,
-   "valid": 182,
+   "valid": 194,
    "genomeValid": 200,
    "m1": 0,
    "m2site": 0,
    "m2body": 0,
-   "ms": 0.9,
+   "ms": 2.2,
    "reasons": {
-    "joint-violation": 4,
-    "energy-gain": 9,
-    "penetration": 5
+    "penetration": 5,
+    "energy-gain": 1
    }
   },
   "loco-lunar": {
@@ -195,15 +186,15 @@
    "sites": 0,
    "keepOut": 13,
    "n": 200,
-   "valid": 182,
+   "valid": 195,
    "genomeValid": 200,
    "m1": 0,
    "m2site": 0,
    "m2body": 0,
-   "ms": 0.8,
+   "ms": 2.2,
    "reasons": {
-    "energy-gain": 14,
-    "penetration": 4
+    "penetration": 4,
+    "energy-gain": 1
    }
   },
   "loco-slippery": {
@@ -213,16 +204,15 @@
    "sites": 0,
    "keepOut": 1,
    "n": 200,
-   "valid": 181,
+   "valid": 194,
    "genomeValid": 200,
    "m1": 0,
    "m2site": 0,
    "m2body": 0,
-   "ms": 1.2,
+   "ms": 3.2,
    "reasons": {
-    "joint-violation": 4,
-    "energy-gain": 10,
-    "penetration": 5
+    "penetration": 5,
+    "energy-gain": 1
    }
   },
   "loco-descent": {
@@ -232,16 +222,15 @@
    "sites": 0,
    "keepOut": 1,
    "n": 200,
-   "valid": 179,
+   "valid": 193,
    "genomeValid": 200,
    "m1": 0,
    "m2site": 0,
    "m2body": 0,
-   "ms": 1,
+   "ms": 2.3,
    "reasons": {
-    "joint-violation": 4,
-    "energy-gain": 12,
-    "penetration": 5
+    "penetration": 5,
+    "energy-gain": 2
    }
   },
   "handling-pick-place": {
@@ -251,15 +240,15 @@
    "sites": 1,
    "keepOut": 2,
    "n": 200,
-   "valid": 174,
+   "valid": 178,
    "genomeValid": 200,
    "m1": 34,
    "m2site": 0,
    "m2body": 0,
-   "ms": 2,
+   "ms": 4,
    "reasons": {
-    "energy-gain": 8,
-    "penetration": 18
+    "penetration": 18,
+    "energy-gain": 4
    }
   },
   "handling-irregular-lift": {
@@ -269,15 +258,15 @@
    "sites": 1,
    "keepOut": 2,
    "n": 200,
-   "valid": 176,
+   "valid": 180,
    "genomeValid": 200,
    "m1": 34,
    "m2site": 0,
    "m2body": 0,
-   "ms": 1.7,
+   "ms": 2.8,
    "reasons": {
-    "energy-gain": 6,
-    "penetration": 19
+    "penetration": 19,
+    "energy-gain": 2
    }
   },
   "handling-stack": {
@@ -287,15 +276,15 @@
    "sites": 1,
    "keepOut": 1,
    "n": 200,
-   "valid": 179,
+   "valid": 182,
    "genomeValid": 200,
    "m1": 34,
    "m2site": 0,
    "m2body": 0,
-   "ms": 2.3,
+   "ms": 2.7,
    "reasons": {
-    "energy-gain": 6,
-    "penetration": 15
+    "penetration": 15,
+    "energy-gain": 3
    }
   },
   "handling-sort-size": {
@@ -310,7 +299,7 @@
    "m1": 51,
    "m2site": 0,
    "m2body": 0,
-   "ms": 1.8,
+   "ms": 2,
    "reasons": {
     "penetration": 8,
     "energy-gain": 4
@@ -323,16 +312,15 @@
    "sites": 3,
    "keepOut": 4,
    "n": 200,
-   "valid": 181,
+   "valid": 182,
    "genomeValid": 200,
    "m1": 48,
    "m2site": 0,
    "m2body": 0,
-   "ms": 2,
+   "ms": 2.8,
    "reasons": {
     "penetration": 13,
-    "energy-gain": 5,
-    "joint-violation": 1
+    "energy-gain": 5
    }
   },
   "handling-retrieve-alcove": {
@@ -342,15 +330,15 @@
    "sites": 1,
    "keepOut": 0,
    "n": 200,
-   "valid": 168,
+   "valid": 171,
    "genomeValid": 200,
    "m1": 14,
    "m2site": 0,
    "m2body": 0,
-   "ms": 3,
+   "ms": 2.9,
    "reasons": {
     "penetration": 27,
-    "energy-gain": 4,
+    "energy-gain": 1,
     "joint-violation": 1
    }
   },
@@ -361,16 +349,3335 @@
    "sites": 0,
    "keepOut": 1,
    "n": 200,
-   "valid": 179,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.5,
+   "reasons": {
+    "penetration": 4,
+    "energy-gain": 2
+   }
+  },
+  "handling-platform-transfer": {
+   "id": "handling-platform-transfer",
+   "category": "handling",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 194,
    "genomeValid": 200,
    "m1": 0,
    "m2site": 0,
    "m2body": 0,
    "ms": 1.4,
    "reasons": {
-    "energy-gain": 15,
+    "energy-gain": 2,
+    "penetration": 4
+   }
+  },
+  "handling-fragile-cargo": {
+   "id": "handling-fragile-cargo",
+   "category": "handling",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.9,
+   "reasons": {
+    "penetration": 4,
+    "energy-gain": 2
+   }
+  },
+  "handling-steady-hold": {
+   "id": "handling-steady-hold",
+   "category": "handling",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 180,
+   "genomeValid": 200,
+   "m1": 34,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.4,
+   "reasons": {
+    "penetration": 18,
+    "energy-gain": 2
+   }
+  },
+  "trans-crank-lift": {
+   "id": "trans-crank-lift",
+   "category": "transmission",
+   "mounts": 4,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 170,
+   "genomeValid": 200,
+   "m1": 111,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "invalid-genome": 27,
+    "penetration": 3
+   }
+  },
+  "trans-reciprocator": {
+   "id": "trans-reciprocator",
+   "category": "transmission",
+   "mounts": 3,
+   "sites": 2,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 163,
+   "genomeValid": 200,
+   "m1": 106,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.4,
+   "reasons": {
+    "invalid-genome": 34,
+    "penetration": 3
+   }
+  },
+  "trans-linear-to-rotary": {
+   "id": "trans-linear-to-rotary",
+   "category": "transmission",
+   "mounts": 3,
+   "sites": 2,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 156,
+   "genomeValid": 200,
+   "m1": 101,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.5,
+   "reasons": {
+    "invalid-genome": 40,
     "penetration": 3,
-    "joint-violation": 3
+    "energy-gain": 1
+   }
+  },
+  "trans-reverser": {
+   "id": "trans-reverser",
+   "category": "transmission",
+   "mounts": 6,
+   "sites": 4,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 108,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.4,
+   "reasons": {
+    "penetration": 2
+   }
+  },
+  "trans-lever-press": {
+   "id": "trans-lever-press",
+   "category": "transmission",
+   "mounts": 5,
+   "sites": 5,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 151,
+   "genomeValid": 200,
+   "m1": 111,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {
+    "invalid-genome": 48,
+    "energy-gain": 1
+   }
+  },
+  "trans-speed-up": {
+   "id": "trans-speed-up",
+   "category": "transmission",
+   "mounts": 6,
+   "sites": 4,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 108,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 2
+   }
+  },
+  "trans-reduction": {
+   "id": "trans-reduction",
+   "category": "transmission",
+   "mounts": 6,
+   "sites": 4,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 108,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.4,
+   "reasons": {
+    "penetration": 2
+   }
+  },
+  "trans-twin-pistons": {
+   "id": "trans-twin-pistons",
+   "category": "transmission",
+   "mounts": 5,
+   "sites": 4,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 160,
+   "genomeValid": 200,
+   "m1": 87,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.4,
+   "reasons": {
+    "invalid-genome": 37,
+    "penetration": 2,
+    "energy-gain": 1
+   }
+  },
+  "trans-intermittent": {
+   "id": "trans-intermittent",
+   "category": "transmission",
+   "mounts": 4,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 192,
+   "genomeValid": 200,
+   "m1": 107,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {
+    "invalid-genome": 5,
+    "penetration": 3
+   }
+  },
+  "trans-around-obstacle": {
+   "id": "trans-around-obstacle",
+   "category": "transmission",
+   "mounts": 7,
+   "sites": 5,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 128,
+   "genomeValid": 200,
+   "m1": 107,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1,
+   "reasons": {
+    "invalid-genome": 70,
+    "penetration": 1,
+    "energy-gain": 1
+   }
+  },
+  "civil-light-tower": {
+   "id": "civil-light-tower",
+   "category": "civil",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 56,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.4,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 2
+   }
+  },
+  "civil-uneven-gap": {
+   "id": "civil-uneven-gap",
+   "category": "civil",
+   "mounts": 5,
+   "sites": 5,
+   "keepOut": 4,
+   "n": 200,
+   "valid": 117,
+   "genomeValid": 200,
+   "m1": 98,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {
+    "invalid-genome": 82,
+    "energy-gain": 1
+   }
+  },
+  "civil-wind-tower": {
+   "id": "civil-wind-tower",
+   "category": "civil",
+   "mounts": 5,
+   "sites": 5,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 175,
+   "genomeValid": 200,
+   "m1": 53,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.3,
+   "reasons": {
+    "penetration": 3,
+    "invalid-genome": 20,
+    "energy-gain": 2
+   }
+  },
+  "civil-impact-barrier": {
+   "id": "civil-impact-barrier",
+   "category": "civil",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 92,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1,
+   "reasons": {
+    "energy-gain": 2
+   }
+  },
+  "civil-cantilever": {
+   "id": "civil-cantilever",
+   "category": "civil",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 5,
+   "n": 200,
+   "valid": 192,
+   "genomeValid": 200,
+   "m1": 97,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {
+    "energy-gain": 7,
+    "penetration": 1
+   }
+  },
+  "civil-even-pads": {
+   "id": "civil-even-pads",
+   "category": "civil",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 3,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1,
+   "reasons": {
+    "penetration": 2
+   }
+  },
+  "civil-deployable-bridge": {
+   "id": "civil-deployable-bridge",
+   "category": "civil",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 189,
+   "genomeValid": 200,
+   "m1": 41,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.6,
+   "reasons": {
+    "penetration": 9,
+    "energy-gain": 2
+   }
+  },
+  "civil-folding-mast": {
+   "id": "civil-folding-mast",
+   "category": "civil",
+   "mounts": 2,
+   "sites": 2,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 191,
+   "genomeValid": 200,
+   "m1": 42,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.2,
+   "reasons": {
+    "energy-gain": 4,
+    "penetration": 5
+   }
+  },
+  "civil-off-centre-load": {
+   "id": "civil-off-centre-load",
+   "category": "civil",
+   "mounts": 8,
+   "sites": 4,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 134,
+   "genomeValid": 200,
+   "m1": 54,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "invalid-genome": 63,
+    "penetration": 2,
+    "energy-gain": 1
+   }
+  },
+  "energy-store-spring": {
+   "id": "energy-store-spring",
+   "category": "energy",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 163,
+   "genomeValid": 200,
+   "m1": 54,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.9,
+   "reasons": {
+    "invalid-genome": 32,
+    "penetration": 4,
+    "energy-gain": 1
+   }
+  },
+  "energy-slow-release": {
+   "id": "energy-slow-release",
+   "category": "energy",
+   "mounts": 4,
+   "sites": 4,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 159,
+   "genomeValid": 200,
+   "m1": 108,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.5,
+   "reasons": {
+    "invalid-genome": 39,
+    "penetration": 1,
+    "energy-gain": 1
+   }
+  },
+  "energy-cost-of-transport": {
+   "id": "energy-cost-of-transport",
+   "category": "energy",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1,
+   "reasons": {
+    "penetration": 2,
+    "energy-gain": 2
+   }
+  },
+  "energy-efficient-lift": {
+   "id": "energy-efficient-lift",
+   "category": "energy",
+   "mounts": 4,
+   "sites": 4,
+   "keepOut": 3,
+   "n": 200,
+   "valid": 171,
+   "genomeValid": 200,
+   "m1": 43,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.1,
+   "reasons": {
+    "invalid-genome": 22,
+    "penetration": 6,
+    "energy-gain": 1
+   }
+  },
+  "energy-regenerative": {
+   "id": "energy-regenerative",
+   "category": "energy",
+   "mounts": 5,
+   "sites": 5,
+   "keepOut": 4,
+   "n": 200,
+   "valid": 170,
+   "genomeValid": 200,
+   "m1": 86,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2,
+   "reasons": {
+    "invalid-genome": 27,
+    "energy-gain": 2,
+    "penetration": 1
+   }
+  },
+  "energy-flywheel": {
+   "id": "energy-flywheel",
+   "category": "energy",
+   "mounts": 2,
+   "sites": 1,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 114,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.5,
+   "reasons": {
+    "energy-gain": 1,
+    "penetration": 1
+   }
+  },
+  "energy-counterweight-crane": {
+   "id": "energy-counterweight-crane",
+   "category": "energy",
+   "mounts": 3,
+   "sites": 1,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 114,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.9,
+   "reasons": {
+    "energy-gain": 1
+   }
+  },
+  "energy-vibration": {
+   "id": "energy-vibration",
+   "category": "energy",
+   "mounts": 3,
+   "sites": 2,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 132,
+   "genomeValid": 200,
+   "m1": 53,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.5,
+   "reasons": {
+    "invalid-genome": 66,
+    "energy-gain": 2
+   }
+  },
+  "energy-power-climb": {
+   "id": "energy-power-climb",
+   "category": "energy",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1,
+   "reasons": {
+    "penetration": 2,
+    "energy-gain": 2
+   }
+  },
+  "energy-transmission-efficiency": {
+   "id": "energy-transmission-efficiency",
+   "category": "energy",
+   "mounts": 6,
+   "sites": 4,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 108,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "penetration": 2
+   }
+  },
+  "dexterity-turn-handle": {
+   "id": "dexterity-turn-handle",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 3,
+   "n": 200,
+   "valid": 183,
+   "genomeValid": 200,
+   "m1": 34,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.2,
+   "reasons": {
+    "penetration": 13,
+    "energy-gain": 4
+   }
+  },
+  "dexterity-open-door": {
+   "id": "dexterity-open-door",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 183,
+   "genomeValid": 200,
+   "m1": 34,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.2,
+   "reasons": {
+    "penetration": 13,
+    "energy-gain": 4
+   }
+  },
+  "dexterity-sliding-latch": {
+   "id": "dexterity-sliding-latch",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 183,
+   "genomeValid": 200,
+   "m1": 34,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2,
+   "reasons": {
+    "penetration": 13,
+    "energy-gain": 4
+   }
+  },
+  "dexterity-ball-course": {
+   "id": "dexterity-ball-course",
+   "category": "dexterity",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 116,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2,
+   "reasons": {
+    "penetration": 1,
+    "energy-gain": 3
+   }
+  },
+  "dexterity-catch": {
+   "id": "dexterity-catch",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 184,
+   "genomeValid": 200,
+   "m1": 28,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.2,
+   "reasons": {
+    "penetration": 14,
+    "energy-gain": 2
+   }
+  },
+  "dexterity-narrow-opening": {
+   "id": "dexterity-narrow-opening",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 184,
+   "genomeValid": 200,
+   "m1": 34,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.2,
+   "reasons": {
+    "penetration": 12,
+    "energy-gain": 4
+   }
+  },
+  "dexterity-rotate-object": {
+   "id": "dexterity-rotate-object",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 183,
+   "genomeValid": 200,
+   "m1": 34,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.4,
+   "reasons": {
+    "penetration": 13,
+    "energy-gain": 4
+   }
+  },
+  "dexterity-separate-hooks": {
+   "id": "dexterity-separate-hooks",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 184,
+   "genomeValid": 200,
+   "m1": 34,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.7,
+   "reasons": {
+    "penetration": 13,
+    "energy-gain": 3
+   }
+  },
+  "dexterity-carry-upright": {
+   "id": "dexterity-carry-upright",
+   "category": "dexterity",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.6,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 4
+   }
+  },
+  "dexterity-two-controls": {
+   "id": "dexterity-two-controls",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 183,
+   "genomeValid": 200,
+   "m1": 34,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.8,
+   "reasons": {
+    "penetration": 12,
+    "energy-gain": 5
+   }
+  },
+  "robo-walker": {
+   "id": "robo-walker",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 14,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1,
+   "reasons": {
+    "penetration": 1,
+    "energy-gain": 1
+   }
+  },
+  "robo-hopper": {
+   "id": "robo-hopper",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.8,
+   "reasons": {
+    "penetration": 3,
+    "energy-gain": 2
+   }
+  },
+  "robo-crawler": {
+   "id": "robo-crawler",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 197,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.9,
+   "reasons": {
+    "penetration": 1,
+    "energy-gain": 2
+   }
+  },
+  "robo-self-righting": {
+   "id": "robo-self-righting",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 192,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1,
+   "reasons": {
+    "penetration": 5,
+    "energy-gain": 3
+   }
+  },
+  "robo-passive-walker": {
+   "id": "robo-passive-walker",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.8,
+   "reasons": {
+    "energy-gain": 1
+   }
+  },
+  "robo-shape-shifter": {
+   "id": "robo-shape-shifter",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.9,
+   "reasons": {
+    "penetration": 3,
+    "energy-gain": 2
+   }
+  },
+  "robo-sensor-docking": {
+   "id": "robo-sensor-docking",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.9,
+   "reasons": {
+    "penetration": 3,
+    "energy-gain": 3
+   }
+  },
+  "robo-obstacle-course": {
+   "id": "robo-obstacle-course",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.8,
+   "reasons": {
+    "penetration": 5,
+    "energy-gain": 1
+   }
+  },
+  "robo-actuator-loss": {
+   "id": "robo-actuator-loss",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 14,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 4
+   }
+  },
+  "robo-balance-platform": {
+   "id": "robo-balance-platform",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 3,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1,
+   "reasons": {
+    "penetration": 2
+   }
+  },
+  "auto-feeder": {
+   "id": "auto-feeder",
+   "category": "automation",
+   "mounts": 2,
+   "sites": 2,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 189,
+   "genomeValid": 200,
+   "m1": 99,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.5,
+   "reasons": {
+    "energy-gain": 4,
+    "penetration": 6,
+    "joint-violation": 1
+   }
+  },
+  "auto-distributor": {
+   "id": "auto-distributor",
+   "category": "automation",
+   "mounts": 4,
+   "sites": 4,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 200,
+   "genomeValid": 200,
+   "m1": 116,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.2,
+   "reasons": {}
+  },
+  "auto-untangle": {
+   "id": "auto-untangle",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 197,
+   "genomeValid": 200,
+   "m1": 111,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.7,
+   "reasons": {
+    "energy-gain": 1,
+    "penetration": 2
+   }
+  },
+  "auto-corner": {
+   "id": "auto-corner",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 109,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "penetration": 1
+   }
+  },
+  "auto-peg-in-hole": {
+   "id": "auto-peg-in-hole",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 197,
+   "genomeValid": 200,
+   "m1": 108,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.5,
+   "reasons": {
+    "energy-gain": 1,
+    "penetration": 2
+   }
+  },
+  "auto-orient": {
+   "id": "auto-orient",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 108,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 2
+   }
+  },
+  "auto-spacing": {
+   "id": "auto-spacing",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 78,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.1,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 2
+   }
+  },
+  "auto-counter": {
+   "id": "auto-counter",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 79,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.4,
+   "reasons": {
+    "penetration": 4,
+    "energy-gain": 2
+   }
+  },
+  "auto-elevator-cycle": {
+   "id": "auto-elevator-cycle",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 109,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "penetration": 1,
+    "energy-gain": 1
+   }
+  },
+  "auto-platform-transfer": {
+   "id": "auto-platform-transfer",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 200,
+   "genomeValid": 200,
+   "m1": 109,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {}
+  },
+  "prec-stage-position": {
+   "id": "prec-stage-position",
+   "category": "precision",
+   "mounts": 2,
+   "sites": 2,
+   "keepOut": 3,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 108,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {
+    "invalid-genome": 5,
+    "energy-gain": 1,
+    "penetration": 1
+   }
+  },
+  "prec-constant-speed": {
+   "id": "prec-constant-speed",
+   "category": "precision",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1,
+   "reasons": {
+    "energy-gain": 1,
+    "penetration": 1
+   }
+  },
+  "prec-cam-profile": {
+   "id": "prec-cam-profile",
+   "category": "precision",
+   "mounts": 2,
+   "sites": 2,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 122,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.2,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 3
+   }
+  },
+  "prec-com-trace": {
+   "id": "prec-com-trace",
+   "category": "precision",
+   "mounts": 2,
+   "sites": 2,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 100,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "invalid-genome": 3,
+    "energy-gain": 1
+   }
+  },
+  "prec-level-platform": {
+   "id": "prec-level-platform",
+   "category": "precision",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 197,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 1
+   }
+  },
+  "prec-vibration-isolation": {
+   "id": "prec-vibration-isolation",
+   "category": "precision",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1,
+   "reasons": {
+    "penetration": 1
+   }
+  },
+  "prec-indexing": {
+   "id": "prec-indexing",
+   "category": "precision",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 4,
+   "n": 200,
+   "valid": 197,
+   "genomeValid": 200,
+   "m1": 113,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.3,
+   "reasons": {
+    "energy-gain": 3
+   }
+  },
+  "prec-hold-orientation": {
+   "id": "prec-hold-orientation",
+   "category": "precision",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 197,
+   "genomeValid": 200,
+   "m1": 115,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.4,
+   "reasons": {
+    "energy-gain": 3
+   }
+  },
+  "prec-contact-force": {
+   "id": "prec-contact-force",
+   "category": "precision",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 115,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "energy-gain": 2
+   }
+  },
+  "prec-sync": {
+   "id": "prec-sync",
+   "category": "precision",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 114,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 1
+   }
+  },
+  "exp-high-gravity": {
+   "id": "exp-high-gravity",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 14,
+   "n": 200,
+   "valid": 191,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.8,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 6,
+    "joint-violation": 1
+   }
+  },
+  "exp-disturbances": {
+   "id": "exp-disturbances",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {
+    "penetration": 5,
+    "energy-gain": 2
+   }
+  },
+  "exp-damage": {
+   "id": "exp-damage",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 192,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.9,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 5
+   }
+  },
+  "exp-vibrobot": {
+   "id": "exp-vibrobot",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.9,
+   "reasons": {
+    "energy-gain": 1
+   }
+  },
+  "exp-three-parts": {
+   "id": "exp-three-parts",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.9,
+   "reasons": {
+    "energy-gain": 2
+   }
+  },
+  "exp-minimal-carrier": {
+   "id": "exp-minimal-carrier",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.2,
+   "reasons": {
+    "penetration": 3,
+    "energy-gain": 2
+   }
+  },
+  "exp-multitask": {
+   "id": "exp-multitask",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.4,
+   "reasons": {
+    "penetration": 5,
+    "energy-gain": 2
+   }
+  },
+  "exp-changing-world": {
+   "id": "exp-changing-world",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 192,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.5,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 5
+   }
+  },
+  "exp-three-routes": {
+   "id": "exp-three-routes",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 4
+   }
+  },
+  "exp-procedural": {
+   "id": "exp-procedural",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 192,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.7,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 5
+   }
+  },
+  "trace-circle": {
+   "id": "trace-circle",
+   "category": "precision",
+   "mounts": 2,
+   "sites": 2,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 109,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 3.5,
+   "reasons": {
+    "penetration": 3,
+    "energy-gain": 1
+   }
+  }
+ },
+ "after": {
+  "sprint": {
+   "id": "sprint",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 8,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 2
+   }
+  },
+  "crate-lift": {
+   "id": "crate-lift",
+   "category": "handling",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 5.1,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 2
+   }
+  },
+  "gap-bridge": {
+   "id": "gap-bridge",
+   "category": "civil",
+   "mounts": 4,
+   "sites": 4,
+   "keepOut": 3,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 165,
+   "m2site": 89,
+   "m2body": 0,
+   "ms": 6.9,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 1
+   }
+  },
+  "loco-stairs": {
+   "id": "loco-stairs",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.8,
+   "reasons": {
+    "energy-gain": 4,
+    "penetration": 3
+   }
+  },
+  "loco-slope": {
+   "id": "loco-slope",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 3.7,
+   "reasons": {
+    "energy-gain": 4,
+    "penetration": 3
+   }
+  },
+  "loco-rough": {
+   "id": "loco-rough",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 18,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 11.1,
+   "reasons": {
+    "energy-gain": 4,
+    "penetration": 3
+   }
+  },
+  "loco-gaps": {
+   "id": "loco-gaps",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 3.7,
+   "reasons": {
+    "energy-gain": 4,
+    "penetration": 3
+   }
+  },
+  "loco-tunnel": {
+   "id": "loco-tunnel",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 12,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 7.3,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 2
+   }
+  },
+  "loco-limbo": {
+   "id": "loco-limbo",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 3,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 2
+   }
+  },
+  "loco-stepping-stones": {
+   "id": "loco-stepping-stones",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 4.6,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 3
+   }
+  },
+  "loco-lunar": {
+   "id": "loco-lunar",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 13,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 8.4,
+   "reasons": {
+    "penetration": 2
+   }
+  },
+  "loco-slippery": {
+   "id": "loco-slippery",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 3.6,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 2
+   }
+  },
+  "loco-descent": {
+   "id": "loco-descent",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.7,
+   "reasons": {
+    "energy-gain": 5,
+    "penetration": 2
+   }
+  },
+  "handling-pick-place": {
+   "id": "handling-pick-place",
+   "category": "handling",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 142,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 3.8,
+   "reasons": {
+    "penetration": 4,
+    "energy-gain": 2
+   }
+  },
+  "handling-irregular-lift": {
+   "id": "handling-irregular-lift",
+   "category": "handling",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 142,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 3.9,
+   "reasons": {
+    "penetration": 4,
+    "energy-gain": 1,
+    "joint-violation": 1
+   }
+  },
+  "handling-stack": {
+   "id": "handling-stack",
+   "category": "handling",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 191,
+   "genomeValid": 200,
+   "m1": 150,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.7,
+   "reasons": {
+    "penetration": 7,
+    "energy-gain": 1,
+    "joint-violation": 1
+   }
+  },
+  "handling-sort-size": {
+   "id": "handling-sort-size",
+   "category": "handling",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 3,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 162,
+   "m2site": 97,
+   "m2body": 0,
+   "ms": 3,
+   "reasons": {
+    "penetration": 2,
+    "energy-gain": 2
+   }
+  },
+  "handling-sort-mass": {
+   "id": "handling-sort-mass",
+   "category": "handling",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 4,
+   "n": 200,
+   "valid": 192,
+   "genomeValid": 200,
+   "m1": 175,
+   "m2site": 86,
+   "m2body": 0,
+   "ms": 3.5,
+   "reasons": {
+    "energy-gain": 5,
+    "penetration": 3
+   }
+  },
+  "handling-retrieve-alcove": {
+   "id": "handling-retrieve-alcove",
+   "category": "handling",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 142,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.6,
+   "reasons": {
+    "penetration": 4,
+    "energy-gain": 3
+   }
+  },
+  "handling-pit-extract": {
+   "id": "handling-pit-extract",
+   "category": "handling",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.1,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 3
+   }
+  },
+  "handling-platform-transfer": {
+   "id": "handling-platform-transfer",
+   "category": "handling",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 2
+   }
+  },
+  "handling-fragile-cargo": {
+   "id": "handling-fragile-cargo",
+   "category": "handling",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.9,
+   "reasons": {
+    "energy-gain": 4,
+    "penetration": 3
+   }
+  },
+  "handling-steady-hold": {
+   "id": "handling-steady-hold",
+   "category": "handling",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 142,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.9,
+   "reasons": {
+    "penetration": 4,
+    "energy-gain": 2
+   }
+  },
+  "trans-crank-lift": {
+   "id": "trans-crank-lift",
+   "category": "transmission",
+   "mounts": 4,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 148,
+   "m2site": 64,
+   "m2body": 64,
+   "ms": 3.5,
+   "reasons": {
+    "penetration": 1
+   }
+  },
+  "trans-reciprocator": {
+   "id": "trans-reciprocator",
+   "category": "transmission",
+   "mounts": 3,
+   "sites": 2,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 169,
+   "m2site": 86,
+   "m2body": 86,
+   "ms": 1.8,
+   "reasons": {
+    "penetration": 1
+   }
+  },
+  "trans-linear-to-rotary": {
+   "id": "trans-linear-to-rotary",
+   "category": "transmission",
+   "mounts": 3,
+   "sites": 2,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 164,
+   "genomeValid": 200,
+   "m1": 160,
+   "m2site": 77,
+   "m2body": 77,
+   "ms": 2.4,
+   "reasons": {
+    "joint-violation": 31,
+    "penetration": 3,
+    "energy-gain": 2
+   }
+  },
+  "trans-reverser": {
+   "id": "trans-reverser",
+   "category": "transmission",
+   "mounts": 6,
+   "sites": 4,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 170,
+   "m2site": 96,
+   "m2body": 90,
+   "ms": 2.1,
+   "reasons": {
+    "penetration": 1
+   }
+  },
+  "trans-lever-press": {
+   "id": "trans-lever-press",
+   "category": "transmission",
+   "mounts": 5,
+   "sites": 5,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 149,
+   "m2site": 73,
+   "m2body": 58,
+   "ms": 2.8,
+   "reasons": {
+    "energy-gain": 1
+   }
+  },
+  "trans-speed-up": {
+   "id": "trans-speed-up",
+   "category": "transmission",
+   "mounts": 6,
+   "sites": 4,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 172,
+   "m2site": 95,
+   "m2body": 93,
+   "ms": 2.3,
+   "reasons": {
+    "penetration": 2,
+    "energy-gain": 2
+   }
+  },
+  "trans-reduction": {
+   "id": "trans-reduction",
+   "category": "transmission",
+   "mounts": 6,
+   "sites": 4,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 164,
+   "m2site": 89,
+   "m2body": 85,
+   "ms": 1.4,
+   "reasons": {
+    "penetration": 1
+   }
+  },
+  "trans-twin-pistons": {
+   "id": "trans-twin-pistons",
+   "category": "transmission",
+   "mounts": 5,
+   "sites": 4,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 197,
+   "genomeValid": 200,
+   "m1": 164,
+   "m2site": 94,
+   "m2body": 94,
+   "ms": 2.5,
+   "reasons": {
+    "penetration": 2,
+    "energy-gain": 1
+   }
+  },
+  "trans-intermittent": {
+   "id": "trans-intermittent",
+   "category": "transmission",
+   "mounts": 4,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 197,
+   "genomeValid": 200,
+   "m1": 172,
+   "m2site": 92,
+   "m2body": 92,
+   "ms": 2.1,
+   "reasons": {
+    "penetration": 1,
+    "energy-gain": 2
+   }
+  },
+  "trans-around-obstacle": {
+   "id": "trans-around-obstacle",
+   "category": "transmission",
+   "mounts": 7,
+   "sites": 5,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 166,
+   "m2site": 72,
+   "m2body": 68,
+   "ms": 2,
+   "reasons": {
+    "penetration": 1,
+    "energy-gain": 1
+   }
+  },
+  "civil-light-tower": {
+   "id": "civil-light-tower",
+   "category": "civil",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 176,
+   "m2site": 87,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "energy-gain": 5,
+    "penetration": 1
+   }
+  },
+  "civil-uneven-gap": {
+   "id": "civil-uneven-gap",
+   "category": "civil",
+   "mounts": 5,
+   "sites": 5,
+   "keepOut": 4,
+   "n": 200,
+   "valid": 183,
+   "genomeValid": 200,
+   "m1": 99,
+   "m2site": 36,
+   "m2body": 0,
+   "ms": 5.5,
+   "reasons": {
+    "invalid-genome": 15,
+    "joint-violation": 1,
+    "penetration": 1
+   }
+  },
+  "civil-wind-tower": {
+   "id": "civil-wind-tower",
+   "category": "civil",
+   "mounts": 5,
+   "sites": 5,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 162,
+   "m2site": 75,
+   "m2body": 31,
+   "ms": 2.3,
+   "reasons": {
+    "energy-gain": 5
+   }
+  },
+  "civil-impact-barrier": {
+   "id": "civil-impact-barrier",
+   "category": "civil",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 172,
+   "m2site": 97,
+   "m2body": 0,
+   "ms": 1.8,
+   "reasons": {
+    "penetration": 2
+   }
+  },
+  "civil-cantilever": {
+   "id": "civil-cantilever",
+   "category": "civil",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 5,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 170,
+   "m2site": 83,
+   "m2body": 0,
+   "ms": 2.5,
+   "reasons": {
+    "energy-gain": 5
+   }
+  },
+  "civil-even-pads": {
+   "id": "civil-even-pads",
+   "category": "civil",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 3,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.2,
+   "reasons": {
+    "penetration": 1,
+    "energy-gain": 1
+   }
+  },
+  "civil-deployable-bridge": {
+   "id": "civil-deployable-bridge",
+   "category": "civil",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 167,
+   "m2site": 86,
+   "m2body": 0,
+   "ms": 2,
+   "reasons": {
+    "energy-gain": 1,
+    "penetration": 3
+   }
+  },
+  "civil-folding-mast": {
+   "id": "civil-folding-mast",
+   "category": "civil",
+   "mounts": 2,
+   "sites": 2,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 197,
+   "genomeValid": 200,
+   "m1": 170,
+   "m2site": 98,
+   "m2body": 0,
+   "ms": 1.8,
+   "reasons": {
+    "penetration": 3
+   }
+  },
+  "civil-off-centre-load": {
+   "id": "civil-off-centre-load",
+   "category": "civil",
+   "mounts": 8,
+   "sites": 4,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 151,
+   "m2site": 74,
+   "m2body": 63,
+   "ms": 3.4,
+   "reasons": {
+    "energy-gain": 2
+   }
+  },
+  "energy-store-spring": {
+   "id": "energy-store-spring",
+   "category": "energy",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 147,
+   "m2site": 64,
+   "m2body": 34,
+   "ms": 2.9,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 3
+   }
+  },
+  "energy-slow-release": {
+   "id": "energy-slow-release",
+   "category": "energy",
+   "mounts": 4,
+   "sites": 4,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 154,
+   "m2site": 62,
+   "m2body": 36,
+   "ms": 2.3,
+   "reasons": {
+    "invalid-genome": 1
+   }
+  },
+  "energy-cost-of-transport": {
+   "id": "energy-cost-of-transport",
+   "category": "energy",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.9,
+   "reasons": {
+    "energy-gain": 1,
+    "penetration": 3
+   }
+  },
+  "energy-efficient-lift": {
+   "id": "energy-efficient-lift",
+   "category": "energy",
+   "mounts": 4,
+   "sites": 4,
+   "keepOut": 3,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 141,
+   "m2site": 61,
+   "m2body": 16,
+   "ms": 4.3,
+   "reasons": {
+    "invalid-genome": 1,
+    "penetration": 1,
+    "joint-violation": 2
+   }
+  },
+  "energy-regenerative": {
+   "id": "energy-regenerative",
+   "category": "energy",
+   "mounts": 5,
+   "sites": 5,
+   "keepOut": 4,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 146,
+   "m2site": 63,
+   "m2body": 50,
+   "ms": 2.7,
+   "reasons": {
+    "energy-gain": 1,
+    "invalid-genome": 1
+   }
+  },
+  "energy-flywheel": {
+   "id": "energy-flywheel",
+   "category": "energy",
+   "mounts": 2,
+   "sites": 1,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 197,
+   "genomeValid": 200,
+   "m1": 143,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.5,
+   "reasons": {
+    "penetration": 2,
+    "energy-gain": 1
+   }
+  },
+  "energy-counterweight-crane": {
+   "id": "energy-counterweight-crane",
+   "category": "energy",
+   "mounts": 3,
+   "sites": 1,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 130,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.6,
+   "reasons": {
+    "energy-gain": 1
+   }
+  },
+  "energy-vibration": {
+   "id": "energy-vibration",
+   "category": "energy",
+   "mounts": 3,
+   "sites": 2,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 153,
+   "m2site": 96,
+   "m2body": 96,
+   "ms": 2.4,
+   "reasons": {
+    "invalid-genome": 1
+   }
+  },
+  "energy-power-climb": {
+   "id": "energy-power-climb",
+   "category": "energy",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.7,
+   "reasons": {
+    "penetration": 3,
+    "energy-gain": 2,
+    "joint-violation": 1
+   }
+  },
+  "energy-transmission-efficiency": {
+   "id": "energy-transmission-efficiency",
+   "category": "energy",
+   "mounts": 6,
+   "sites": 4,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 170,
+   "m2site": 91,
+   "m2body": 86,
+   "ms": 1.5,
+   "reasons": {
+    "penetration": 1
+   }
+  },
+  "dexterity-turn-handle": {
+   "id": "dexterity-turn-handle",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 3,
+   "n": 200,
+   "valid": 192,
+   "genomeValid": 200,
+   "m1": 123,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.6,
+   "reasons": {
+    "penetration": 5,
+    "energy-gain": 3
+   }
+  },
+  "dexterity-open-door": {
+   "id": "dexterity-open-door",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 123,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.5,
+   "reasons": {
+    "penetration": 4,
+    "energy-gain": 3
+   }
+  },
+  "dexterity-sliding-latch": {
+   "id": "dexterity-sliding-latch",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 192,
+   "genomeValid": 200,
+   "m1": 123,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.1,
+   "reasons": {
+    "penetration": 5,
+    "energy-gain": 3
+   }
+  },
+  "dexterity-ball-course": {
+   "id": "dexterity-ball-course",
+   "category": "dexterity",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 200,
+   "genomeValid": 200,
+   "m1": 160,
+   "m2site": 96,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {}
+  },
+  "dexterity-catch": {
+   "id": "dexterity-catch",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 190,
+   "genomeValid": 200,
+   "m1": 132,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.6,
+   "reasons": {
+    "penetration": 5,
+    "energy-gain": 5
+   }
+  },
+  "dexterity-narrow-opening": {
+   "id": "dexterity-narrow-opening",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 123,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.7,
+   "reasons": {
+    "penetration": 4,
+    "energy-gain": 3
+   }
+  },
+  "dexterity-rotate-object": {
+   "id": "dexterity-rotate-object",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 123,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 4
+   }
+  },
+  "dexterity-separate-hooks": {
+   "id": "dexterity-separate-hooks",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 120,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.7,
+   "reasons": {
+    "penetration": 4,
+    "energy-gain": 1
+   }
+  },
+  "dexterity-carry-upright": {
+   "id": "dexterity-carry-upright",
+   "category": "dexterity",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 2
+   }
+  },
+  "dexterity-two-controls": {
+   "id": "dexterity-two-controls",
+   "category": "dexterity",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 119,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.2,
+   "reasons": {
+    "penetration": 6,
+    "energy-gain": 1
+   }
+  },
+  "robo-walker": {
+   "id": "robo-walker",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 14,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.7,
+   "reasons": {
+    "penetration": 1
+   }
+  },
+  "robo-hopper": {
+   "id": "robo-hopper",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {
+    "energy-gain": 4,
+    "penetration": 3
+   }
+  },
+  "robo-crawler": {
+   "id": "robo-crawler",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.4,
+   "reasons": {
+    "energy-gain": 1,
+    "penetration": 1
+   }
+  },
+  "robo-self-righting": {
+   "id": "robo-self-righting",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "energy-gain": 1,
+    "penetration": 3
+   }
+  },
+  "robo-passive-walker": {
+   "id": "robo-passive-walker",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.7,
+   "reasons": {
+    "energy-gain": 2
+   }
+  },
+  "robo-shape-shifter": {
+   "id": "robo-shape-shifter",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.6,
+   "reasons": {
+    "penetration": 2
+   }
+  },
+  "robo-sensor-docking": {
+   "id": "robo-sensor-docking",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 3
+   }
+  },
+  "robo-obstacle-course": {
+   "id": "robo-obstacle-course",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.5,
+   "reasons": {
+    "energy-gain": 5,
+    "penetration": 2
+   }
+  },
+  "robo-actuator-loss": {
+   "id": "robo-actuator-loss",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 14,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 6.5,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 2
+   }
+  },
+  "robo-balance-platform": {
+   "id": "robo-balance-platform",
+   "category": "robotics",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 3,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.1,
+   "reasons": {
+    "penetration": 2
+   }
+  },
+  "auto-feeder": {
+   "id": "auto-feeder",
+   "category": "automation",
+   "mounts": 2,
+   "sites": 2,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 165,
+   "m2site": 79,
+   "m2body": 0,
+   "ms": 2.1,
+   "reasons": {
+    "joint-violation": 1,
+    "energy-gain": 1
+   }
+  },
+  "auto-distributor": {
+   "id": "auto-distributor",
+   "category": "automation",
+   "mounts": 4,
+   "sites": 4,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 197,
+   "genomeValid": 200,
+   "m1": 172,
+   "m2site": 85,
+   "m2body": 0,
+   "ms": 1.2,
+   "reasons": {
+    "penetration": 2,
+    "joint-violation": 1
+   }
+  },
+  "auto-untangle": {
+   "id": "auto-untangle",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 162,
+   "m2site": 90,
+   "m2body": 0,
+   "ms": 1.2,
+   "reasons": {
+    "penetration": 2
+   }
+  },
+  "auto-corner": {
+   "id": "auto-corner",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 197,
+   "genomeValid": 200,
+   "m1": 171,
+   "m2site": 95,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {
+    "invalid-genome": 1,
+    "penetration": 2
+   }
+  },
+  "auto-peg-in-hole": {
+   "id": "auto-peg-in-hole",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 178,
+   "m2site": 102,
+   "m2body": 0,
+   "ms": 1.2,
+   "reasons": {
+    "energy-gain": 1
+   }
+  },
+  "auto-orient": {
+   "id": "auto-orient",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 197,
+   "genomeValid": 200,
+   "m1": 163,
+   "m2site": 90,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {
+    "joint-violation": 2,
+    "penetration": 1
+   }
+  },
+  "auto-spacing": {
+   "id": "auto-spacing",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 197,
+   "genomeValid": 200,
+   "m1": 144,
+   "m2site": 49,
+   "m2body": 0,
+   "ms": 2.9,
+   "reasons": {
+    "penetration": 1,
+    "energy-gain": 2
+   }
+  },
+  "auto-counter": {
+   "id": "auto-counter",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 167,
+   "m2site": 92,
+   "m2body": 0,
+   "ms": 2.1,
+   "reasons": {
+    "penetration": 3,
+    "energy-gain": 4
+   }
+  },
+  "auto-elevator-cycle": {
+   "id": "auto-elevator-cycle",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 171,
+   "m2site": 98,
+   "m2body": 0,
+   "ms": 1.6,
+   "reasons": {
+    "energy-gain": 1
+   }
+  },
+  "auto-platform-transfer": {
+   "id": "auto-platform-transfer",
+   "category": "automation",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 169,
+   "m2site": 90,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "joint-violation": 1,
+    "energy-gain": 1
+   }
+  },
+  "prec-stage-position": {
+   "id": "prec-stage-position",
+   "category": "precision",
+   "mounts": 2,
+   "sites": 2,
+   "keepOut": 3,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 171,
+   "m2site": 94,
+   "m2body": 0,
+   "ms": 1.4,
+   "reasons": {
+    "penetration": 1,
+    "energy-gain": 3
+   }
+  },
+  "prec-constant-speed": {
+   "id": "prec-constant-speed",
+   "category": "precision",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "energy-gain": 1,
+    "penetration": 3
+   }
+  },
+  "prec-cam-profile": {
+   "id": "prec-cam-profile",
+   "category": "precision",
+   "mounts": 2,
+   "sites": 2,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 165,
+   "m2site": 91,
+   "m2body": 0,
+   "ms": 1.9,
+   "reasons": {
+    "energy-gain": 4,
+    "invalid-genome": 1,
+    "penetration": 1
+   }
+  },
+  "prec-com-trace": {
+   "id": "prec-com-trace",
+   "category": "precision",
+   "mounts": 2,
+   "sites": 2,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 176,
+   "m2site": 101,
+   "m2body": 0,
+   "ms": 1.3,
+   "reasons": {
+    "energy-gain": 1,
+    "invalid-genome": 3,
+    "penetration": 1
+   }
+  },
+  "prec-level-platform": {
+   "id": "prec-level-platform",
+   "category": "precision",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.4,
+   "reasons": {
+    "penetration": 1
+   }
+  },
+  "prec-vibration-isolation": {
+   "id": "prec-vibration-isolation",
+   "category": "precision",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.6,
+   "reasons": {
+    "penetration": 2
+   }
+  },
+  "prec-indexing": {
+   "id": "prec-indexing",
+   "category": "precision",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 4,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 169,
+   "m2site": 88,
+   "m2body": 0,
+   "ms": 2,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 1,
+    "joint-violation": 1
+   }
+  },
+  "prec-hold-orientation": {
+   "id": "prec-hold-orientation",
+   "category": "precision",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 169,
+   "m2site": 91,
+   "m2body": 0,
+   "ms": 1.8,
+   "reasons": {
+    "penetration": 2
+   }
+  },
+  "prec-contact-force": {
+   "id": "prec-contact-force",
+   "category": "precision",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 171,
+   "m2site": 93,
+   "m2body": 0,
+   "ms": 1.5,
+   "reasons": {
+    "penetration": 2,
+    "energy-gain": 2,
+    "joint-violation": 1
+   }
+  },
+  "prec-sync": {
+   "id": "prec-sync",
+   "category": "precision",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 163,
+   "m2site": 88,
+   "m2body": 0,
+   "ms": 1.4,
+   "reasons": {
+    "invalid-genome": 1,
+    "energy-gain": 1
+   }
+  },
+  "exp-high-gravity": {
+   "id": "exp-high-gravity",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 14,
+   "n": 200,
+   "valid": 192,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 6,
+   "reasons": {
+    "energy-gain": 5,
+    "penetration": 3
+   }
+  },
+  "exp-disturbances": {
+   "id": "exp-disturbances",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.2,
+   "reasons": {
+    "energy-gain": 5,
+    "penetration": 2
+   }
+  },
+  "exp-damage": {
+   "id": "exp-damage",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.7,
+   "reasons": {
+    "energy-gain": 5,
+    "penetration": 2
+   }
+  },
+  "exp-vibrobot": {
+   "id": "exp-vibrobot",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.5,
+   "reasons": {
+    "penetration": 4
+   }
+  },
+  "exp-three-parts": {
+   "id": "exp-three-parts",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 196,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.4,
+   "reasons": {
+    "energy-gain": 4
+   }
+  },
+  "exp-minimal-carrier": {
+   "id": "exp-minimal-carrier",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {
+    "energy-gain": 2,
+    "penetration": 3
+   }
+  },
+  "exp-multitask": {
+   "id": "exp-multitask",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 2
+   }
+  },
+  "exp-changing-world": {
+   "id": "exp-changing-world",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.9,
+   "reasons": {
+    "energy-gain": 5,
+    "penetration": 2
+   }
+  },
+  "exp-three-routes": {
+   "id": "exp-three-routes",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 194,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.6,
+   "reasons": {
+    "energy-gain": 3,
+    "penetration": 3
+   }
+  },
+  "exp-procedural": {
+   "id": "exp-procedural",
+   "category": "experimental",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 193,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.7,
+   "reasons": {
+    "energy-gain": 5,
+    "penetration": 2
+   }
+  },
+  "trace-circle": {
+   "id": "trace-circle",
+   "category": "precision",
+   "mounts": 2,
+   "sites": 2,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 199,
+   "genomeValid": 200,
+   "m1": 167,
+   "m2site": 94,
+   "m2body": 94,
+   "ms": 4.5,
+   "reasons": {
+    "penetration": 1
    }
   }
  }

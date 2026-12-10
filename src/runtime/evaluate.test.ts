@@ -91,6 +91,79 @@ describe('evaluateGenome', () => {
     expect(deps.counters.disposed).toBe(1);
   });
 
+  it('maxWallMs holds to within about one step when steps are slow (adaptive clock reads)', () => {
+    let clock = 0;
+    const base = createFakeDeps();
+    const deps = {
+      ...base,
+      createSimulation: (s: Parameters<typeof base.createSimulation>[0], g: Parameters<typeof base.createSimulation>[1], o: Parameters<typeof base.createSimulation>[2]) => {
+        const sim = base.createSimulation(s, g, o);
+        const step = sim.step.bind(sim);
+        sim.step = () => { clock += 50; return step(); }; // 50 ms per physics step
+        return sim;
+      },
+    };
+    const long = fakeSpec({ duration: 100, timestep: 1 / 60, settleTime: 0 });
+    const r = evaluateGenome(deps, long, fakeGenome(1), { seed: 1, maxWallMs: 300 }, { now: () => clock });
+    expect(r.integrity).toContain('timeout');
+    expect(r.simSteps).toBeLessThanOrEqual(7); // 300 ms / 50 ms + the step that crosses the deadline
+    expect(base.counters.disposed).toBe(1);
+  });
+
+  it('fast steps read the clock only every ~WALL_CHECK_MS of work (no per-step overhead)', () => {
+    let clock = 0, reads = 0;
+    const base = createFakeDeps();
+    const deps = {
+      ...base,
+      createSimulation: (s: Parameters<typeof base.createSimulation>[0], g: Parameters<typeof base.createSimulation>[1], o: Parameters<typeof base.createSimulation>[2]) => {
+        const sim = base.createSimulation(s, g, o);
+        const step = sim.step.bind(sim);
+        sim.step = () => { clock += 0.01; return step(); }; // 10 µs per step
+        return sim;
+      },
+    };
+    const long = fakeSpec({ duration: 20, timestep: 1 / 120, settleTime: 0 });
+    const r = evaluateGenome(deps, long, fakeGenome(1), { seed: 1, maxWallMs: 60_000 }, { now: () => { reads++; return clock; } });
+    expect(r.valid).toBe(true);
+    expect(r.simSteps).toBeGreaterThan(2000);
+    expect(reads).toBeLessThan(r.simSteps / 50);
+    // without a wall limit the clock is not read per step at all
+    reads = 0;
+    evaluateGenome(deps, long, fakeGenome(1), { seed: 1 }, { now: () => { reads++; return clock; } });
+    expect(reads).toBeLessThan(10);
+  });
+
+  it('never throws for hostile genome objects (Proxy, throwing getters): well-formed invalid result', () => {
+    const deps = createFakeDeps({ validate: true });
+    const proxy = new Proxy({}, { get() { throw new Error('boom'); } });
+    const getter = { ...fakeGenome(1) } as Record<string, unknown>;
+    Object.defineProperty(getter, 'parts', { get() { throw new Error('getter'); }, enumerable: true });
+    const idGetter = { ...fakeGenome(1) } as Record<string, unknown>;
+    Object.defineProperty(idGetter, 'id', { get() { throw new Error('id'); }, enumerable: true });
+    const fn = { ...fakeGenome(1), parts: [() => 1] } as unknown as Record<string, unknown>;
+    for (const g of [proxy, getter, idGetter, fn]) {
+      let r: ReturnType<typeof evaluateGenome> | undefined;
+      expect(() => { r = evaluateGenome(deps, spec, g as never, { seed: 1, variation: 'all' }); }).not.toThrow();
+      expect(r!.valid).toBe(false);
+      expect(r!.fitness).toBe(DISQUALIFIED_FITNESS);
+      expect(r!.score.disqualified?.id).toBe('runtime:malformed');
+      expect(r!.behavior).toHaveLength(BEHAVIOR_DIMS);
+    }
+    expect(deps.counters.created).toBe(0);
+  });
+
+  it('simulates a frozen plain-data snapshot of the genome (accessors are read once)', () => {
+    const deps = createFakeDeps();
+    let reads = 0;
+    const g = { ...fakeGenome(2) } as Record<string, unknown>;
+    const meta = { x: 2, mode: 'ok' };
+    Object.defineProperty(g, 'meta', { get() { reads++; return reads === 1 ? meta : { x: 99, mode: 'explode' }; }, enumerable: true });
+    const r = evaluateGenome(deps, spec, g as never, { seed: 1 });
+    expect(reads).toBe(1);
+    expect(r.valid).toBe(true);
+    expect(r.score.objectives.x).toBe(2);
+  });
+
   it('passes difficulty and variation through resolveChallenge', () => {
     const deps = createFakeDeps();
     const r = evaluateGenome(deps, spec, fakeGenome(3), { seed: 1, variation: 2, difficulty: 'hard' });

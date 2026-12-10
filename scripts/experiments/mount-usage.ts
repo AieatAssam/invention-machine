@@ -3,6 +3,7 @@
  * mounts, and how often they are valid in real physics.
  *
  *   npx tsx scripts/experiments/mount-usage.ts --label before|after [--n 200] [--ids a,b,c] [--out file.json]
+ *   npx tsx scripts/experiments/mount-usage.ts --label after --files docs/examples/trace-circle.json
  *   npx tsx scripts/experiments/mount-usage.ts --compare [--out file.json]
  *
  * For every mount-bearing challenge of the built-in library (plus a few
@@ -48,7 +49,7 @@ export interface Row {
 const siteOf = (m: MountSpec) => (m.on === 'ground' ? `ground:${m.id}` : `object:${m.on}`);
 const bodyOf = (m: MountSpec) => (m.on === 'ground' ? 'ground' : `object:${m.on}`);
 
-/** Largest number of distinct mount sites / bodies reached by one assembly (parts connected by joints, mounts NOT merged). */
+/** Largest number of distinct mount sites / bodies reached by one kinematic chain (parts linked by joints, gear couplings or rolling contact; mounts NOT merged). */
 export function mountReach(g: Genome, ctx: GenomeContext): { any: boolean; sites: number; bodies: number } {
   const mounts = new Map(ctx.mounts.map((m) => [m.id, m]));
   const parent = new Map<string, string>();
@@ -63,6 +64,16 @@ export function mountReach(g: Genome, ctx: GenomeContext): { any: boolean; sites
       const m = mid ? mounts.get(mid) : undefined;
       if (part && m) mountEdges.push({ part, m });
     }
+  }
+  const join = (x: string, y: string) => { const ra = find(x), rb = find(y); if (ra !== rb) parent.set(ra, rb); };
+  // gear couplings and rolling contact between same-layer round parts also form a kinematic chain
+  const jp = new Map(g.joints.map((j) => [j.id, [j.a, j.b].filter((r): r is { part: string } => 'part' in r).map((r) => r.part)]));
+  for (const c of g.gears) for (const x of jp.get(c.jointA) ?? []) for (const y of jp.get(c.jointB) ?? []) join(x, y);
+  const rad = (p: Genome['parts'][number]) => (p.kind === 'wheel' || p.kind === 'gear' || p.kind === 'weight' ? p.radius : p.kind === 'cam' ? p.baseRadius : 0);
+  const round = g.parts.filter((p) => rad(p) > 0);
+  for (let i = 0; i < round.length; i++) for (let k = i + 1; k < round.length; k++) {
+    const p = round[i], q = round[k];
+    if (p.layer === q.layer && Math.hypot(p.x - q.x, p.y - q.y) <= rad(p) + rad(q) + 0.005) join(p.id, q.id);
   }
   const sites = new Map<string, Set<string>>(), bodies = new Map<string, Set<string>>();
   for (const e of mountEdges) {
@@ -141,7 +152,10 @@ if (has('compare')) { compare(); process.exit(0); }
 
 await realRuntimeDeps.initPhysics();
 const only = flag('ids')?.split(',');
-const specs = ALL_CHALLENGES.filter((c) => (only ? only.includes(c.id) : (c.mounts.length > 0 || REFERENCE_IDS.includes(c.id) || keepOutOf(c) > 0)));
+/** Extra challenge JSON files (e.g. docs/examples/trace-circle.json, whose pen is an object mount). */
+const files = flag('files')?.split(',') ?? [];
+const extra: ChallengeSpec[] = files.flatMap((f) => { const j = JSON.parse(readFileSync(f, 'utf8')); return (j.challenges ?? [j]) as ChallengeSpec[]; });
+const specs = files.length ? extra : ALL_CHALLENGES.filter((c) => (only ? only.includes(c.id) : (c.mounts.length > 0 || REFERENCE_IDS.includes(c.id) || keepOutOf(c) > 0)));
 function keepOutOf(c: ChallengeSpec): number {
   try { return genomeContextFor(c).keepOut?.length ?? 0; } catch { return 0; }
 }

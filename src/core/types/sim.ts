@@ -71,7 +71,11 @@ export type MachineMeasure =
   | 'activeMotors'
   | 'peakJointForce'   // largest joint reaction force so far (N)
   | 'groundContacts'   // number of machine parts touching terrain
-  | 'maxPenetration';  // deepest interpenetration seen (m)
+  | 'maxPenetration'   // deepest interpenetration seen (m)
+  /** Cumulative net mechanical work done by challenge world-joint drives in scored time (J; loads excluded). */
+  | 'driveWork'
+  /** Current mechanical power of challenge world-joint drives (W; negative when the machine back-drives them). */
+  | 'drivePower';
 
 /** Consumes the probe each step and produces the final score. Implemented in src/challenge. */
 export interface ObjectiveTracker {

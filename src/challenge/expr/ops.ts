@@ -49,6 +49,7 @@ export const MACHINE_MEASURES = [
   'energyUsed', 'workDone', 'power', 'peakPower', 'kineticEnergy', 'potentialEnergy', 'elasticEnergy',
   'maxSpeed', 'maxAcceleration', 'comX', 'comY', 'comVx', 'comVy', 'minX', 'maxX', 'minY', 'maxY',
   'uprightness', 'brokenJoints', 'activeMotors', 'peakJointForce', 'groundContacts', 'maxPenetration',
+  'driveWork', 'drivePower',
 ] as const satisfies readonly MachineMeasure[];
 // Compile-time exhaustiveness: every MachineMeasure must be listed.
 type _MissingMeasure = Exclude<MachineMeasure, (typeof MACHINE_MEASURES)[number]>;

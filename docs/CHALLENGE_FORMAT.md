@@ -459,3 +459,33 @@ Before the JSON, list the exploits you guarded against (as plain text).
 ```
 
 Common mistakes the validator will catch (and the fix it suggests): clockwise polygons, `"ref": "crate"` instead of `"object:crate"`, a number where a boolean is expected (`"success": 1`), sub-expressions outside `args`, `"maximise"` spelling, ids with dots or spaces, materials not defined, timesteps other than 1/60, 1/120, 1/240, and arrays expected but objects given.
+
+## 18. Authoring pitfalls (mounts, envelope edges, scenery)
+
+How the genome operators (src/genome) treat mounts and scenery, so challenge authors know what random
+(generation-0) machines can and cannot reach:
+
+- **Mounts on or near the envelope edge are usable.** A joint onto a mount may carry an anchor offset of up to
+  0.05 m from the mount point (`MOUNT_ANCHOR_TOLERANCE`). Random generation and repair use this to pull the
+  attachment point 12 mm inside the envelope (`mountAnchor`), and parts anchored there are slid / slimmed inward
+  while keeping the joint point fixed. Only the PARTS must start inside the envelope (physics allows ±1 mm); the
+  mount itself may sit on the boundary or up to ≈ 0.04 m outside it. A mount farther outside than that is never
+  used — keep mounts within a few centimetres of the envelope.
+- **Mounts must be reachable.** Object mounts are used only when the object's pose is known (the runtime passes
+  `objectPoses`); a mount whose `allowedJoints` excludes every `build.allowedJoints` kind, or with `capacity: 0`,
+  is ignored. Hubs that accept only `weld` (e.g. the transmission `shaft()` kit) can still be connected through
+  welded wheels / cranks; add a `revolute` pin mount when a linkage is intended.
+- **Connecting two mounts is a generated topology.** About half of the random machines in a challenge with two or
+  more usable mount sites start from a randomised chain between two of them (single link, dyad / crank + rod,
+  four-bar on both mounts, gear or friction-wheel pair, arch or truss). Pairs farther apart than ≈ 4 × 6 m, or
+  needing more parts than `limits.maxParts` allows (a truss needs 3k − 1 members), are not attempted.
+- **Scenery inside the envelope is allowed but costs validity.** The runtime gives genome operators the AABBs of
+  terrain and machine-colliding objects that touch the envelope (`GenomeContext.keepOut`, ≤ 64 boxes). Random
+  generation and repair move parts (or the whole free machine) out of them and drop free parts that cannot be
+  moved; validation reports a `scenery-overlap` warning. Physics rejects a part that starts deeper than
+  max(1 cm, 20 % of its smallest dimension) inside terrain/objects. Because keep-out boxes are axis-aligned boxes,
+  sloped or round scenery inside the envelope blocks more space than it occupies — prefer envelopes whose
+  scenery is flat ground along an edge, and keep thin envelopes at least ~0.3 m in their smaller side.
+- **Joints onto object mounts are the legitimate exception**: a part attached at a mount on an object may touch
+  that object, but must not start embedded deeper than the physics limit above — put object mounts on the
+  object's surface, not deep inside it.

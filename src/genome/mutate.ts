@@ -12,6 +12,7 @@ import {
   convertJoint, ensureConnected, nearestAttachment, regularPolygon, removePartById, repair, similarPartKinds, swapPartKind,
 } from './repair';
 import { addRandomModule, attachPrimitive, pickJointKind, usableMounts } from './random';
+import { MOUNT_OPERATORS } from './mountOps'; // mount-operator registration hook
 import {
   type GenomeContextExt, allIds, cloneGenome, contentKey, effectiveLimits, freshId, isCoincident, isMountRef, isPartRef,
   motorCount, mountMap, partComponents, partMap, stampLineage,
@@ -622,6 +623,8 @@ export const PARAMETER_OPERATORS: Record<string, RawOp> = {
 export const TOPOLOGY_OPERATORS: Record<string, RawOp> = {
   addPart, addModule, removePart, splitBeam, addJoint, removeJoint, changeJointKind, toggleMotor, rewireJoint,
   duplicateSubassembly, mirror, addSensorController, changeLayer, swapPartKind: swapKind,
+  // ── mount operators (owned by src/genome/mountOps.ts; registration hook only) ──
+  ...MOUNT_OPERATORS,
 };
 const ALL_OPS: Record<string, RawOp> = { ...PARAMETER_OPERATORS, ...TOPOLOGY_OPERATORS };
 

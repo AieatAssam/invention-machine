@@ -208,12 +208,18 @@ describe('resource exhaustion by valid challenges', () => {
   // DEFECT (medium): EvalOptions.maxWallMs is only checked every `yieldEvery` (128) steps, so one evaluation
   // overruns its wall budget by up to 128 × (step cost). With a valid heavy challenge (~50 ms/step) a
   // 300 ms budget is overrun by seconds; with the nested-aggregation challenge above by minutes.
-  it.fails('maxWallMs is honoured to within ~1 s even for expensive steps', () => {
-    const spec = maxSpec(2, 16); // ≈ 50 ms per step, valid
+  // FIXED (D4): evaluate() now checks the wall clock adaptively (every step once a step costs > ~4 ms).
+  // Fixture rebuilt: maxSpec(2, 16) is now rejected by CHALLENGE_LIMITS.maxExprCost, so the heaviest
+  // challenge that still validates (maxSpec(1): 120 objects × 8 shapes, 26 × 400-point polylines, 16 rules) is used.
+  it('maxWallMs is honoured to within ~1 s even for expensive steps', () => {
+    const spec = maxSpec(1, 16); // heavy, valid
     expect(validateChallenge(spec).ok).toBe(true);
     const [r, ms] = timed(() => evalG(spec, genome([plate('p', 0, 0, 0.4, 0.4)]), { maxWallMs: 300 }));
     expect(r.integrity).toContain('timeout');
     expect(ms).toBeLessThan(1300);
+    // The heaviest valid challenge costs only a few ms per step on desktop, so also require the overrun to
+    // be a handful of steps rather than up to 128 (the old fixed cadence overran by ≈ 0.2–0.5 s here).
+    expect(ms).toBeLessThan(420);
   });
 
   // FIXED (D15, was low): the 512 KiB per-challenge limit was only enforced on raw text; inside a pack (8 MiB) or

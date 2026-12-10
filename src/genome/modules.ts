@@ -15,8 +15,9 @@ import type { ModuleKind } from './library';
 import { MODULE_KINDS } from './library';
 import { add, clamp, dist, rot, sub, toLocal, toWorld } from './math';
 import { repair } from './repair';
+import { buildScale, mountAnchorAt } from './mountGeom';
 import {
-  type GenomeContextExt, allIds, cloneGenome, contextScale, effectiveLimits, freshId, isPartRef, motorCount, mountAllows,
+  type GenomeContextExt, allIds, cloneGenome, effectiveLimits, freshId, isPartRef, motorCount, mountAllows,
   mountBuildPos, mountMap, partMap, springCount, stampLineage,
 } from './util';
 
@@ -60,7 +61,7 @@ export class Draft {
   constructor(readonly g: Genome, readonly ctx: GenomeContextExt, readonly rng: Rng, kind: ModuleKind, readonly opts: ModuleOptions = {}) {
     this.used = allIds(g);
     this.res = { kind, parts: [], joints: [], gears: [], sensors: [], controllers: [] };
-    this.s = clamp(opts.scale ?? contextScale(ctx), 0.05, MAX_DIM / 2);
+    this.s = clamp(opts.scale ?? buildScale(ctx), 0.05, MAX_DIM / 2);
     this.angle = opts.angle ?? 0;
     this.at = opts.at ?? (opts.host ? this.hostPoint(opts.host) : null) ?? envelopeCentre(ctx);
   }
@@ -105,7 +106,8 @@ export class Draft {
   /** Local anchor on a body for a build-frame point. */
   anchorOn(ref: BodyRef, w: Vec2): Vec2 {
     if (isPartRef(ref)) { const p = partMap(this.g).get(ref.part); return p ? toLocal(p, w) : { x: 0, y: 0 }; }
-    return { x: 0, y: 0 };
+    const m = mountMap(this.ctx).get(ref.mount);
+    return m ? mountAnchorAt(this.ctx, m, w) : { x: 0, y: 0 };
   }
   /** Joint whose two anchors coincide at build-frame point w. */
   joint(kind: 'revolute' | 'weld' | 'prismatic', a: BodyRef, b: BodyRef, w: Vec2, extra: Record<string, unknown> = {}): JointGene {

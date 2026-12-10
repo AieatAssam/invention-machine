@@ -53,3 +53,10 @@ export { randomGenome } from './random';
 export { mutate, applyOperator, mutationOperators, PARAMETER_OPERATORS, TOPOLOGY_OPERATORS } from './mutate';
 export { crossover, sameTopology, sharedFraction } from './crossover';
 export { genomeDistance } from './distance';
+// mount-aware constructions & operators
+export {
+  MOUNT_OPERATORS, BRIDGE_KINDS, applyMountOperator, attachToMount, bridgeMounts, detachMount, swapMount, buildBridge, bridgeRandomPair,
+  mountPairs, mountReach, mountComponents, mountSiteKey,
+} from './mountOps';
+export type { BridgeKind } from './mountOps';
+export { mountAnchor, usableMountsFor, buildScale, sceneryViolations, sceneryLimit, MOUNT_INSET } from './mountGeom';

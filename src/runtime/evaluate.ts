@@ -23,6 +23,13 @@ export interface EvalEnv {
   yieldEvery?: number;
 }
 
+/**
+ * Wall-clock checks against `maxWallMs` are time-based: the clock is read about every
+ * WALL_CHECK_MS of measured work (every step when steps are slow, at most every
+ * `yieldEvery` steps when they are fast), so the limit holds to within one step + this.
+ */
+export const WALL_CHECK_MS = 4;
+
 /** Target replay frame rate when recordStride is not given. */
 export const DEFAULT_RECORD_FPS = 30;
 /** Joint state is recorded in replays only while it stays below this many floats. */
@@ -41,12 +48,20 @@ export function emptyPhysical(): PhysicalSummary {
   };
 }
 
+/** genome.id without trusting the object (hostile accessors / proxies never throw out of here). */
+function safeGenomeId(genome: unknown): string {
+  try {
+    const id = genome && typeof genome === 'object' ? (genome as { id?: unknown }).id : undefined;
+    return typeof id === 'string' ? id : '';
+  } catch { return ''; }
+}
+
 export function invalidResult(
   genome: Pick<Genome, 'id'> | null | undefined, challengeId: string, flags: IntegrityFlag[],
   reason: { id: string; label: string }, extra?: Partial<Pick<EvalResult, 'simSteps' | 'simTime' | 'wallMs'>>,
 ): EvalResult {
   return {
-    genomeId: (genome && typeof genome.id === 'string') ? genome.id : '',
+    genomeId: safeGenomeId(genome),
     challengeId,
     valid: false,
     integrity: flags.length ? [...flags] : ['invalid-genome'],
@@ -93,7 +108,9 @@ function cleanBehavior(b: unknown): number[] {
   return out;
 }
 
-const errMsg = (e: unknown): string => (e instanceof Error ? e.message : String(e)).slice(0, 300);
+const errMsg = (e: unknown): string => {
+  try { return String(e instanceof Error ? e.message : e).slice(0, 300); } catch { return 'unprintable error'; }
+};
 
 // ───────────────────────────── resolve cache ─────────────────────────────
 
@@ -218,6 +235,10 @@ function* runVariation(c: VariationCtx, variationIndex: number, record: boolean)
     let scoredIndex = 0;
     let dq: string | null = null;
     let timedOut = false;
+    // Adaptive wall-clock cadence (D4): read the clock after `checkIn` steps, chosen from the measured
+    // cost per step so that ≈ WALL_CHECK_MS of work separates two reads (1 step when steps are slow).
+    const limited = Number.isFinite(c.deadline);
+    let checkIn = 1, lastCheckT = c.now(), lastCheckSteps = 0;
     while (!sim.done) {
       const ok = sim.step();
       steps++;
@@ -229,10 +250,15 @@ function* runVariation(c: VariationCtx, variationIndex: number, record: boolean)
         if (dq) break;
       }
       if (!ok || steps >= maxSteps) break;
-      if (steps % c.yieldEvery === 0) {
-        if (c.now() > c.deadline) { timedOut = true; break; }
-        yield steps;
+      if (limited && --checkIn <= 0) {
+        const tNow = c.now();
+        if (tNow > c.deadline) { timedOut = true; break; }
+        const perStep = (tNow - lastCheckT) / Math.max(1, steps - lastCheckSteps);
+        const budget = Math.min(WALL_CHECK_MS, 0.25 * (c.deadline - tNow));
+        checkIn = perStep > 0 ? Math.max(1, Math.min(c.yieldEvery, Math.floor(budget / perStep))) : c.yieldEvery;
+        lastCheckT = tNow; lastCheckSteps = steps;
       }
+      if (steps % c.yieldEvery === 0) yield steps;
     }
 
     for (const f of sim.integrity) flags.add(f);
@@ -368,10 +394,21 @@ export function* evaluateGenomeSteps(
 ): Generator<number, EvalResult, void> {
   const now = env.now ?? defaultNow;
   const t0 = now();
-  const challengeId = spec && typeof spec.id === 'string' ? spec.id : '';
-  if (!genome || typeof genome !== 'object' || !Array.isArray(genome.parts) || !Array.isArray(genome.joints)) {
-    return invalidResult(genome, challengeId, ['invalid-genome'], { id: 'runtime:malformed', label: 'Malformed genome' });
+  let challengeId = '';
+  try { challengeId = spec && typeof spec.id === 'string' ? spec.id : ''; } catch { /* hostile spec object */ }
+  // D14: never trust the genome object itself. A plain-data snapshot (structured clone) evaluates every
+  // accessor exactly once, here, inside a try: Proxies / throwing getters become a well-formed invalid
+  // result, and the genome cannot change under the simulation.
+  let snapshot: Genome;
+  try {
+    snapshot = cloneGenome(genome);
+    if (!snapshot || typeof snapshot !== 'object' || !Array.isArray(snapshot.parts) || !Array.isArray(snapshot.joints)) {
+      return invalidResult(snapshot, challengeId, ['invalid-genome'], { id: 'runtime:malformed', label: 'Malformed genome' });
+    }
+  } catch (e) {
+    return invalidResult(null, challengeId, ['invalid-genome'], { id: 'runtime:malformed', label: `Malformed genome: ${errMsg(e)}` });
   }
+  genome = snapshot;
   const ctx: VariationCtx = {
     deps, spec, genome, opts, now,
     deadline: opts.maxWallMs != null && opts.maxWallMs > 0 ? t0 + opts.maxWallMs : Infinity,
@@ -417,6 +454,13 @@ export function* evaluateGenomeSteps(
   }
   const agg = aggregateResults(results);
   return results.length > 1 ? { ...agg, wallMs: now() - t0 } : agg;
+}
+
+/** Plain-data copy of a genome (accessors evaluated once; Proxies / functions / throwing getters throw here). */
+function cloneGenome(g: unknown): Genome {
+  if (!g || typeof g !== 'object') return g as Genome;
+  if (typeof structuredClone === 'function') return structuredClone(g) as Genome;
+  return JSON.parse(JSON.stringify(g)) as Genome;
 }
 
 function safeValidate(deps: EvalDeps, genome: Genome, resolved: ChallengeSpec): EvalResult | null {

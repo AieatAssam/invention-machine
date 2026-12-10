@@ -57,7 +57,14 @@ interface BodyRec {
   touchOthers: number[]; touchForces: number[]; touchStamp: number;
 }
 
-interface MotorRec { mode: 0 | 1; tauMax: number; wMax: number; ctrl: number; disabled: boolean; tau: number; qStart: number; power: number; integ: number; tauPrev: number; qdPrev: number; inv: number }
+interface MotorRec {
+  mode: 0 | 1; tauMax: number; wMax: number; ctrl: number; disabled: boolean; tau: number; qStart: number; power: number; integ: number; inv: number;
+  /**
+   * Power prediction state: joint speed at the start of the step, torque applied, predicted Δq̇ from all of the
+   * step's impulses (coupled model) and last step's unexplained Δq̇ under the coupled and the free-joint model.
+   */
+  qd0: number; tauApplied: number; aApplied: number; resid: number; residFree: number;
+}
 
 interface JointRec {
   id: string; source: 'machine' | 'world'; kind: JointKind;
@@ -65,6 +72,8 @@ interface JointRec {
   ax: number; ay: number; bx: number; by: number;
   axisX: number; axisY: number; delta: number;
   handle: ImpulseJoint | null; broken: boolean; breakForce: number;
+  /** rigid distance joints: the light link body that carries the two-sided (push AND pull) constraint */
+  link: RAPIER_NS.RigidBody | null;
   limited: boolean; lo: number; hi: number;
   q: number; qd: number; raw: number;
   stiffness: number; damping: number; rest: number; length: number; rope: boolean;
@@ -72,13 +81,25 @@ interface JointRec {
   drive: { speed: number; maxTorque: number; on: number; off: number } | null;
   load: { viscous: number; coulomb: number } | null;
   driveTau: number; qStartDrive: number; driveState: { integ: number; inv: number };
+  /** the drive (servo) part of driveTau, without the passive load */
+  driveOnlyTau: number;
   reaction: number; reactionPrev: number; violSteps: number;
   sceneIndex: number;
   /** Edge in the reaction graph (rigid constraint with unknown force). */
   edge: boolean;
+  /**
+   * Lock group (index into PhysicsSimulation.lockGroups) when this joint belongs to a set of machine
+   * joints between the same two bodies that together remove all relative motion; -1 otherwise.
+   */
+  group: number;
+  /** Relative motion is locked by the other joints of its group: its motor is inactive. */
+  locked: boolean;
 }
 
-interface GearRec { ja: number; jb: number; ratio: number; phi0: number }
+/** Joints between one pair of bodies that together lock it rigidly. */
+interface LockGroup { members: number[] }
+
+interface GearRec { ja: number; jb: number; ratio: number; phi0: number; lam: number; inLoop: boolean }
 
 type SensorRec =
   | { kind: 'contact'; body: number }
@@ -99,6 +120,11 @@ export class PhysicsSimulation implements Simulation {
   readonly probe: WorldProbe;
   /** Why the genome was rejected (when integrity contains 'invalid-genome'). */
   invalidReason: string | null = null;
+  /**
+   * Non-fatal build notes about the machine (e.g. joints that lock each other and were merged into one
+   * rigid connection, motors on locked joints, kinematically inconsistent gear loops).
+   */
+  readonly warnings: string[] = [];
 
   private R: R;
   private world: World;
@@ -133,6 +159,17 @@ export class PhysicsSimulation implements Simulation {
   private machineJointsById: number[] = [];
   private motorsById: number[] = [];
   private gears: GearRec[] = [];
+  private lockGroups: LockGroup[] = [];
+  // gear solver scratch (12 = 4 bodies × 3 DOF per gear)
+  private gearG = new Float64Array(0); private gearGp = new Float64Array(0); private gearSlot = new Int32Array(0);
+  private gearK = new Float64Array(0); private gearC0 = new Float64Array(0); private gearCx = new Float64Array(0);
+  private gearRows = new Float64Array(4 * 12);
+  private gearsPrepared = false; private gearsSolved = false;
+  // per-motor projected joint-speed rows (power prediction), impulse snapshot for re-actuation
+  private motG = new Float64Array(0); private motGp = new Float64Array(0); private motSlot = new Int32Array(0);
+  private motorRowsReady = false;
+  private snx = new Float64Array(0); private sny = new Float64Array(0); private sna = new Float64Array(0);
+  private gdw = new Float64Array(0);
   private sensors: SensorRec[] = [];
   private sensorIds: string[] = [];
   private controllers: CompiledController[] = [];
@@ -178,12 +215,17 @@ export class PhysicsSimulation implements Simulation {
   private energyBudget = Infinity;
   private preloadEnergy = 0;
   private powerScale = 1;
+  /** ≥ 1: recent worst ratio of measured to predicted actuator power (prediction-error safety factor). */
+  private powerTrust = 1;
+  /** Actuator power predicted for the step being simulated (at the applied scale). */
+  private pPred = 0;
   private cutOut = false;
   private brokenJoints = 0;
 
   // measures
   private energyUsed = 0; private workDone = 0; private power = 0; private peakPower = 0;
   private maxSpeed = 0; private maxAccel = 0; private peakJointForce = 0; private maxPenetration = 0;
+  private driveWork = 0; private drivePower = 0;
   private groundContacts = 0;
   private comX = 0; private comY = 0; private comVx = 0; private comVy = 0;
   private prevComVx = 0; private prevComVy = 0;
@@ -196,6 +238,14 @@ export class PhysicsSimulation implements Simulation {
 
   // energy monitor
   private eAllowed = 0; private eInputs = 0; private eScaleBase = 0; private eSteps = 0;
+  // windowed energy monitor: ring buffer of (step, excess, inputs) kept as a monotone deque on excess
+  private wStep = new Int32Array(0); private wExcess = new Float64Array(0); private wInputs = new Float64Array(0);
+  private wKe = new Float64Array(0);
+  private wHead = 0; private wLen = 0; private wSteps = 0; private wWindow = 1;
+  private rStep = new Int32Array(0); private rExcess = new Float64Array(0); private rInputs = new Float64Array(0); private rKe = new Float64Array(0);
+  private rHead = 0; private rLen = 0; private dipSteps = 2;
+  /** Kinetic energy of all dynamic bodies at the last totalEnergy() call. */
+  private lastKE = 0;
   private jointViolSteps = 0;
 
   // scratch
@@ -293,6 +343,12 @@ export class PhysicsSimulation implements Simulation {
     let mg = 0; for (let b = 0; b < this.bodies.length; b++) if (this.isDyn(b)) mg += this.m[b];
     this.eScaleBase = Math.abs(e0) + mg * Math.hypot(this.gx, this.gy) * K.ENERGY_HEIGHT_SCALE;
     this.objEnergy0 = this.objectsEnergy();
+    this.wWindow = Math.max(K.ENERGY_STEPS + 1, Math.round(K.ENERGY_WINDOW / this.dt));
+    this.wStep = new Int32Array(this.wWindow + 2); this.wExcess = new Float64Array(this.wWindow + 2); this.wInputs = new Float64Array(this.wWindow + 2);
+    this.wKe = new Float64Array(this.wWindow + 2);
+    this.dipSteps = Math.max(2, Math.round(K.ENERGY_DIP_TIME / this.dt));
+    const rn = this.dipSteps + 2;
+    this.rStep = new Int32Array(rn); this.rExcess = new Float64Array(rn); this.rInputs = new Float64Array(rn); this.rKe = new Float64Array(rn);
     if (this.settleSteps === 0) this.comAtScoreStart = { x: this.comX, y: this.comY };
     this.pendingInvalid = invalid;
   }
@@ -310,17 +366,19 @@ export class PhysicsSimulation implements Simulation {
     const t = this.time; // scored time at the start of this step
     const scored = t >= -1e-12;
     for (let b = 0; b < this.bodies.length; b++) { this.ix[b] = 0; this.iy[b] = 0; this.ia[b] = 0; this.skipCheck[b] = 0; }
+    this.gearsPrepared = false; this.gearsSolved = false; this.motorRowsReady = false;
 
     if (scored) this.processEvents(t);
     this.driveKinematics(t + dt);
     this.applyEnvironment(t);
+    this.applyWorldJointEfforts(t, scored);
     if (scored) {
       this.evalSensors();
       evalControllers(this.controllers, t, dt, this.sensorValues, this.ctrlValues, this.ctrlLatch);
       this.applyMotors();
     }
-    this.applyWorldJointEfforts(t, scored);
-    this.applyGears();
+    if (!this.gearsSolved) this.applyGears();
+    this.trackMotors();
     this.flushImpulses();
 
     this.world.step();
@@ -482,6 +540,15 @@ export class PhysicsSimulation implements Simulation {
     return out;
   }
 
+  /**
+   * Contact friction is the GEOMETRIC MEAN √(μa·μb) of the two surfaces (Rapier has no such rule: every
+   * collider stores √μ and uses the Multiply rule). Unlike the default average, a slippery surface stays
+   * slippery under a grippy part (0.03 vs 2 → 0.24, not 1.0), while typical 0.5–1 pairs barely change.
+   */
+  private setFriction(d: RAPIER_NS.ColliderDesc, mu: number): RAPIER_NS.ColliderDesc {
+    return d.setFriction(Math.sqrt(Math.max(0, mu))).setFrictionCombineRule(this.R.CoefficientCombineRule.Multiply);
+  }
+
   private buildTerrain(): void {
     for (const t of this.spec.terrain ?? []) {
       const pose: Pose = { x: num(t.pose?.x), y: num(t.pose?.y), angle: num(t.pose?.angle) };
@@ -490,7 +557,7 @@ export class PhysicsSimulation implements Simulation {
       const box = [Infinity, Infinity, -Infinity, -Infinity];
       accumulateAabb(o.polys, o.circles, pose.x, pose.y, pose.angle, box);
       for (const d of this.shapeDescs(t.shape, pose)) {
-        d.setFriction(mat.friction).setRestitution(mat.restitution).setDensity(0)
+        this.setFriction(d, mat.friction).setRestitution(mat.restitution).setDensity(0)
           .setCollisionGroups(K.groups(K.ENV_BIT, 0xffff));
         const c = this.world.createCollider(d, this.anchorBody);
         this.colliderOwner.set(c.handle, TERRAIN);
@@ -538,7 +605,7 @@ export class PhysicsSimulation implements Simulation {
       };
       for (const s of shapes) {
         for (const d of this.shapeDescs(s, null)) {
-          d.setFriction(mat.friction).setRestitution(mat.restitution).setDensity(density).setSensor(sensor)
+          this.setFriction(d, mat.friction).setRestitution(mat.restitution).setDensity(density).setSensor(sensor)
             .setCollisionGroups(noMachine ? K.groups(K.NOMACHINE_BIT, K.ENV_BIT | K.NOMACHINE_BIT) : K.groups(K.ENV_BIT, 0xffff));
           if (sensor) d.setActiveCollisionTypes(R.ActiveCollisionTypes.ALL);
           const c = this.world.createCollider(d, rb);
@@ -642,11 +709,11 @@ export class PhysicsSimulation implements Simulation {
     return {
       id, source, kind, a, b,
       ax: num(anchorA?.x), ay: num(anchorA?.y), bx: num(anchorB?.x), by: num(anchorB?.y),
-      axisX: 1, axisY: 0, delta: 0, handle: null, broken: false, breakForce: Infinity,
+      axisX: 1, axisY: 0, delta: 0, handle: null, link: null, broken: false, breakForce: Infinity,
       limited: false, lo: 0, hi: 0, q: 0, qd: 0, raw: 0,
       stiffness: 0, damping: 0, rest: 0, length: 0, rope: false,
-      motor: null, drive: null, load: null, driveTau: 0, qStartDrive: 0, driveState: { integ: 0, inv: 0 },
-      reaction: 0, reactionPrev: 0, violSteps: 0, sceneIndex: 0, edge: kind !== 'spring',
+      motor: null, drive: null, load: null, driveTau: 0, driveOnlyTau: 0, qStartDrive: 0, driveState: { integ: 0, inv: 0 },
+      reaction: 0, reactionPrev: 0, violSteps: 0, sceneIndex: 0, edge: kind !== 'spring', group: -1, locked: false,
     };
   }
 
@@ -666,6 +733,124 @@ export class PhysicsSimulation implements Simulation {
 
   private angleOf(b: number): number { return b === ANCHOR ? 0 : this.pa[b]; }
 
+  /** Revolute / weld / prismatic anchors are made coincident at build: a static side is authoritative, else body A. */
+  private coincideAnchors(j: JointRec): void {
+    if (!(j.kind === 'revolute' || j.kind === 'weld' || j.kind === 'prismatic')) return;
+    const A = this.vecA, B = this.vecB;
+    this.anchorWorld(j.a, j.ax, j.ay, A);
+    this.anchorWorld(j.b, j.bx, j.by, B);
+    if (Math.hypot(A.x - B.x, A.y - B.y) <= 1e-6) return;
+    if (j.b !== ANCHOR && this.bodies[j.b].type === 'dynamic') { const l = this.toLocal(j.b, A.x, A.y); j.bx = l.x; j.by = l.y; }
+    else { const l = this.toLocal(j.a, B.x, B.y); j.ax = l.x; j.ay = l.y; }
+  }
+
+  /**
+   * Redundant joint sets. Joints between the same two bodies that together remove all relative motion
+   * (a weld plus anything, two pins at distinct points, pin + slider, two non-parallel sliders, pin or
+   * slider + rigid rod not through the pin) are physically ONE rigid connection. A motor on such a joint
+   * cannot move it and can do no work; left active it only fights the other constraints with up to its
+   * stall torque, and the solver's residual converts that into energy (an energy pump that keeps running
+   * after the motors are cut). Motors on locked joints are therefore inactive (reported in `warnings`).
+   * The constraints themselves are consistent (anchors / built lengths) and are kept as they are.
+   */
+  private analyseLocks(idx: number[]): void {
+    const pairs = new Map<string, number[]>();
+    for (const ji of idx) {
+      const j = this.joints[ji];
+      if (j.kind === 'spring' || (j.kind === 'distance' && j.rope)) continue;
+      const key = j.a < j.b ? `${j.a},${j.b}` : `${j.b},${j.a}`;
+      const l = pairs.get(key);
+      if (l) l.push(ji); else pairs.set(key, [ji]);
+    }
+    for (const list of pairs.values()) {
+      if (list.length < 2 || !this.pairLocked(list)) continue;
+      const gi = this.lockGroups.length;
+      this.lockGroups.push({ members: list });
+      for (const ji of list) { this.joints[ji].group = gi; this.joints[ji].locked = true; }
+      const motors = list.filter((ji) => this.joints[ji].motor).map((ji) => this.joints[ji].id);
+      if (motors.length) {
+        this.warnings.push(`joints ${list.map((ji) => this.joints[ji].id).join(', ')} lock the same two bodies together: ` +
+          `the motor on ${motors.join(', ')} cannot move and is inactive`);
+      }
+    }
+  }
+
+  /** Do these joints (all between the same two bodies) remove every relative degree of freedom? */
+  private pairLocked(list: number[]): boolean {
+    const TOL = 1e-3;
+    const A = this.vecA, B = this.vecB;
+    const pins: number[] = [], sliders: number[] = [], rods: number[] = [];
+    for (const ji of list) {
+      const j = this.joints[ji];
+      if (j.broken) continue;
+      if (j.kind === 'weld') return true;
+      this.anchorWorld(j.a, j.ax, j.ay, A);
+      if (j.kind === 'revolute') pins.push(A.x, A.y);
+      else if (j.kind === 'prismatic') {
+        const ang = this.angleOf(j.a), c = Math.cos(ang), s = Math.sin(ang);
+        sliders.push(c * j.axisX - s * j.axisY, s * j.axisX + c * j.axisY);
+      } else if (j.kind === 'distance' && !j.rope) {
+        this.anchorWorld(j.b, j.bx, j.by, B);
+        rods.push(A.x, A.y, B.x, B.y);
+      }
+    }
+    for (let i = 0; i < pins.length; i += 2) for (let k = i + 2; k < pins.length; k += 2) {
+      if (Math.hypot(pins[i] - pins[k], pins[i + 1] - pins[k + 1]) > TOL) return true;
+    }
+    if (pins.length && sliders.length) return true;
+    for (let i = 0; i < sliders.length; i += 2) for (let k = i + 2; k < sliders.length; k += 2) {
+      if (Math.abs(sliders[i] * sliders[k + 1] - sliders[i + 1] * sliders[k]) > TOL) return true;
+    }
+    for (let r = 0; r < rods.length; r += 4) {
+      const ax = rods[r], ay = rods[r + 1], bx = rods[r + 2], by = rods[r + 3];
+      if (sliders.length && Math.hypot(bx - ax, by - ay) > TOL) return true;
+      for (let i = 0; i < pins.length; i += 2) {
+        if (Math.hypot(ax - pins[i], ay - pins[i + 1]) > TOL && Math.hypot(bx - pins[i], by - pins[i + 1]) > TOL) return true;
+      }
+    }
+    return false;
+  }
+
+  /** A joint of a lock group broke: the survivors may be free to move again (their motors re-activate). */
+  private relock(gi: number): void {
+    const g = this.lockGroups[gi];
+    g.members = g.members.filter((ji) => !this.joints[ji].broken);
+    const still = g.members.length >= 2 && this.pairLocked(g.members);
+    for (const ji of g.members) this.joints[ji].locked = still;
+  }
+
+  /**
+   * Gear couplings form a graph over revolute joints; ω_B = r·ω_A along every edge. A cycle whose ratios
+   * do not multiply to 1 is kinematically inconsistent: the train jams (the passive coupling then just
+   * brakes the joints involved). Such gears are reported in `warnings`.
+   */
+  private checkGearLoops(genes: { id?: unknown }[]): void {
+    const n = this.joints.length;
+    const parent = new Int32Array(n).map((_, i) => i);
+    const logr = new Float64Array(n); // log|ω_j / ω_root|
+    const sgn = new Float64Array(n).fill(1);
+    const find = (x: number): number => {
+      let root = x, l = 0, s = 1;
+      while (parent[root] !== root) { l += logr[root]; s *= sgn[root]; root = parent[root]; }
+      // path compression
+      let cur = x, cl = l, cs = s;
+      while (parent[cur] !== cur) { const nx = parent[cur], nl = cl - logr[cur], ns = cs * sgn[cur]; parent[cur] = root; logr[cur] = cl; sgn[cur] = cs; cur = nx; cl = nl; cs = ns; }
+      return root;
+    };
+    this.gears.forEach((g, gi) => {
+      const ra = find(g.ja), rb = find(g.jb);
+      // after find(), logr / sgn of a node are relative to its root
+      const la = logr[g.ja], lb = logr[g.jb], sa = sgn[g.ja], sb = sgn[g.jb];
+      const lr = Math.log(Math.abs(g.ratio)), sr = Math.sign(g.ratio);
+      if (ra !== rb) { parent[rb] = ra; logr[rb] = la + lr - lb; sgn[rb] = sa * sr * sb; return; }
+      if (Math.abs(lb - la - lr) > 1e-6 || sb !== sa * sr) {
+        g.inLoop = true;
+        const id = genes[gi] && typeof genes[gi].id === 'string' ? genes[gi].id : `#${gi}`;
+        this.warnings.push(`gear ${id} closes a loop whose ratios do not multiply to 1: the gear train is jammed`);
+      }
+    });
+  }
+
   /**
    * Create the Rapier joint for a record. Joint coordinates are measured from
    * the built configuration: revolute angle 0 and prismatic slide 0 as built.
@@ -673,14 +858,9 @@ export class PhysicsSimulation implements Simulation {
   private createRapierJoint(j: JointRec, contactsOff: boolean): void {
     const R = this.R;
     const A = this.vecA, B = this.vecB;
+    this.coincideAnchors(j);
     this.anchorWorld(j.a, j.ax, j.ay, A);
     this.anchorWorld(j.b, j.bx, j.by, B);
-    const rigidPoint = j.kind === 'revolute' || j.kind === 'weld' || j.kind === 'prismatic';
-    if (rigidPoint && Math.hypot(A.x - B.x, A.y - B.y) > 1e-6) {
-      // Make the anchors coincide: a static side is authoritative, else body A.
-      if (j.b !== ANCHOR && this.bodies[j.b].type === 'dynamic') { const l = this.toLocal(j.b, A.x, A.y); j.bx = l.x; j.by = l.y; }
-      else { const l = this.toLocal(j.a, B.x, B.y); j.ax = l.x; j.ay = l.y; }
-    }
     j.delta = this.angleOf(j.b) - this.angleOf(j.a);
     const a1 = { x: j.ax, y: j.ay }, a2 = { x: j.bx, y: j.by };
     let jd: RAPIER_NS.JointData;
@@ -697,8 +877,10 @@ export class PhysicsSimulation implements Simulation {
       case 'distance': default: {
         let L = j.length;
         if (!(L > 0)) L = built;
+        // A rigid rod has no elastic model, so a length mismatch would be an unaccounted energy source
+        // (the solver snaps it): rigid distance joints always keep the built anchor distance.
         if (j.rope) { if (built > L) L = built; }
-        else if (Math.abs(L - built) > 0.02 * built + 1e-3) L = built;
+        else if (j.source === 'machine' || Math.abs(L - built) > 0.02 * built + 1e-3) L = built;
         j.length = Math.max(L, 1e-4);
         jd = R.JointData.rope(j.length, a1, a2);
         break;
@@ -730,6 +912,34 @@ export class PhysicsSimulation implements Simulation {
     }
     if (contactsOff) h.setContactsEnabled(false);
     j.handle = h;
+    if (j.kind === 'distance' && !j.rope && j.length > 1e-3) this.addRodLink(j, A, B);
+  }
+
+  /**
+   * Rapier's rope constraint only enforces the MAXIMUM distance. A rigid rod must also push: it is carried
+   * by a light link body (no colliders, no gravity, mass LINK_MASS_FRAC × the lighter dynamic end, rod
+   * inertia) pinned to both anchors with revolute joints. The rope joint stays (same length: consistent)
+   * so the contact filtering between the two ends is unchanged.
+   */
+  private addRodLink(j: JointRec, A: { x: number; y: number }, B: { x: number; y: number }): void {
+    const R = this.R;
+    let mEnd = Infinity;
+    for (const b of [j.a, j.b]) if (this.isDyn(b)) mEnd = Math.min(mEnd, this.bodies[b].rb!.mass());
+    if (!(mEnd < Infinity) || !(mEnd > 0)) mEnd = 1;
+    const L = j.length, m = Math.min(K.LINK_MASS_MAX, Math.max(K.LINK_MASS_MIN, K.LINK_MASS_FRAC * mEnd));
+    const ang = Math.atan2(B.y - A.y, B.x - A.x);
+    const desc = R.RigidBodyDesc.dynamic().setTranslation((A.x + B.x) / 2, (A.y + B.y) / 2).setRotation(ang)
+      .setGravityScale(0).setCanSleep(false).setAdditionalMassProperties(m, { x: 0, y: 0 }, (m * L * L) / 12);
+    const link = this.world.createRigidBody(desc);
+    this.world.createImpulseJoint(R.JointData.revolute({ x: j.ax, y: j.ay }, { x: -L / 2, y: 0 }), this.bodyRb(j.a), link, true);
+    this.world.createImpulseJoint(R.JointData.revolute({ x: L / 2, y: 0 }, { x: j.bx, y: j.by }), link, this.bodyRb(j.b), true);
+    j.link = link;
+  }
+
+  private removeRodLink(j: JointRec): void {
+    if (!j.link) return;
+    try { this.world.removeRigidBody(j.link); } catch { /* gone */ }
+    j.link = null;
   }
 
   // ───────────────────────────── build: machine ─────────────────────────────
@@ -801,7 +1011,7 @@ export class PhysicsSimulation implements Simulation {
     const grp = K.groups(K.layerBit(layer), K.ENV_BIT | K.layerBit(layer));
     geo.shapes.forEach((s, k) => {
       for (const d of this.shapeDescs(s, null)) {
-        d.setFriction(friction).setRestitution(restitution).setCollisionGroups(grp);
+        this.setFriction(d, friction).setRestitution(restitution).setCollisionGroups(grp);
         if (geo.explicitMass) {
           if (k === 0) d.setMassProperties(density * geo.mass.area, { x: geo.mass.cx, y: geo.mass.cy }, density * geo.mass.j);
           else d.setMassProperties(0, { x: 0, y: 0 }, 0);
@@ -895,7 +1105,7 @@ export class PhysicsSimulation implements Simulation {
             tauMax: Math.min(tauLimit, Math.max(0, num(mg.maxTorque))),
             wMax: Math.min(speedLimit, Math.max(0, num(mg.maxSpeed))),
             ctrl: typeof mg.controller === 'string' && ctrlIdx.has(mg.controller) ? ctrlIdx.get(mg.controller)! : -1,
-            disabled: false, tau: 0, qStart: 0, power: 0, integ: 0, tauPrev: 0, qdPrev: 0, inv: 0,
+            disabled: false, tau: 0, qStart: 0, power: 0, integ: 0, inv: 0, qd0: 0, tauApplied: 0, aApplied: 0, resid: 0, residFree: 0,
           };
           motorised.push(this.joints.length);
         }
@@ -917,7 +1127,15 @@ export class PhysicsSimulation implements Simulation {
     const byId = (x: number, y: number) => (this.joints[x].id < this.joints[y].id ? -1 : this.joints[x].id > this.joints[y].id ? 1 : 0);
     this.motorsById = motorised.slice().sort(byId);
     this.machineJointsById = [...this.machineJointIndex.values()].sort(byId);
-    if (allowPreload) this.preloadEnergy = this.machineElasticFromCoords(true);
+    this.analyseLocks([...this.machineJointIndex.values()]);
+    if (allowPreload) {
+      // Pre-load is energy the machine brings with it: it is charged against energyBudget (motors only get
+      // the rest), and a machine whose pre-load alone exceeds the budget is rejected.
+      this.preloadEnergy = this.machineElasticFromCoords(true);
+      if (this.preloadEnergy > this.energyBudget * (1 + 1e-6) + 1e-9) {
+        throw new InvalidGenome(`spring pre-load stores ${this.preloadEnergy.toFixed(3)} J, more than the energy budget of ${this.energyBudget} J`);
+      }
+    }
 
     // gears
     for (const gc of g.gears ?? []) {
@@ -927,8 +1145,11 @@ export class PhysicsSimulation implements Simulation {
       if (this.joints[ja].kind !== 'revolute' || this.joints[jb].kind !== 'revolute') throw new InvalidGenome(`gear ${gc.id} must couple revolute joints`);
       if (!finite(gc.ratio) || gc.ratio === 0) throw new InvalidGenome(`gear ${gc.id} ratio invalid`);
       const mag = clamp(Math.abs(gc.ratio), 1 / GENOME_LIMITS.maxGearRatio, GENOME_LIMITS.maxGearRatio);
-      this.gears.push({ ja, jb, ratio: Math.sign(gc.ratio) * mag, phi0: 0 });
+      if (ja === jb) { this.warnings.push(`gear ${gc.id} couples joint ${gc.jointA} with itself: ignored`); continue; }
+      this.gears.push({ ja, jb, ratio: Math.sign(gc.ratio) * mag, phi0: 0, lam: 0, inLoop: false });
+      if (this.joints[ja].locked || this.joints[jb].locked) this.warnings.push(`gear ${gc.id} couples a joint that is locked by other joints: it has no effect`);
     }
+    this.checkGearLoops(g.gears ?? []);
 
     // sensors
     const allowSensors = this.spec.build?.allowSensors !== false;
@@ -1001,6 +1222,7 @@ export class PhysicsSimulation implements Simulation {
     this.m = f(); this.im = f(); this.I = f(); this.iI = f(); this.lcx = f(); this.lcy = f(); this.c0x = f(); this.c0y = f();
     this.ix = f(); this.iy = f(); this.ia = f(); this.ax = f(); this.ay = f(); this.cfx = f(); this.cfy = f();
     this.sfx = f(); this.sfy = f(); this.rx = f(); this.ry = f(); this.accHist = new Float64Array(n * 3);
+    this.gdw = new Float64Array(n); this.snx = f(); this.sny = f(); this.sna = f();
     this.deg = new Int32Array(n); this.skipCheck = new Uint8Array(n); this.forced = new Uint8Array(n); this.penSteps = new Int32Array(n);
   }
 
@@ -1150,7 +1372,11 @@ export class PhysicsSimulation implements Simulation {
         if (b === undefined || !this.bodies[b].alive) break;
         this.rebaseline(() => {
           const r = this.bodies[b];
-          for (const j of this.joints) if (!j.broken && (j.a === b || j.b === b)) { j.broken = true; j.handle = null; if (j.source === 'machine') this.brokenJoints++; }
+          for (const j of this.joints) {
+            if (j.broken || (j.a !== b && j.b !== b)) continue;
+            j.broken = true; j.handle = null; this.removeRodLink(j); if (j.source === 'machine') this.brokenJoints++;
+            if (j.group >= 0) this.relock(j.group);
+          }
           this.world.removeRigidBody(r.rb!);
           r.alive = false; r.rb = null;
           this.vx[b] = 0; this.vy[b] = 0; this.w[b] = 0;
@@ -1166,7 +1392,16 @@ export class PhysicsSimulation implements Simulation {
           r.type = 'dynamic'; r.motion = null;
           this.loadMassProps(b);
           this.c0x[b] = this.cx[b]; this.c0y[b] = this.cy[b];
+          // the object's spec'd initial velocity applies from the moment of release (booked as input energy)
+          const v = (r.spec as ObjectSpec | undefined)?.velocity;
+          const vx = num(v?.x), vy = num(v?.y), w = num(v?.angular);
+          r.rb!.setLinvel({ x: vx, y: vy }, true); r.rb!.setAngvel(w, true);
+          this.vx[b] = vx; this.vy[b] = vy; this.w[b] = w;
+          this.pvx[b] = vx; this.pvy[b] = vy; this.pw[b] = w;
+          this.skipCheck[b] = 1;
         });
+        // the released body now belongs to the energy scale (its PE/impact errors), like a dynamic object at start
+        this.eScaleBase += this.m[b] * Math.hypot(this.gx, this.gy) * K.ENERGY_HEIGHT_SCALE;
         break;
       }
       case 'setMotion': {
@@ -1345,7 +1580,7 @@ export class PhysicsSimulation implements Simulation {
     for (const ji of motors) {
       const j = this.joints[ji], mo = j.motor!;
       mo.qStart = j.q;
-      if (j.broken || mo.disabled || this.cutOut) { mo.tau = 0; mo.integ = 0; continue; }
+      if (j.broken || j.locked || mo.disabled || this.cutOut) { mo.tau = 0; mo.integ = 0; continue; }
       const s = mo.ctrl >= 0 ? this.ctrlValues[mo.ctrl] : 0;
       let target: number;
       if (mo.mode === 0) target = s * mo.wMax;
@@ -1356,51 +1591,132 @@ export class PhysicsSimulation implements Simulation {
       mo.tau = this.servo(j, target, mo.tauMax, mo);
     }
     let scale = this.powerScale;
-    const capped = Number.isFinite(this.maxPower), budgeted = Number.isFinite(this.energyBudget);
-    if (capped || budgeted) {
+    if (this.tracksPower()) {
+      // Predicted power is divided by the recent prediction error (powerTrust ≥ 1), and a step may use at
+      // most BUDGET_STEP_FRACTION of the remaining budget, so the budget is approached geometrically.
       const remaining = Math.max(0, this.energyBudget - this.energyUsed - this.preloadEnergy);
-      const limit = Math.min(capped ? this.maxPower : Infinity, budgeted ? remaining / this.dt : Infinity);
-      if (this.predictPower(scale) > limit) {
+      const limit = Math.min(Number.isFinite(this.maxPower) ? this.maxPower : Infinity, (K.BUDGET_STEP_FRACTION * remaining) / this.dt) / this.powerTrust;
+      const nb = this.bodies.length;
+      this.snx.set(this.ix.subarray(0, nb)); this.sny.set(this.iy.subarray(0, nb)); this.sna.set(this.ia.subarray(0, nb));
+      if (this.gears.length && !this.gearsPrepared) this.prepareGears();
+      if (!this.motorRowsReady) this.prepareMotorRows();
+      if (this.actuate(scale) > limit) {
         let lo = 0, hi = scale;
-        for (let it = 0; it < 12; it++) { const mid = 0.5 * (lo + hi); if (this.predictPower(mid) > limit) hi = mid; else lo = mid; }
+        for (let it = 0; it < 14; it++) { const mid = 0.5 * (lo + hi); if (this.actuate(mid) > limit) hi = mid; else lo = mid; }
         scale = lo;
       }
+      this.pPred = this.actuate(scale); // leaves the step's impulses (motors + gears) applied at this scale
+      this.gearsSolved = this.gears.length > 0;
+      for (const ji of motors) this.joints[ji].motor!.tau *= scale;
+      return;
     }
     for (const ji of motors) {
       const j = this.joints[ji], mo = j.motor!;
-      mo.tauPrev = mo.tau * scale; mo.qdPrev = j.qd;
       if (mo.tau === 0) continue;
       mo.tau *= scale;
       this.applyJointEffort(j, mo.tau);
     }
   }
 
+  private tracksPower(): boolean { return Number.isFinite(this.maxPower) || Number.isFinite(this.energyBudget); }
+
   /**
-   * Predicted actuator power for a torque scale: joint speed extrapolated from the last
-   * step's acceleration plus the free-inertia response to the change in torque.
+   * Apply the motors at torque scale `scale` on top of the step's other impulses (restored from the
+   * snapshot), solve the gear couplings, and return the predicted actuator power: Σ |τ|·max(|q̇₀|, |q̇₁|)
+   * with the end-of-step joint speed q̇₁ = q̇₀ + (response of the joint row to ALL applied impulses —
+   * motors, gears, drives, gravity — through the pin-constrained mobility) + last step's unexplained
+   * Δq̇ (contacts, other constraints). Gear-transmitted torque from other motors is thus included. The
+   * free-joint estimate (own torque on the joint's own effective inertia + last step's residual) is
+   * also taken into account; the larger prediction wins.
    */
-  private predictPower(scale: number): number {
-    let p = 0;
-    for (const ji of this.motorsById) {
+  private actuate(scale: number): number {
+    const nb = this.bodies.length;
+    this.ix.set(this.snx.subarray(0, nb)); this.iy.set(this.sny.subarray(0, nb)); this.ia.set(this.sna.subarray(0, nb));
+    const motors = this.motorsById;
+    for (const ji of motors) {
       const j = this.joints[ji], mo = j.motor!;
+      if (mo.tau !== 0) this.applyJointEffort(j, mo.tau * scale);
+    }
+    if (this.gears.length) this.solveGears();
+    let p = 0;
+    for (let mi = 0; mi < motors.length; mi++) {
+      const j = this.joints[motors[mi]], mo = j.motor!;
       if (mo.tau === 0) continue;
       const tau = mo.tau * scale;
-      const qd = j.qd + (j.qd - mo.qdPrev) + (tau - mo.tauPrev) * this.dt * mo.inv;
-      p += Math.abs(tau) * Math.max(Math.abs(qd), Math.abs(j.qd));
+      const qd1 = j.qd + mo.resid + this.rowResponse(this.motGp, mi * 12, this.motSlot, mi * 4);
+      const qdFree = j.qd + mo.residFree + tau * this.dt * mo.inv; // the joint alone, as if nothing else acted
+      p += Math.abs(tau) * Math.max(Math.abs(j.qd), Math.abs(qd1), Math.abs(qdFree));
     }
     return p;
+  }
+
+  /** Projected joint-speed row of every motor joint (revolute: ω_b − ω_a off its pin rows; prismatic: axis speed off its slider rows). */
+  private prepareMotorRows(): void {
+    this.motorRowsReady = true;
+    const motors = this.motorsById, nm = motors.length;
+    if (this.motG.length < nm * 12) { this.motG = new Float64Array(nm * 12); this.motGp = new Float64Array(nm * 12); this.motSlot = new Int32Array(nm * 4); }
+    const G = this.motG, Gp = this.motGp, slot = this.motSlot, rows = this.gearRows, P = this.vecA;
+    for (let mi = 0; mi < nm; mi++) {
+      const j = this.joints[motors[mi]];
+      const o = mi * 12, so = mi * 4;
+      for (let i = 0; i < 12; i++) { G[o + i] = 0; Gp[o + i] = 0; }
+      for (let s = 0; s < 4; s++) slot[so + s] = -1;
+      if (j.broken || (j.kind !== 'revolute' && j.kind !== 'prismatic')) continue;
+      let n = 0;
+      const slotOf = (b: number): number => {
+        for (let s = 0; s < n; s++) if (slot[so + s] === b) return s;
+        slot[so + n] = b; return n++;
+      };
+      rows.fill(0);
+      if (j.kind === 'revolute') {
+        this.anchorWorld(j.a, j.ax, j.ay, P);
+        for (const [b, sg] of [[j.a, -1], [j.b, 1]] as const) {
+          if (!this.isDyn(b)) continue;
+          const s = slotOf(b);
+          G[o + s * 3 + 2] = sg;
+          rows[s * 3] = sg; rows[s * 3 + 2] = -sg * (P.y - this.cy[b]);
+          rows[12 + s * 3 + 1] = sg; rows[12 + s * 3 + 2] = sg * (P.x - this.cx[b]);
+        }
+      } else {
+        this.anchorWorld(j.b, j.bx, j.by, P);
+        const ang = this.angleOf(j.a), c = Math.cos(ang), sn = Math.sin(ang);
+        const nx = c * j.axisX - sn * j.axisY, ny = sn * j.axisX + c * j.axisY, tx = -ny, ty = nx;
+        for (const [b, sg] of [[j.a, -1], [j.b, 1]] as const) {
+          if (!this.isDyn(b)) continue;
+          const s = slotOf(b), rx = P.x - this.cx[b], ry = P.y - this.cy[b];
+          G[o + s * 3] = sg * nx; G[o + s * 3 + 1] = sg * ny; G[o + s * 3 + 2] = sg * (rx * ny - ry * nx);
+          rows[s * 3] = sg * tx; rows[s * 3 + 1] = sg * ty; rows[s * 3 + 2] = sg * (rx * ty - ry * tx);
+          rows[12 + s * 3 + 2] = sg;
+        }
+      }
+      if (!n) continue;
+      if (!(this.wProject(G, Gp, o, slot, so, n, rows, 2) > 0)) for (let i = 0; i < 12; i++) Gp[o + i] = 0;
+    }
+  }
+
+  /** Record each motor joint's speed and the predicted response to the step's final impulses (for the next step's residual). */
+  private trackMotors(): void {
+    const motors = this.motorsById;
+    if (!motors.length || !this.tracksPower()) return;
+    if (!this.motorRowsReady) this.prepareMotorRows();
+    for (let mi = 0; mi < motors.length; mi++) {
+      const j = this.joints[motors[mi]], mo = j.motor!;
+      mo.qd0 = j.qd; mo.tauApplied = mo.tau;
+      mo.aApplied = this.rowResponse(this.motGp, mi * 12, this.motSlot, mi * 4);
+    }
   }
 
   private applyWorldJointEfforts(t: number, scored: boolean): void {
     for (const j of this.joints) {
       if (j.source !== 'world' || j.broken || (!j.drive && !j.load)) continue;
-      j.driveTau = 0;
+      j.driveTau = 0; j.driveOnlyTau = 0;
       let eff = 0;
       if (j.drive && scored) {
         const d = j.drive;
         const period = d.on + d.off;
         const on = d.on <= 0 || d.off <= 0 || (t % period) < d.on;
         if (on) eff += this.servo(j, d.speed, d.maxTorque, j.driveState);
+        j.driveOnlyTau = eff;
       }
       if (j.load) {
         const inv = this.jointInvEff(j);
@@ -1415,30 +1731,171 @@ export class PhysicsSimulation implements Simulation {
     }
   }
 
+  /**
+   * Gear couplings: velocity constraints C = ω_B − r·ω_A between two revolute joints, solved in JS before
+   * the Rapier step as equal-and-opposite torque pairs (zero net angular impulse).
+   *
+   * Effective mass: the row's inverse effective mass k is computed on the small rigid system formed by the
+   * (up to four) bodies of the two joints WITH both pin constraints (Schur complement, via W-orthogonal
+   * projection of the gear row off the pin rows). Every other constraint or contact can only reduce the
+   * true k, so the correction never overshoots. Free / light carriers shared by both joints are exact.
+   *
+   * Passivity: the coupling's work over the step is λ·(C₀ + C₁)/2 (C₀ at the start, C₁ predicted at the end
+   * of the step including the motors' / gravity's effect and the other gears). λ is clamped to the
+   * interval where this is ≤ 0, so a coupling can only remove energy (phase-drift correction included).
+   */
   private applyGears(): void {
     if (!this.gears.length) return;
+    if (!this.gearsPrepared) this.prepareGears();
+    this.solveGears();
+  }
+
+  /** Per-step gear geometry (bodies, Jacobians, projections, k, C₀); valid until the next step. */
+  private prepareGears(): void {
+    const ng = this.gears.length;
+    this.gearsPrepared = true;
+    if (!ng) return;
+    if (this.gearG.length < ng * 12) {
+      this.gearG = new Float64Array(ng * 12); this.gearGp = new Float64Array(ng * 12);
+      this.gearSlot = new Int32Array(ng * 4); this.gearK = new Float64Array(ng); this.gearC0 = new Float64Array(ng); this.gearCx = new Float64Array(ng);
+    }
+    for (let gi = 0; gi < ng; gi++) this.prepareGear(gi);
+  }
+
+  /** Gear impulses for the impulses accumulated so far this step (may be re-run after restoring them). */
+  private solveGears(): void {
+    const ng = this.gears.length;
     const dt = this.dt;
     const maxImp = K.GEAR_MAX_TORQUE * dt;
-    for (let pass = 0; pass < 2; pass++) {
-      for (const g of this.gears) {
+    for (let b = 0; b < this.bodies.length; b++) this.gdw[b] = 0;
+    for (let gi = 0; gi < ng; gi++) { this.gears[gi].lam = 0; this.gearCx[gi] = this.gearK[gi] > 0 ? this.rowResponse(this.gearGp, gi * 12, this.gearSlot, gi * 4) : 0; }
+    for (let pass = 0; pass < K.GEAR_PASSES; pass++) {
+      for (let gi = 0; gi < ng; gi++) {
+        const g = this.gears[gi];
+        const k = this.gearK[gi];
+        if (!(k > 0)) continue;
+        const o = gi * 12, so = gi * 4;
+        let cGear = 0; // velocity change of C due to gear impulses already applied this step
+        for (let s = 0; s < 4; s++) { const b = this.gearSlot[so + s]; if (b >= 0) cGear += this.gearG[o + s * 3 + 2] * this.gdw[b]; }
+        const C0 = this.gearC0[gi];
+        const cPred = C0 + this.gearCx[gi] + cGear - k * g.lam; // predicted end-of-step C without this gear
         const A = this.joints[g.ja], B = this.joints[g.jb];
-        if (A.broken || B.broken) continue;
-        const wA = this.predOmega(A.b) - this.predOmega(A.a), wB = this.predOmega(B.b) - this.predOmega(B.a);
-        const r = g.ratio;
-        const err = wB - r * wA;
-        const phi = B.q - r * A.q - g.phi0;
+        const phi = B.q - g.ratio * A.q - g.phi0;
         const target = (-K.GEAR_PHASE_GAIN * phi) / dt;
-        const invA = this.jointInvEff(A), invB = this.jointInvEff(B);
-        const den = invB + r * r * invA;
-        if (!(den > 0)) continue;
-        const lam = clamp((K.GEAR_GAIN * (target - err)) / den, -maxImp, maxImp);
-        if (B.b >= 0) this.ia[B.b] += lam; if (B.a >= 0) this.ia[B.a] -= lam;
-        if (A.b >= 0) this.ia[A.b] -= r * lam; if (A.a >= 0) this.ia[A.a] += r * lam;
+        let lam = (-K.GEAR_GAIN * (cPred - target)) / k;
+        const sPass = -(C0 + cPred) / k; // work(λ) = λ·(C0 + cPred + kλ)/2 ≤ 0  ⇔  λ between 0 and sPass
+        lam = sPass >= 0 ? clamp(lam, 0, sPass) : clamp(lam, sPass, 0);
+        lam = clamp(lam, -maxImp, maxImp);
+        const dl = lam - g.lam;
+        if (dl === 0) continue;
+        g.lam = lam;
+        for (let s = 0; s < 4; s++) {
+          const b = this.gearSlot[so + s];
+          if (b < 0) continue;
+          this.ia[b] += this.gearG[o + s * 3 + 2] * dl;
+          this.gdw[b] += this.iI[b] * this.gearGp[o + s * 3 + 2] * dl;
+        }
       }
     }
   }
 
-  private predOmega(b: number): number { return this.isDyn(b) ? this.w[b] + this.ia[b] * this.iI[b] : b >= 0 ? this.w[b] : 0; }
+  /** Per-step gear row: bodies, Jacobian G, its projection off the two pin constraints, k, C₀ and the predicted external ΔC. */
+  private prepareGear(gi: number): void {
+    const g = this.gears[gi];
+    g.lam = 0;
+    const o = gi * 12, so = gi * 4;
+    const G = this.gearG, Gp = this.gearGp, slot = this.gearSlot;
+    for (let i = 0; i < 12; i++) { G[o + i] = 0; Gp[o + i] = 0; }
+    for (let s = 0; s < 4; s++) slot[so + s] = -1;
+    this.gearK[gi] = 0; this.gearC0[gi] = 0; this.gearCx[gi] = 0;
+    const A = this.joints[g.ja], B = this.joints[g.jb];
+    if (A.broken || B.broken || A.locked || B.locked) return;
+    const r = g.ratio;
+    const ends = [B.b, 1, B.a, -1, A.b, -r, A.a, r];
+    let C0 = 0, n = 0;
+    const slotOf = (b: number): number => {
+      for (let s = 0; s < n; s++) if (slot[so + s] === b) return s;
+      slot[so + n] = b; return n++;
+    };
+    for (let e = 0; e < 8; e += 2) {
+      const b = ends[e], c = ends[e + 1];
+      if (b >= 0) C0 += c * this.w[b];
+      if (this.isDyn(b)) G[o + slotOf(b) * 3 + 2] += c;
+    }
+    this.gearC0[gi] = C0;
+    if (!n) return;
+    // W-metric (W = diag(1/m, 1/m, 1/I)) Gram-Schmidt of the 4 pin rows, projected out of G.
+    const rows = this.gearRows; rows.fill(0);
+    let nr = 0;
+    const P = this.vecA;
+    for (const j of [A, B]) {
+      this.anchorWorld(j.a, j.ax, j.ay, P);
+      const px = P.x, py = P.y;
+      const rx = nr * 12, ry = (nr + 1) * 12;
+      for (const [b, sg] of [[j.a, -1], [j.b, 1]] as const) {
+        if (!this.isDyn(b)) continue;
+        const s = slotOf(b);
+        rows[rx + s * 3] = sg; rows[rx + s * 3 + 2] = -sg * (py - this.cy[b]);
+        rows[ry + s * 3 + 1] = sg; rows[ry + s * 3 + 2] = sg * (px - this.cx[b]);
+      }
+      nr += 2;
+    }
+    const k = this.wProject(G, Gp, o, slot, so, n, rows, nr);
+    if (!(k > 0)) return; // both joints locked by the pins: the coupling cannot act
+    this.gearK[gi] = k;
+  }
+
+  /**
+   * W-metric (W = diag(1/m, 1/m, 1/I)) projection of the row G[o..o+3n) off the constraint rows
+   * `rows[0..nr)` (modified Gram-Schmidt; dependent rows dropped). Writes Gp and returns
+   * k = Gp·W·Gp (the row's inverse effective mass given those constraints), or 0 if the row is locked.
+   */
+  private wProject(G: Float64Array, Gp: Float64Array, o: number, slot: Int32Array, so: number, n: number, rows: Float64Array, nr: number): number {
+    const wOf = (i: number): number => { const b = slot[so + ((i / 3) | 0)]; return i % 3 === 2 ? this.iI[b] : this.im[b]; };
+    const dim = n * 3;
+    const dotW = (x: Float64Array, xo: number, y: Float64Array, yo: number): number => { let d = 0; for (let i = 0; i < dim; i++) d += x[xo + i] * y[yo + i] * wOf(i); return d; };
+    let kept = 0;
+    for (let q = 0; q < nr; q++) {
+      const qo = q * 12;
+      const n0 = dotW(rows, qo, rows, qo);
+      for (let p = 0; p < kept; p++) {
+        const po = p * 12, d = dotW(rows, qo, rows, po);
+        for (let i = 0; i < dim; i++) rows[qo + i] -= d * rows[po + i];
+      }
+      const n1 = dotW(rows, qo, rows, qo);
+      if (!(n1 > 1e-10 * n0) || !(n1 > 0)) continue; // dependent row (redundant pin): drop
+      const inv = 1 / Math.sqrt(n1);
+      const ko = kept * 12;
+      for (let i = 0; i < dim; i++) rows[ko + i] = rows[qo + i] * inv;
+      kept++;
+    }
+    for (let i = 0; i < dim; i++) Gp[o + i] = G[o + i];
+    for (let p = 0; p < kept; p++) {
+      const po = p * 12, d = dotW(Gp, o, rows, po);
+      for (let i = 0; i < dim; i++) Gp[o + i] -= d * rows[po + i];
+    }
+    const k = dotW(Gp, o, Gp, o), k0 = dotW(G, o, G, o);
+    return k > 1e-9 * k0 ? k : 0;
+  }
+
+  /**
+   * Predicted change over the step of a velocity row (projected Jacobian `Gp` over the bodies in `slot`)
+   * from the impulses accumulated so far this step (motors, drives, gears, environment) and gravity,
+   * through the pin-constrained mobility: ΔC = Gp·W·F.
+   */
+  private rowResponse(Gp: Float64Array, o: number, slot: Int32Array, so: number): number {
+    let cx = 0;
+    const dt = this.dt;
+    for (let s = 0; s < 4; s++) {
+      const b = slot[so + s];
+      if (b < 0) break;
+      const m = this.m[b];
+      cx += Gp[o + s * 3] * this.im[b] * (this.ix[b] + m * this.gx * dt)
+        + Gp[o + s * 3 + 1] * this.im[b] * (this.iy[b] + m * this.gy * dt)
+        + Gp[o + s * 3 + 2] * this.iI[b] * this.ia[b];
+    }
+    return cx;
+  }
 
   /**
    * Apply the step's accumulated impulses as constant forces/torques over the step
@@ -1466,31 +1923,48 @@ export class PhysicsSimulation implements Simulation {
   private accountMotors(scored: boolean): void {
     let p = 0;
     const dt = this.dt;
+    const track = this.tracksPower();
     for (const ji of this.motorsById) {
       const j = this.joints[ji], mo = j.motor!;
+      if (track) {
+        const r = j.qd - mo.qd0 - mo.aApplied, rf = j.qd - mo.qd0 - mo.tauApplied * dt * mo.inv;
+        mo.resid = Number.isFinite(r) ? r : 0; mo.residFree = Number.isFinite(rf) ? rf : 0;
+      }
       if (mo.tau === 0 || j.broken) { mo.power = 0; continue; }
       const W = mo.tau * (j.q - mo.qStart);
-      mo.power = mo.tau * j.qd; // instantaneous mechanical power at the end of the step
+      // Power is measured exactly as energy is: the mechanical work of the step at the actuator, per second
+      // (so Σ power·dt = energyUsed and peakPower is the largest step-average actuator power).
+      mo.power = W / dt;
       this.energyUsed += Math.abs(W);
       if (W > 0) this.workDone += W;
       p += Math.abs(mo.power);
     }
     this.power = p;
     if (scored && p > this.peakPower) this.peakPower = p;
+    if (Number.isFinite(this.maxPower) || Number.isFinite(this.energyBudget)) {
+      // prediction-error safety factor: jumps to the measured/predicted ratio, relaxes back towards 1
+      const rho = this.pPred > 1e-9 ? p / this.pPred : 1;
+      this.powerTrust = Math.min(K.POWER_TRUST_MAX, Math.max(1, rho, 1 + (this.powerTrust - 1) * K.POWER_TRUST_DECAY));
+    }
     if (Number.isFinite(this.maxPower)) {
       if (p > this.maxPower) this.powerScale = Math.max(0.05, this.powerScale * (this.maxPower / p));
       else this.powerScale = Math.min(1, this.powerScale * 1.02);
     }
-    if (this.energyUsed + this.preloadEnergy >= this.energyBudget - Math.max(1e-6, 1e-4 * this.energyBudget) && !this.cutOut) {
+    if (this.energyUsed + this.preloadEnergy >= this.energyBudget - Math.max(1e-6, K.BUDGET_CUTOUT_FRAC * this.energyBudget) && !this.cutOut) {
       this.cutOut = true;
       for (const ji of this.motorsById) this.joints[ji].motor!.tau = 0;
     }
     // challenge drives: external energy input
+    let dw = 0;
     for (const j of this.joints) {
       if (j.source !== 'world' || !j.driveTau) continue;
       const q0 = j.qStartDrive;
       this.eInputs += Math.abs(j.driveTau * (j.q - q0));
+      if (j.driveOnlyTau && !j.broken) dw += j.driveOnlyTau * (j.q - q0);
     }
+    // challenge drives (servo part, loads excluded): net mechanical work delivered into the scene
+    this.drivePower = dw / dt;
+    if (scored) this.driveWork += dw;
   }
 
   // ───────────────────────────── contacts ─────────────────────────────
@@ -1639,6 +2113,8 @@ export class PhysicsSimulation implements Simulation {
     j.broken = true;
     if (j.handle) { try { this.world.removeImpulseJoint(j.handle, true); } catch { /* gone */ } }
     j.handle = null;
+    this.removeRodLink(j);
+    if (j.group >= 0) this.relock(j.group);
     if (j.motor) j.motor.tau = 0;
     j.driveTau = 0;
     if (j.source === 'machine') this.brokenJoints++;
@@ -1771,8 +2247,13 @@ export class PhysicsSimulation implements Simulation {
       const steps = Math.min(3, this.stepIndex);
       const mean = (h[b * 3] + h[b * 3 + 1] + h[b * 3 + 2]) / Math.max(1, steps);
       if (this.stepIndex > 1 && mean > r.fragile.maxAcceleration) r.broken = true;
-      let imp = 0; for (const f of r.touchForces) imp += f * dt;
-      if (imp > r.fragile.maxImpulse) r.broken = true;
+      // True contact impulse of the step: the object's net momentum change minus gravity and the applied
+      // (event / wind) impulses. Unlike the sum of the solver's per-contact normal impulses this does not
+      // count penetration-recovery bias impulses or opposing contacts at heightfield kinks twice.
+      const m = this.m[b];
+      const jx = m * (this.vx[b] - this.pvx[b]) - m * this.gx * dt - this.ax[b];
+      const jy = m * (this.vy[b] - this.pvy[b]) - m * this.gy * dt - this.ay[b];
+      if (this.stepIndex > 1 && !this.skipCheck[b] && Math.hypot(jx, jy) > r.fragile.maxImpulse) r.broken = true;
     }
   }
 
@@ -1837,21 +2318,63 @@ export class PhysicsSimulation implements Simulation {
     const tol = K.ENERGY_REL_TOL * (this.eScaleBase + this.energyUsed + this.eInputs) + K.ENERGY_ABS_TOL;
     const excess = E - allowed;
     if (excess > tol) this.eSteps++; else this.eSteps = 0;
-    if (this.eSteps >= K.ENERGY_STEPS || excess > 5 * tol) this.flag('energy-gain');
+    if (this.eSteps >= K.ENERGY_STEPS || excess > 5 * tol) { this.flag('energy-gain'); return; }
+    this.windowedEnergyCheck(excess);
   }
+
+  /**
+   * Windowed energy check (D5). `excess` = E − (E0 + all accounted inputs) is the unexplained energy since
+   * the start; it may only decrease (dissipation) up to numerical noise. The global check above compares
+   * it with 0, so energy dissipated earlier would be credit for a later non-physical injection. Here the
+   * increase of `excess` over its minimum within the last ENERGY_WINDOW seconds is held to the same
+   * relative tolerance, scaled by the energy at that minimum and the inputs since.
+   */
+  private windowedEnergyCheck(excess: number): void {
+    const inputs = this.energyUsed + this.eInputs;
+    // 1) running MAX of excess over the last ENERGY_DIP_TIME: a shorter dip (an impact that kills velocities
+    //    for a few steps before the contact solver hands part of it back) is not a baseline.
+    const rc = this.rStep.length;
+    while (this.rLen > 0) {
+      const last = (this.rHead + this.rLen - 1) % rc;
+      if (this.rExcess[last] <= excess) this.rLen--; else break;
+    }
+    let at = (this.rHead + this.rLen) % rc;
+    this.rStep[at] = this.stepIndex; this.rExcess[at] = excess; this.rInputs[at] = inputs; this.rKe[at] = this.lastKE;
+    this.rLen++;
+    while (this.rLen > 1 && this.rStep[this.rHead] <= this.stepIndex - this.dipSteps) { this.rHead = (this.rHead + 1) % rc; this.rLen--; }
+    const r = this.rHead, base = this.rExcess[r], baseInputs = this.rInputs[r], baseKe = this.rKe[r];
+    // 2) running MIN of that over the last ENERGY_WINDOW s (monotone deque over a ring buffer)
+    const cap = this.wStep.length;
+    while (this.wLen > 0) {
+      const last = (this.wHead + this.wLen - 1) % cap;
+      if (this.wExcess[last] >= base) this.wLen--; else break;
+    }
+    at = (this.wHead + this.wLen) % cap;
+    this.wStep[at] = this.stepIndex; this.wExcess[at] = base; this.wInputs[at] = baseInputs; this.wKe[at] = baseKe;
+    this.wLen++;
+    while (this.wLen > 1 && this.wStep[this.wHead] <= this.stepIndex - this.wWindow) { this.wHead = (this.wHead + 1) % cap; this.wLen--; }
+    const h = this.wHead;
+    const gain = excess - this.wExcess[h];
+    const tol = K.ENERGY_REL_TOL * (this.eScaleBase + this.wKe[h] + Math.max(0, inputs - this.wInputs[h])) + K.ENERGY_ABS_TOL;
+    if (gain > tol) this.wSteps++; else this.wSteps = 0;
+    if (this.wSteps >= K.ENERGY_STEPS || gain > 5 * tol) this.flag('energy-gain');
+  }
+
 
   /** Mechanical energy of all dynamic bodies (KE + PE relative to start) plus all stored spring energy. */
   private totalEnergy(): number {
-    let e = 0;
+    let ke = 0, pe = 0;
     const gx = this.gx, gy = this.gy;
     for (let b = 0; b < this.bodies.length; b++) {
       if (!this.isDyn(b)) continue;
       const m = this.m[b];
-      e += 0.5 * m * (this.vx[b] * this.vx[b] + this.vy[b] * this.vy[b]) + 0.5 * this.I[b] * this.w[b] * this.w[b];
-      e -= m * (gx * (this.cx[b] - this.c0x[b]) + gy * (this.cy[b] - this.c0y[b]));
+      ke += 0.5 * m * (this.vx[b] * this.vx[b] + this.vy[b] * this.vy[b]) + 0.5 * this.I[b] * this.w[b] * this.w[b];
+      pe -= m * (gx * (this.cx[b] - this.c0x[b]) + gy * (this.cy[b] - this.c0y[b]));
     }
-    for (const j of this.joints) if (!j.broken) e += this.jointElastic(j);
-    return e;
+    let el = 0;
+    for (const j of this.joints) if (!j.broken) el += this.jointElastic(j);
+    this.lastKE = ke;
+    return ke + pe + el;
   }
 
   private objectsEnergy(): number {
@@ -1959,7 +2482,12 @@ export class PhysicsSimulation implements Simulation {
     if (ref === 'machine') { for (let b = 0; b < this.nParts; b++) bodies.push(b); }
     else if (ref === 'terrain') terrain = true;
     else if (kind === 'object') { const b = this.objectIndex.get(id); if (b !== undefined) bodies.push(b); }
-    else if (kind === 'part') { const b = this.partIndex.get(id); if (b !== undefined) bodies.push(b); }
+    else if (kind === 'part') {
+      // part:<id>, or part:#<k> = the k-th part of the genome (challenges cannot know part ids)
+      const k = /^#\d{1,6}$/.test(id) ? Number(id.slice(1)) : -1;
+      if (k >= 0) { for (let b = 0; b < this.nParts; b++) if (this.bodies[b].partIndex === k) bodies.push(b); }
+      else { const b = this.partIndex.get(id); if (b !== undefined) bodies.push(b); }
+    }
     else if (kind === 'tag') { for (const oid of this.tagIndex.get(id) ?? []) bodies.push(this.objectIndex.get(oid)!); }
     else if (!kind) {
       const b = this.objectIndex.get(id) ?? this.partIndex.get(id);
@@ -2119,6 +2647,8 @@ export class PhysicsSimulation implements Simulation {
       case 'brokenJoints': return this.brokenJoints;
       case 'activeMotors': return this.cutOut ? 0 : this.motorsById.filter((i) => !this.joints[i].broken && !this.joints[i].motor!.disabled).length;
       case 'peakJointForce': return this.peakJointForce;
+      case 'driveWork': return this.driveWork;
+      case 'drivePower': return this.drivePower;
       case 'groundContacts': return this.groundContacts;
       case 'maxPenetration': return this.maxPenetration;
       default: return 0;

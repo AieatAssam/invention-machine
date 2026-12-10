@@ -14,6 +14,7 @@ import {
   partWorldOutline,
 } from './geometry';
 import { boxesOverlap, convexHull, cross, dist, isNum, len, sub } from './math';
+import { sceneryViolations } from './mountGeom';
 import {
   type GenomeContextExt, ID_RE, anchorBuild, effectiveLimits, isCoincident, isMountRef, isPartRef, mountAllows,
   mountCapacity, mountMap, partComponents,
@@ -440,6 +441,11 @@ function validateContext(out: Issues, g: Genome, ctx: GenomeContextExt): void {
       E(out, 'envelope', `part '${p.id}' is outside the build envelope`, `parts[${i}]`);
     }
   });
+
+  // scenery keep-out (warning only: the boxes are conservative AABBs; physics makes the final call)
+  for (const v of sceneryViolations(g, ctx, 1)) {
+    W(out, 'scenery-overlap', `part '${v.part.id}' starts ${v.depth.toFixed(3)} m inside a scenery keep-out box (physics tolerates ${v.limit.toFixed(3)} m)`, `parts[${v.index}]`);
+  }
 
   // geometric consistency
   g.joints.forEach((j, i) => {

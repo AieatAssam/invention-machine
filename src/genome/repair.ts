@@ -10,7 +10,7 @@ import type {
 } from '../core';
 import {
   ANCHOR_TOLERANCE, MAX_DIM, MAX_RADIUS, MAX_TEETH, MIN_DIM, MIN_POLY_EDGE, MIN_TEETH, MOUNT_ANCHOR_TOLERANCE, JOINT_TOLERANCE,
-  attachmentPoints, genomeBounds, genomeMass, genomeMaterialArea, isConvexCCW, partArea, partOutline, partSize,
+  attachmentPoints, genomeBounds, partAABB, genomeMass, genomeMaterialArea, isConvexCCW, partArea, partOutline, partSize,
   pointPartDistance, polygonCentroid, polygonSignedArea, projectOntoPart,
 } from './geometry';
 import { add, clamp, convexHull, cross, dist, isNum, len, mul, normalize, num, rot, sub, toLocal, toWorld, wrapAngle } from './math';
@@ -18,6 +18,7 @@ import {
   type GenomeContextExt, ID_RE, DSU, allIds, anchorBuild, cloneGenome, createEmptyGenome, effectiveLimits, freshId,
   isCoincident, isMountRef, isPartRef, mountAllows, mountBuildPos, mountCapacity, mountMap, partComponents, partMap, refNode,
 } from './util';
+import { mountAnchorAt, sceneryViolations } from './mountGeom';
 import { FORBIDDEN_KEYS, MAX_BREAK_FORCE, MAX_COORD, MAX_SENSOR_RANGE, MAX_STRING, SENSOR_KINDS, gearLoopConflicts, hasErrors, partsOverlap, validate } from './validate';
 
 const L = GENOME_LIMITS;
@@ -672,7 +673,7 @@ export function solveConsistency(g: Genome, ctxIn: GenomeContext): void {
   const anchorW = (node: string, e: Edge): Vec2 => {
     const isA = e.na === node;
     const anchor = isA ? e.j.anchorA : e.j.anchorB;
-    if (node.startsWith('m:')) return add(fixedPos.get(node)!, anchor);
+    if (node.startsWith('m:')) return mountBuildPos(ctx, mounts.get(node.slice(2))!, anchor) ?? add(fixedPos.get(node)!, anchor);
     return toWorld(pm.get(node.slice(2))!, anchor);
   };
   const bfs = (root: string) => {
@@ -713,6 +714,18 @@ export function solveConsistency(g: Genome, ctxIn: GenomeContext): void {
       const p = pm.get(e.na.slice(2))!;
       const cand = toLocal(p, wb);
       if (pointPartDistance(p, cand) <= ANCHOR_TOLERANCE * 0.5) { e.j.anchorA = cand; fixed = true; }
+    }
+    if (!fixed && e.na.startsWith('m:')) {
+      const mm = mounts.get(e.na.slice(2))!;
+      const off = mountAnchorAt(ctx, mm, wb);
+      const at = mountBuildPos(ctx, mm, off);
+      if (at && dist(at, wb) <= JOINT_TOLERANCE * 0.5) { e.j.anchorA = off; fixed = true; }
+    }
+    if (!fixed && e.nb.startsWith('m:')) {
+      const mm = mounts.get(e.nb.slice(2))!;
+      const off = mountAnchorAt(ctx, mm, wa);
+      const at = mountBuildPos(ctx, mm, off);
+      if (at && dist(at, wa) <= JOINT_TOLERANCE * 0.5) { e.j.anchorB = off; fixed = true; }
     }
     if (fixed) continue;
     const m = isMountRef(e.j.a) ? mounts.get(e.j.a.mount) : isMountRef(e.j.b) ? mounts.get(e.j.b.mount) : undefined;
@@ -840,6 +853,12 @@ export function fitEnvelope(g: Genome, ctxIn: GenomeContext): void {
     translateGenome(g, rot(dw, -spawn.angle));
     return;
   }
+  // anchored machine: first move / slim individual parts while keeping every joint point where it is
+  nudgeInside(g, ctx);
+  wb = genomeBounds(g, spawn);
+  if (inside(wb)) return;
+  // scaling about one mount would pull the machine off any other mount: only when all mounts coincide
+  if (fixed.some((p) => dist(p, fixed[0]) > JOINT_TOLERANCE)) return;
   const pw = toWorld(spawn, fixed[0]);
   if (pw.x < env.min.x || pw.x > env.max.x || pw.y < env.min.y || pw.y > env.max.y) return;
   let f = 1;
@@ -848,6 +867,114 @@ export function fitEnvelope(g: Genome, ctxIn: GenomeContext): void {
   if (wb.max.y > env.max.y) f = Math.min(f, (env.max.y - pw.y) / (wb.max.y - pw.y));
   if (wb.min.y < env.min.y) f = Math.min(f, (pw.y - env.min.y) / (pw.y - wb.min.y));
   if (f < 1) scaleGenome(g, Math.max(0.01, f * 0.98), fixed[0]);
+}
+
+/** Joint anchors (and their joints) carried by a part. */
+function anchorsOn(g: Genome, id: string): { j: JointGene; key: 'anchorA' | 'anchorB' }[] {
+  const out: { j: JointGene; key: 'anchorA' | 'anchorB' }[] = [];
+  for (const j of g.joints) {
+    if (isPartRef(j.a) && j.a.part === id) out.push({ j, key: 'anchorA' });
+    if (isPartRef(j.b) && j.b.part === id) out.push({ j, key: 'anchorB' });
+  }
+  return out;
+}
+
+/**
+ * Translate part `p` by `d` (build frame) while every joint point on it stays
+ * where it is in the build frame (its local anchors are re-expressed). Applied
+ * only when every anchor still lies on the part (within tolerance). Returns success.
+ */
+export function shiftPartKeepingAnchors(g: Genome, p: PartGene, d: Vec2): boolean {
+  const as = anchorsOn(g, p.id);
+  const moved = { ...p, x: p.x + d.x, y: p.y + d.y } as PartGene;
+  const next = as.map(({ j, key }) => toLocal(moved, toWorld(p, j[key])));
+  if (next.some((a) => pointPartDistance(moved, a) > ANCHOR_TOLERANCE * 0.45)) return false;
+  p.x = moved.x; p.y = moved.y;
+  as.forEach(({ j, key }, i) => { j[key] = next[i]; });
+  return true;
+}
+
+/** Thin a part's cross dimension (beam thickness, plate's smaller side). False when nothing to thin. */
+function slimPart(g: Genome, p: PartGene): boolean {
+  const keep = (sx: number, sy: number) => {
+    for (const { j, key } of anchorsOn(g, p.id)) j[key] = { x: j[key].x * sx, y: j[key].y * sy };
+  };
+  if (p.kind === 'beam' && p.thickness > MIN_DIM * 1.01) { const t = Math.max(MIN_DIM, p.thickness * 0.6); keep(1, t / p.thickness); p.thickness = t; return true; }
+  if (p.kind === 'plate') {
+    if (p.height <= p.width && p.height > MIN_DIM * 1.01) { const h = Math.max(MIN_DIM, p.height * 0.6); keep(1, h / p.height); p.height = h; return true; }
+    if (p.width < p.height && p.width > MIN_DIM * 1.01) { const w = Math.max(MIN_DIM, p.width * 0.6); keep(w / p.width, 1); p.width = w; return true; }
+  }
+  return false;
+}
+
+/** Move (and, if needed, slim) parts that stick out of the envelope without breaking any joint coincidence. */
+export function nudgeInside(g: Genome, ctxIn: GenomeContext): void {
+  const ctx = ctxIn as GenomeContextExt;
+  const env = ctx.build.envelope, spawn = ctx.build.spawn;
+  const m = 1e-5;
+  for (const p of g.parts) {
+    for (let t = 0; t < 4; t++) {
+      const bb = partAABB(p, spawn);
+      if (bb.min.x >= env.min.x && bb.min.y >= env.min.y && bb.max.x <= env.max.x && bb.max.y <= env.max.y) break;
+      const ax = (lo: number, hi: number, elo: number, ehi: number) => {
+        const slack = ehi - elo - (hi - lo);
+        if (slack < 0) return NaN;
+        return lo < elo ? elo - lo + Math.min(m, slack / 2) : hi > ehi ? ehi - hi - Math.min(m, slack / 2) : 0;
+      };
+      const dx = ax(bb.min.x, bb.max.x, env.min.x, env.max.x), dy = ax(bb.min.y, bb.max.y, env.min.y, env.max.y);
+      if (Number.isFinite(dx) && Number.isFinite(dy) && shiftPartKeepingAnchors(g, p, rot({ x: dx, y: dy }, -spawn.angle))) break;
+      if (!slimPart(g, p)) break;
+    }
+  }
+}
+
+/**
+ * Keep parts out of the context's scenery keep-out boxes (best effort): a free
+ * machine is translated as a whole; parts of an anchored machine are moved
+ * individually while keeping their joint points.
+ */
+export function fitScenery(g: Genome, ctxIn: GenomeContext): void {
+  const ctx = ctxIn as GenomeContextExt;
+  if (!ctx.keepOut?.length || !g.parts.length) return;
+  const spawn = ctx.build.spawn, env = ctx.build.envelope;
+  const inEnv = () => { const b = genomeBounds(g, spawn); return b.min.x >= env.min.x && b.min.y >= env.min.y && b.max.x <= env.max.x && b.max.y <= env.max.y; };
+  const grow = (v: Vec2) => { const l = len(v); return l > 0 ? mul(v, (l + 0.004) / l) : v; };
+  if (!fixedPoints(g, ctx).length) {
+    for (let round = 0; round < 4; round++) {
+      const vs = sceneryViolations(g, ctx);
+      if (!vs.length) return;
+      const base = vs.reduce((s, v) => s + v.depth, 0);
+      let best: { d: Vec2; score: number } | null = null;
+      for (const v of vs) {
+        const d = rot(grow(v.push), -spawn.angle);
+        translateGenome(g, d);
+        const after = sceneryViolations(g, ctx);
+        const score = after.reduce((s, x) => s + x.depth, 0) + (inEnv() ? 0 : 1e3);
+        translateGenome(g, mul(d, -1));
+        if (score < base && (!best || score < best.score)) best = { d, score };
+      }
+      if (!best) return;
+      translateGenome(g, best.d);
+    }
+    return;
+  }
+  for (let round = 0; round < 3; round++) {
+    const vs = sceneryViolations(g, ctx);
+    if (!vs.length) return;
+    let any = false;
+    for (const v of vs) {
+      const p = g.parts[v.index];
+      const before = { x: p.x, y: p.y };
+      if (!shiftPartKeepingAnchors(g, p, rot(grow(v.push), -spawn.angle))) continue;
+      const bb = partAABB(p, spawn);
+      if (bb.min.x < env.min.x || bb.min.y < env.min.y || bb.max.x > env.max.x || bb.max.y > env.max.y) {
+        shiftPartKeepingAnchors(g, p, { x: before.x - p.x, y: before.y - p.y });
+        continue;
+      }
+      any = true;
+    }
+    if (!any) return;
+  }
 }
 
 /** Put overlapping, not directly jointed parts on different collision layers where possible. */
@@ -878,6 +1005,17 @@ function errorIndices(issues: ValidationIssue[], key: string): Set<number> {
   return s;
 }
 
+/** Ids of parts directly jointed to a mount. */
+function mountCarriers(g: Genome): Set<string> {
+  const s = new Set<string>();
+  for (const j of g.joints) {
+    if (!isMountRef(j.a) && !isMountRef(j.b)) continue;
+    if (isPartRef(j.a)) s.add(j.a.part);
+    if (isPartRef(j.b)) s.add(j.b.part);
+  }
+  return s;
+}
+
 function singlePartFallback(src: Genome | null, ctxIn: GenomeContext, rng: Rng): Genome | null {
   const ctx = ctxIn as GenomeContextExt;
   const b = ctx.build;
@@ -903,6 +1041,18 @@ function singlePartFallback(src: Genome | null, ctxIn: GenomeContext, rng: Rng):
     if (src) { g.lineage = { ...src.lineage, parents: [...src.lineage.parents] }; if (src.name) g.name = src.name; if (src.meta) g.meta = { ...src.meta }; }
     g.parts.push(p);
     fitEnvelope(g, ctx);
+    fitScenery(g, ctx);
+    if (ctx.keepOut?.length && sceneryViolations(g, ctx).length) {
+      // try a few other spots inside the envelope
+      const env2 = b.envelope;
+      for (const [fx, fy] of [[0.5, 0.8], [0.5, 0.95], [0.25, 0.8], [0.75, 0.8], [0.5, 0.6], [0.2, 0.5], [0.8, 0.5]]) {
+        const w = { x: env2.min.x + fx * (env2.max.x - env2.min.x), y: env2.min.y + fy * (env2.max.y - env2.min.y) };
+        const c2 = toLocal(b.spawn, w);
+        p.x = c2.x; p.y = c2.y;
+        fitEnvelope(g, ctx);
+        if (!sceneryViolations(g, ctx).length) break;
+      }
+    }
     if (!hasErrors(validate(g, ctx))) return g;
   }
   return null;
@@ -935,14 +1085,22 @@ export function repair(input: Genome, ctxIn: GenomeContext, rng: Rng): Genome | 
       fitEnvelope(g, ctx);
       solveConsistency(g, ctx);
       fixLengths(g, ctx);
+      fitScenery(g, ctx);
       pruneRefs(g);
       if (g.parts.length === 0) break;
       last = validate(g, ctx);
       if (!hasErrors(last)) {
+        // best effort: drop free (non-mount) parts that still start inside scenery
+        if (it < 6 && g.parts.length > 1) {
+          const carried = mountCarriers(g);
+          const bad = sceneryViolations(g, ctx).map((v) => v.part.id).filter((id) => !carried.has(id));
+          if (bad.length && bad.length < g.parts.length) { for (const id of bad) removePartById(g, id); continue; }
+        }
         assignLayers(g);
         return g;
       }
       // escalate
+      const idsAtCheck = g.parts.map((p) => p.id);
       if (it >= 1) {
         const bad = errorIndices(last, 'joints');
         if (bad.size) g.joints = g.joints.filter((_, i) => !bad.has(i));
@@ -951,15 +1109,28 @@ export function repair(input: Genome, ctxIn: GenomeContext, rng: Rng): Genome | 
         if (bs.size) g.sensors = g.sensors.filter((_, i) => !bs.has(i));
         if (bc.size) g.controllers = g.controllers.filter((_, i) => !bc.has(i));
       }
-      if (it >= 2 && last.some((i) => i.severity === 'error' && (i.code === 'envelope' || i.code === 'max-mass' || i.code === 'max-area' || i.code === 'joint-mismatch'))) {
+      if (it >= 2 && last.some((i) => i.severity === 'error' && (i.code === 'max-mass' || i.code === 'max-area'))) {
         g.joints = g.joints.filter((j) => !isMountRef(j.a) && !isMountRef(j.b));
+      }
+      const carried = mountCarriers(g);
+      const envBad = g.parts.filter((_, i) => last.some((x) => x.severity === 'error' && x.code === 'envelope' && x.path === `parts[${i}]`));
+      if (it >= 2 && envBad.length) {
+        // prefer dropping free offenders; release a mount-carrying offender from its mount joints only later
+        const free = envBad.filter((p) => !carried.has(p.id));
+        if (free.length && free.length < g.parts.length) for (const p of free) removePartById(g, p.id);
+        else if (it >= 4) {
+          const ids = new Set(envBad.map((p) => p.id));
+          g.joints = g.joints.filter((j) => !((isMountRef(j.a) || isMountRef(j.b)) && ((isPartRef(j.a) && ids.has(j.a.part)) || (isPartRef(j.b) && ids.has(j.b.part)))));
+        }
       }
       if (it >= 3) {
         const bad = errorIndices(last, 'parts');
-        if (bad.size && bad.size < g.parts.length) {
-          const ids = g.parts.filter((_, i) => bad.has(i)).map((p) => p.id);
+        if (it < 5) for (const i of [...bad]) if (carried.has(idsAtCheck[i]) && last.some((x) => x.code === 'envelope' && x.path === `parts[${i}]`)) bad.delete(i);
+        const present = new Set(g.parts.map((p) => p.id));
+        const ids = [...bad].map((i) => idsAtCheck[i]).filter((id) => id !== undefined && present.has(id));
+        if (ids.length && ids.length < g.parts.length) {
           for (const id of ids) removePartById(g, id);
-        } else if (bad.size) {
+        } else if (ids.length) {
           while (g.parts.length > 1) removeLeafPart(g);
         }
       }

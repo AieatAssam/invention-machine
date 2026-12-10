@@ -66,11 +66,10 @@ describe('parseGenome against hostile JSON', () => {
     expect(resultViolations(r)).toEqual([]);
   });
 
-  // DEFECT (low): evaluateGenome documents "Never throws for bad genomes", but the pre-validation guard in
-  // evaluateGenomeSteps (src/runtime/evaluate.ts, `!Array.isArray(genome.parts)` before any try) reads
-  // properties outside a try/catch, so a genome object whose accessors throw (Proxy / getter) escapes as an
-  // exception. Not reachable through postMessage (structured clone strips accessors), only by in-process callers.
-  it.fails('evaluateGenome does not throw for a genome whose property access throws', () => {
+  // FIXED (D14, was low): evaluateGenome documents "Never throws for bad genomes", but the pre-validation guard
+  // read properties outside a try/catch, so a genome whose accessors throw (Proxy / getter) escaped as an
+  // exception. The genome is now snapshotted (structured clone) inside the try → invalid result 'runtime:malformed'.
+  it('evaluateGenome does not throw for a genome whose property access throws', () => {
     const throwing = new Proxy({}, { get() { throw new Error('boom'); } });
     expect(() => evalG(SHORT, throwing as Genome)).not.toThrow();
   });
