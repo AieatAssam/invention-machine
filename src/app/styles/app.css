@@ -472,10 +472,24 @@ legend { padding: 0; }
 .loader-line::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 30%; background: var(--cyan); animation: slide 1.4s var(--ease) infinite; }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
 
-/* Toasts are informational and transient: kept clear of centred calls to action (bottom-right on desktop,
-   under the header on phones, where the bottom holds the tab bar and the primary buttons) and never block clicks. */
-.toast { position: fixed; right: 16px; bottom: 16px; z-index: 80; max-width: min(420px, calc(100vw - 32px)); padding: 10px 14px; background: var(--bg-3); border: 1px solid var(--rule-strong); font-size: var(--fs-sm); pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
-@media (max-width: 760px) { .toast { top: 52px; bottom: auto; left: 8px; right: 8px; max-width: none; } }
+/* Toasts are informational and transient (auto-dismiss, see Toast.tsx): bottom-right on desktop. On phones they
+   must never cover the machine drawing or the lab's bottom tab bar, so in the lab they sit just ABOVE the tab bar
+   (over the scrollable panel, compact); on the other screens, under the 48 px header. The host is the always-mounted
+   role=status live region; only the dismiss button takes pointer events, so a toast never blocks a click. */
+.toast-host { position: fixed; right: 16px; bottom: 16px; z-index: 80; display: flex; justify-content: flex-end; max-width: min(420px, calc(100vw - 32px)); pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 2px 2px 2px 14px; background: var(--bg-3); border: 1px solid var(--rule-strong); font-size: var(--fs-sm); pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: toast-in .16s var(--ease); }
+.toast__msg { flex: 1 1 auto; min-width: 0; padding: 7px 0; overflow-wrap: anywhere; }
+.toast__x { flex: none; pointer-events: auto; color: var(--ink-2); }
+.toast__x svg { width: 14px; height: 14px; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 760px) {
+  .toast-host { top: 52px; bottom: auto; left: 8px; right: 8px; max-width: none; justify-content: stretch; }
+  .toast-host[data-route='lab'] { top: auto; bottom: calc(55px + env(safe-area-inset-bottom) + 8px); }
+  .toast { flex: 1 1 auto; padding: 0 0 0 10px; font-size: var(--fs-xs); line-height: 1.35; }
+  .toast__msg { padding: 5px 0; }
+}
+/* short screens: the sticky tab bar is 44 px tall there */
+@media (max-width: 760px) and (max-height: 560px) { .toast-host[data-route='lab'] { bottom: calc(45px + env(safe-area-inset-bottom) + 6px); } }
 
 .settings-list { display: grid; gap: 22px; max-width: 640px; }
 .settings-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 20px; align-items: center; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
