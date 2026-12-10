@@ -343,8 +343,11 @@ export function buildBridge(g: Genome, ctxIn: GenomeContext, rng: Rng, A: Usable
   if (D < 3 * MIN_DIM) return null;
   const left = budget(g, ctx);
   const round = (['gear', 'wheel', 'weight', 'cam'] as PartKind[]).some((k) => ctx.build.allowedParts.includes(k));
+  // two mounts on two different challenge objects (typically shafts / hubs): the natural place for a wheel or gear pair
+  const objectPair = A.m.on !== 'ground' && B.m.on !== 'ground' && A.m.on !== B.m.on;
+  const wheelW = round ? (ctx.build.allowGears ? 2.5 : 1.5) * (objectPair ? 3 : 1) : 0;
   const w: [BridgeKind, number][] = D > 0.95 * MAX_DIM ? [['span', 1]] : [
-    ['link', 2], ['dyad', 3], ['fourBar', 2], ['wheelPair', round ? (ctx.build.allowGears ? 2.5 : 1.5) : 0], ['span', D > 1.2 * buildScale(ctx) ? 2 : 0.8],
+    ['link', 2], ['dyad', 3], ['fourBar', 2], ['wheelPair', wheelW], ['span', D > 1.2 * buildScale(ctx) ? 2 : 0.8],
   ];
   const opts = w.filter(([k, wt]) => wt > 0 && (!kinds || kinds.includes(k)) && PARTS_NEEDED[k] <= Math.min(left.parts, partCap - g.parts.length) && PARTS_NEEDED[k] + 1 <= left.joints);
   for (let t = 0; t < 4 && opts.length; t++) {
