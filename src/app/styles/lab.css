@@ -318,3 +318,6 @@
 .spinner { width: 14px; height: 14px; border: 2px solid var(--rule-strong); border-top-color: var(--cyan); border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 760px) { .runs__head { flex-wrap: wrap; } }
+.pop-early { margin: 0; padding: 6px 10px; font-size: var(--fs-xs); border-bottom: 1px solid var(--rule); }
+.engine-error--warn svg { color: var(--amber); }
+.engine-error--warn .engine-error__reason { color: var(--amber); }

@@ -52,7 +52,7 @@ ms/eval is about 2-3x the unloaded figure. Columns:
 | handling-fragile-cargo | CLIMBING | 0.046 → 0.747 (592) | no | 84% | 387 | – | no change |
 | handling-irregular-lift | CLIMBING | 0.239 → 0.483 (592) | no | 88% | 407 | yes | Was FLAT: 0.053 → 0.065 in 12 gens (the envelope started 0.5 m above the floor and the bracket had no attachment point). **Changed:** added two lifting eyes (pin / sling only) on the bar and extended the envelope down to the floor. The champion lifts the bracket to 1.8 m, but upside down. Ref: levelled spreader hoist slung from both eyes, 0.93 on every variation |
 | handling-pick-place | CLIMBING | 0.066 → 0.139 (368, 12 gens) | no | 94% | 354 | – | no change |
-| handling-pit-extract | FLAT → see addendum | 0.031 → 0.032 (368, 12 gens) | no | 81% | 297 | – | **Changed:** the peak-height shaping term now adds 0.2 m once the machine has touched the sack (random machines that never reach into the pit had no gradient) |
+| handling-pit-extract | CLIMBING (was FLAT) | 0.025 → 0.091 (368, 12 gens) | no | 84% | 309 | – | Before: 0.031 → 0.032, flat. **Changed:** the peak-height shaping term now adds 0.2 m once the machine has touched the sack (random machines that never reach into the pit had no gradient) |
 | handling-platform-transfer | CLIMBING | 0.037 → 0.089 (368, 12 gens) | no | 81% | 466 | – | no change |
 | handling-retrieve-alcove | CLIMBING (weak) | 0.065 → 0.092 (368, 12 gens) | no | 91% | 512 | – | no change (time) |
 | handling-sort-mass | not run | – | – | – | – | – | time |
@@ -66,9 +66,9 @@ ms/eval is about 2-3x the unloaded figure. Columns:
 | loco-lunar | CLIMBING | 0.160 → 0.336 (312) | no | 91% | 536 | – | no change |
 | loco-rough | CLIMBING (weak) | 0.182 → 0.296 (312) | no | 94% | 409 | – | no change |
 | loco-slippery | FLAT (short run) | 0.159 → 0.180 (312) | no | 97% | 967 | – | no change; the champion falls over (upright 0.006) |
-| loco-slope | not run | – | – | – | – | – | time |
-| loco-stairs | not run | – | – | – | – | – | time |
-| loco-stepping-stones | not run | – | – | – | – | – | time |
+| loco-slope | SOLVED | 0.645 → 1.000 (8 gens) | yes (2) | 91% | 283 | – | no change |
+| loco-stairs | CLIMBING | 0.061 → 0.132 (8 gens) | no | 94% | 237 | – | no change |
+| loco-stepping-stones | FLAT (short run) | 0.197 → 0.226 (8 gens) | no | 94% | 268 | – | no change; 8 gens is too short to judge |
 | loco-tunnel | not run | – | – | – | – | – | time |
 
 ## Open issues

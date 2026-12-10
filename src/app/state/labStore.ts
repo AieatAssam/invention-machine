@@ -10,6 +10,7 @@ import {
 } from '@/core';
 import type { PerfMode, RunStatus, Throughput } from '../services/LabServices';
 import type { ViewportSelection } from '../viewport/types';
+import { isDisqualified } from '../format';
 
 export const MAX_LINEAGE = 25_000;
 export const MAX_EVENTS = 60;
@@ -92,6 +93,19 @@ export interface LabState {
   /** A replay file (.imrp) opened for viewing; shown in the featured viewport instead of the featured candidate. */
   openedReplay: OpenedReplay | null;
   openReplay(r: OpenedReplay | null): void;
+  /**
+   * Candidates of the first generation that finished before its report (best first), so the grid and the
+   * viewport show results within seconds of Start (review M5). Emptied by the first report.
+   */
+  early: Individual[];
+  /** True while `bestEver` comes from `early` (replaced by the engine's best at the first report). */
+  bestFromEarly: boolean;
+  /** Streamed results (completion order); ignored once the run has a report. */
+  applyCandidates(list: { genome: Genome; result: EvalResult }[]): void;
+  /** Evaluations that failed for infrastructure reasons (wall-clock safety limit) in this run. */
+  infra: { count: number; message: string } | null;
+  addInfra(message: string): void;
+  dismissInfra(): void;
 
   setScene(s: SceneDescription | null): void;
   setChallenges(c: ChallengeSpec[]): void;
@@ -142,6 +156,28 @@ export const useLab = create<LabState>((set, get) => ({
   champions: new Map(),
   openedReplay: null,
   openReplay: (openedReplay) => set({ openedReplay }),
+  early: [],
+  bestFromEarly: false,
+  applyCandidates: (list) => {
+    const s = get();
+    if (s.report || !list.length) return;
+    const seen = new Set(s.early.map((i) => i.genome.id));
+    const add = list.filter((c) => !seen.has(c.genome.id)).map((c): Individual => ({ genome: c.genome, result: c.result, score: c.result.fitness }));
+    if (!add.length) return;
+    const early = [...s.early, ...add].sort((a, b) => b.result.fitness - a.result.fitness);
+    const individuals = new Map(s.individuals);
+    for (const i of add) individuals.set(i.genome.id, i);
+    const top = early[0];
+    const better = top.result.valid && !isDisqualified(top.result.fitness) && (!s.bestEver || s.bestFromEarly || top.result.fitness > s.bestEver.result.fitness);
+    const bestEver = better ? top : s.bestEver;
+    set({
+      early, individuals, bestEver, bestFromEarly: better ? true : s.bestFromEarly,
+      featuredId: s.followBest && better ? top.genome.id : s.featuredId,
+    });
+  },
+  infra: null,
+  addInfra: (message) => { const c = get().infra; set({ infra: { count: (c?.count ?? 0) + 1, message } }); },
+  dismissInfra: () => set({ infra: null }),
 
   setScene: (scene) => set({ scene }),
   setChallenges: (challenges) => {
@@ -195,7 +231,8 @@ export const useLab = create<LabState>((set, get) => ({
     const s = get();
     const history = s.history.slice();
     const lineage = s.lineage;
-    let bestEver = s.bestEver;
+    // a best taken from streamed first results is provisional: the engine's report decides
+    let bestEver = s.bestFromEarly ? null : s.bestEver;
     const events = s.events.slice();
     for (const r of reports) {
       if (history.length && history[history.length - 1].generation >= r.stats.generation) {
@@ -244,7 +281,7 @@ export const useLab = create<LabState>((set, get) => ({
       slots.set(sp, slot); if (slot >= 0) used.add(slot);
     }
     set({
-      history, report: last, bestEver, lineage, lineageVersion: s.lineageVersion + 1, individuals,
+      history, report: last, bestEver, early: [], bestFromEarly: false, lineage, lineageVersion: s.lineageVersion + 1, individuals,
       events: events.slice(-MAX_EVENTS), speciesSlots: slots,
       featuredId: s.followBest ? bestEver?.genome.id ?? s.featuredId : s.featuredId,
     });
@@ -253,7 +290,7 @@ export const useLab = create<LabState>((set, get) => ({
   resetRun: (history = []) => set({
     history, report: null, bestEver: null, lineage: new Map(), lineageVersion: 0, individuals: new Map(), pinned: [],
     featuredId: null, followBest: true, selection: null, events: [], speciesSlots: new Map(),
-    genomeCache: new Map(), champions: new Map(),
+    genomeCache: new Map(), champions: new Map(), early: [], bestFromEarly: false, infra: null,
   }),
 }));
 

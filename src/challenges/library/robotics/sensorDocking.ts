@@ -16,7 +16,7 @@ export const roboSensorDocking = spec({
     'timed, open-loop "drive for N seconds then stop" strategy cannot work everywhere: the machine needs to sense the wall. ' +
     'Distance (ray) sensors, contact sensors, speed and tilt sensors feed neuron, threshold and sequence controllers. ' +
     'Score: how close the final gap between the front of the machine and the wall is to 25 cm, and ending within 1.5 m of the ' +
-    'wall without ever touching it (every second in contact is penalised, and any touch fails the run). Solved when the machine ends at rest (|v| < 0.1 m/s) ' +
+    'wall without ever touching it, and ending at rest there (every second in contact is penalised, and any touch fails the run). Solved when the machine ends at rest (|v| < 0.1 m/s) ' +
     'with a gap between 5 and 50 cm and has never touched the wall. Evaluate with "robust" (all variations) to see whether ' +
     'a design really senses or only memorised the nominal layout.',
   category: 'robotics',
@@ -57,6 +57,7 @@ export const roboSensorDocking = spec({
   objectives: [
     { id: 'accuracy', label: 'Stopping accuracy', unit: 'm', goal: 'minimize', weight: 3, expr: error, normalize: { worst: 6, best: 0 } },
     { id: 'clean-approach', label: 'Within 1.5 m without ever touching', goal: 'maximize', weight: 1, expr: { op: 'num', args: [and(not(hitWall), lt(gap, 1.5))] }, normalize: { worst: 0, best: 1 } },
+    { id: 'at-rest', label: 'Ends at rest (|v| < 0.1 m/s) within 1.5 m', goal: 'maximize', weight: 1, expr: { op: 'num', args: [and(lt(gap, 1.5), lt({ op: 'abs', args: [M('comVx')] }, 0.1))] }, normalize: { worst: 0, best: 1 } },
   ],
   success: and(not(hitWall), between(gap, 0.05, 0.5), lt({ op: 'abs', args: [M('comVx')] }, 0.1)),
   penalties: [{ id: 'contact', label: 'Seconds in contact with the wall', expr: { op: 'timeWhere', args: [touching('machine', 'object:wall')] }, weight: 0.05 }],

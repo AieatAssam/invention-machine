@@ -222,3 +222,18 @@ test.describe('live viewport (H2)', () => {
     expectClean(issues);
   });
 });
+
+test('first results appear before generation 0 completes (M5)', async ({ page, issues }) => {
+  test.setTimeout(180_000);
+  test.skip(isPhone(page), 'desktop layout');
+  await startSprint(page, './?renderer=2d', 24);
+  // candidates stream into the grid (and the best into the viewport) while generation 0 is still running
+  await expect(page.locator('.pop-early')).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole('button', { name: /Show in viewport/ }).first()).toBeVisible();
+  expect(await generation(page)).toBeLessThan(0);
+  await expect(page.locator('.hero-fit')).toBeVisible();
+  // the first report takes over: final ranks, no provisional note
+  await waitForGeneration(page, 0);
+  await expect(page.locator('.pop-early')).toBeHidden();
+  expectClean(issues);
+});

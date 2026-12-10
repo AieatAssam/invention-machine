@@ -30,7 +30,7 @@ import {
   ExperimentController, createDefaultBackend, createDefaultLiveSimulation, defaultEvalSeed, emptyPhysical,
   genomeContextFor, isAbortError, detectHardware, poolSizeFor, WorkerPool, createEvalWorker, supportsModuleWorkers,
   type BoundEvaluator, type ControllerState, type EvalBackend, type ExperimentCheckpoint, type LiveSimulation,
-  type LiveStatus, type RuntimeDeps, type ThroughputStats,
+  type LiveStatus, type ResultListener, type RuntimeDeps, type ThroughputStats,
 } from '@/runtime';
 import { createFrame, sampleReplay } from '@/viz';
 import { vizMiniRenderer } from './vizRenderers';
@@ -92,20 +92,25 @@ function withPreviewCapture(inner: EvalBackend, sink: (spec: ChallengeSpec, r: E
     }
     return rs;
   };
+  /** Streamed results: capture the preview as soon as a result lands (the batch is stripped later). */
+  const capture = (spec: ChallengeSpec, onResult?: ResultListener): ResultListener => (i, r) => {
+    if (r.replay) sink(spec, r);
+    onResult?.(i, r);
+  };
   return {
     get kind() { return inner.kind; },
     get paused() { return inner.paused; },
     get perfMode() { return inner.perfMode; },
-    evaluate: (spec, genomes, opts, signal) => inner.evaluate(spec, genomes, opts, signal),
+    evaluate: (spec, genomes, opts, signal, onResult) => inner.evaluate(spec, genomes, opts, signal, onResult),
     bind(spec, opts): BoundEvaluator {
       const b = inner.bind(spec, opts);
       const rec: Partial<EvalOptions> = { record: true, recordStride: previewStride(spec) };
       return {
-        evaluate: (gs, signal) => { onSubmit?.(gs.length); return b.evaluateWith(gs, rec, signal).then((rs) => strip(spec, rs)); },
-        evaluateWith: (gs, overrides, signal) => {
-          if (overrides.record) return b.evaluateWith(gs, overrides, signal);
+        evaluate: (gs, signal) => { onSubmit?.(gs.length); return b.evaluateWith(gs, rec, signal, capture(spec)).then((rs) => strip(spec, rs)); },
+        evaluateWith: (gs, overrides, signal, onResult) => {
+          if (overrides.record) return b.evaluateWith(gs, overrides, signal, onResult);
           onSubmit?.(gs.length);
-          return b.evaluateWith(gs, { ...rec, ...overrides }, signal).then((rs) => strip(spec, rs));
+          return b.evaluateWith(gs, { ...rec, ...overrides }, signal, capture(spec, onResult)).then((rs) => strip(spec, rs));
         },
         pause: () => b.pause(),
         resume: () => b.resume(),
@@ -117,6 +122,8 @@ function withPreviewCapture(inner: EvalBackend, sink: (spec: ChallengeSpec, r: E
     setPerfMode: (m) => inner.setPerfMode(m),
     setBackground: (h) => inner.setBackground(h),
     stats: () => inner.stats(),
+    warmUp: inner.warmUp ? () => inner.warmUp!() : undefined,
+    recycle: inner.recycle ? () => inner.recycle!() : undefined,
     dispose: () => inner.dispose(),
   };
 }
@@ -205,6 +212,13 @@ export async function createLabServices(): Promise<LabServices> {
   const interactive: EvalBackend = supportsModuleWorkers()
     ? new WorkerPool({ perfMode: 'balanced', size: 1, createWorker: createEvalWorker })
     : rawBackend;
+  // Start the interactive worker (and compile the physics WASM there) when the page is idle, so the
+  // first featured replay does not wait for it. The evolution pool warms itself (createDefaultBackend).
+  if (interactive !== rawBackend && interactive.warmUp && typeof window !== 'undefined') {
+    const ric = (globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const go = () => { void interactive.warmUp?.(); };
+    if (ric) ric(go, { timeout: 4000 }); else setTimeout(go, 1500);
+  }
 
   // ── experiment ──
   const listeners = new Set<(e: ExperimentEvent) => void>();
@@ -254,6 +268,17 @@ export async function createLabServices(): Promise<LabServices> {
       }),
       c.on('error', ({ phase, error }) => {
         if (phase !== 'engine') console.warn(`[engine] ${phase} error`, error);
+      }),
+      // stream finished candidates (their preview replay is already captured by withPreviewCapture)
+      c.on('candidate', ({ generation, index, done, total, genome, result }) => {
+        if (c !== ctl) return;
+        const { replay: _r, ...rest } = result;
+        emit({ type: 'candidate', generation, index, done, total, genome, result: rest as EvalResult });
+      }),
+      c.on('infrastructure', (e) => {
+        if (c !== ctl) return;
+        console.warn(`[engine] ${e.message} (${e.genomeId}, generation ${e.generation})`);
+        emit({ type: 'infrastructure', ...e });
       }),
     );
   }
@@ -362,6 +387,15 @@ export async function createLabServices(): Promise<LabServices> {
     },
     status: () => status,
     subscribe(l) { listeners.add(l); return () => listeners.delete(l); },
+    reset() {
+      // WASM linear memory never shrinks: hand the workers' memory back (review M11) and close the live view
+      rawBackend.recycle?.();
+      if (interactive !== rawBackend) interactive.recycle?.();
+      pendingOpen?.reject(new Error('closed: experiment reset'));
+      active?.dispose();
+      try { live?.dispose(); } catch { /* already gone */ }
+      live = null;
+    },
   };
 
   // ── playback helpers ──
@@ -501,9 +535,14 @@ export async function createLabServices(): Promise<LabServices> {
     const s = sumStats(all);
     const running = !!ctl && ctl.state === 'running';
     const done = Math.max(0, Math.min(genProgress.submitted, all[0].completed - genProgress.base));
+    let safetyTimeouts = 0, recycled = 0, wasmBytes = 0;
+    for (const st of all) {
+      safetyTimeouts += st.safetyTimeouts ?? 0; recycled += st.recycled ?? 0;
+      for (const b of st.wasmBytes ?? []) wasmBytes += b;
+    }
     return {
       simStepsPerSec: s.steps, evalsPerSec: s.evals, workers: s.workers, busyWorkers: s.busy,
-      perfMode: evoBackend.perfMode, generationMs,
+      perfMode: evoBackend.perfMode, generationMs, safetyTimeouts, recycled, wasmBytes,
       generation: running && genProgress.active ? {
         index: genProgress.index, done, total: genProgress.submitted, startedAt: genProgress.startedAt,
         warmingUp: genProgress.index === 0 && done === 0,

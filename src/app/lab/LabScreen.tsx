@@ -15,7 +15,7 @@ import { Inspector } from './Inspector';
 import { LabBar } from './LabBar';
 import { PopulationGrid } from './PopulationGrid';
 import { ResumeBanner } from './ResumeBanner';
-import { EngineErrorBanner } from './EngineErrorBanner';
+import { EngineErrorBanner, InfrastructureNotice } from './EngineErrorBanner';
 import { useIsMobile } from './useIsMobile';
 import { LabLanding } from './LabLanding';
 import { LabExportMenu } from './LabExportMenu';
@@ -67,6 +67,7 @@ export function LabScreen() {
       <h1 className="sr-only">Lab</h1>
       <LabBar />
       <EngineErrorBanner />
+      <InfrastructureNotice />
       <ResumeBanner />
       {mobile ? <MobileLab /> : <DesktopLab />}
     </div>

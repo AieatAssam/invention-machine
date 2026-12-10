@@ -53,3 +53,30 @@ export function EngineErrorBanner() {
     </div>
   );
 }
+
+/**
+ * Evaluations that hit the wall-clock safety limit even after retries (an infrastructure problem — an
+ * overloaded or throttled device — not a property of the design). The run continues; those candidates
+ * are scored as timeouts, so say so instead of leaving a silent DQ.
+ */
+export function InfrastructureNotice() {
+  const services = useServices();
+  const infra = useLab((s) => s.infra);
+  const perfMode = useLab((s) => s.perfMode);
+  if (!infra) return null;
+  const toBattery = () => { useLab.getState().setPerfMode('battery'); services?.experiment.setPerfMode('battery'); useLab.getState().dismissInfra(); };
+  return (
+    <div className="notice engine-error engine-error--warn" role="status" aria-label="Engine warning">
+      <Icon name="warn" />
+      <div className="engine-error__text">
+        <strong>{infra.count === 1 ? 'One evaluation' : `${infra.count} evaluations`} ran out of time.</strong>{' '}
+        <span className="engine-error__reason">{infra.message}</span>
+        <span className="engine-error__hint"> This is the device being overloaded, not the design: those candidates were scored as timeouts. Closing other tabs{perfMode !== 'battery' ? ' or using Battery mode' : ''} helps.</span>
+      </div>
+      <div className="engine-error__actions">
+        {perfMode !== 'battery' && <button type="button" className="btn btn--sm" disabled={!services} onClick={toBattery}>Use Battery mode</button>}
+        <button type="button" className="btn btn--ghost btn--icon btn--sm" aria-label="Dismiss engine warning" onClick={() => useLab.getState().dismissInfra()}><Icon name="close" /></button>
+      </div>
+    </div>
+  );
+}

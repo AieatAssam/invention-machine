@@ -198,3 +198,49 @@ describe('small helpers', () => {
     expect(pinned3dWithoutWebGL(false)).toBe(false);
   });
 });
+
+describe('M5: first results stream in before the first report', () => {
+  const res = (id: string, fitness: number, valid = true) => ({
+    genomeId: id, challengeId: 'c', valid, integrity: [], fitness, fitnessWorst: fitness,
+    score: { fitness, objectives: {}, normalized: {}, metrics: {}, penalties: {}, success: false, disqualified: null },
+    physical: {} as never, behavior: [], simSteps: 1, simTime: 1, wallMs: 1,
+  });
+  const g = (id: string) => ({ ...createEmptyGenome(id) });
+
+  it('shows streamed candidates best first, features the best, and yields to the engine report', () => {
+    const st = useLab.getState();
+    st.resetRun();
+    st.applyCandidates([{ genome: g('a'), result: res('a', 0.2) }, { genome: g('b'), result: res('b', -1e9, false) }]);
+    st.applyCandidates([{ genome: g('c'), result: res('c', 0.5) }]);
+    let s = useLab.getState();
+    expect(s.early.map((i) => i.genome.id)).toEqual(['c', 'a', 'b']);
+    expect(s.bestEver?.genome.id).toBe('c');
+    expect(s.featuredId).toBe('c');
+    expect(s.bestFromEarly).toBe(true);
+    // the first report replaces the provisional best even when it is lower (e.g. robust scoring)
+    const best = { genome: g('c'), result: res('c', 0.4), score: 0.4 };
+    st.applyReports([{
+      stats: { generation: 0 } as never, population: [best], archive: [], best, bestEver: best, births: [], events: [],
+    } as never]);
+    s = useLab.getState();
+    expect(s.early).toEqual([]);
+    expect(s.bestFromEarly).toBe(false);
+    expect(s.bestEver?.result.fitness).toBe(0.4);
+    // after a report, streamed candidates are ignored
+    st.applyCandidates([{ genome: g('z'), result: res('z', 0.9) }]);
+    expect(useLab.getState().early).toEqual([]);
+    st.resetRun();
+  });
+
+  it('counts infrastructure timeouts until dismissed or reset', () => {
+    const st = useLab.getState();
+    st.addInfra('Evaluation exceeded the wall-clock safety limit');
+    st.addInfra('Evaluation exceeded the wall-clock safety limit');
+    expect(useLab.getState().infra?.count).toBe(2);
+    st.dismissInfra();
+    expect(useLab.getState().infra).toBeNull();
+    st.addInfra('x');
+    st.resetRun();
+    expect(useLab.getState().infra).toBeNull();
+  });
+});

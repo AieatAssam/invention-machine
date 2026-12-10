@@ -117,9 +117,9 @@ export const isolation: ChallengeSpec = {
     { id: 'low-rumble', label: 'Low rumble (2.5 Hz, 15 mm)', patch: { objects: [table(0.015, 2.5), { id: 'instrument', label: 'Instrument (3 kg)', body: 'dynamic', material: 'instrument', mass: 3, shapes: [{ type: 'box', width: 0.4, height: 0.15 }], pose: { x: 0, y: 1.75, angle: 0 }, tags: ['payload'] }] } },
   ],
   reference: {
-    baselineFitness: 0.148,
-    targetFitness: 0.234,
+    baselineFitness: 0.22,
+    targetFitness: 0.9,
     notes:
-      'Lab (nominal, 10 gens x 24): a rigid stand transmits ~0.13 m/s RMS (scored 0 on the main term); partial credit for carrying the instrument high. Real isolation needs a soft spring + damper stage with a natural frequency well below 5 Hz.',
+      "Lab (GA pop 32, seed 1, 20 gens): with stiff springs allowed and a 1 s settle the champion was a single wheel (rigid, 0.220 -> 0.308). Now springs are capped at 1000 N/m and the first 3 s (catching the instrument, sag transient) are unscored: 0.220 -> 0.633 (sprung slider linkage, vertical RMS 0.035 m/s). Default success is 0.02 m/s (0.012 kept as the 'precise' level). Hand-built reference (reference.test.ts): a guided 70 N/m deck, solved at 0.9.",
   },
 };

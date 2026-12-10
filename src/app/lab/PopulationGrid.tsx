@@ -46,6 +46,10 @@ function addTile(t: Tile) { tiles.add(t); if (!tickerRaf) tickerRaf = requestAni
 
 export function PopulationGrid({ compact }: { compact?: boolean }) {
   const report = useLab((s) => s.report);
+  // before the first report: candidates stream in as they finish (best first)
+  const early = useLab((s) => s.early);
+  const progress = useLab((s) => s.throughput?.generation);
+  const population = report?.population ?? early;
   const individuals = useLab((s) => s.individuals);
   const pinned = useLab((s) => s.pinned);
   const featuredId = useLab((s) => s.featuredId);
@@ -55,12 +59,12 @@ export function PopulationGrid({ compact }: { compact?: boolean }) {
   const [limit, setLimit] = useState(compact ? 36 : 72);
 
   const list = useMemo(() => {
-    const pop = report?.population ?? [];
+    const pop = population;
     const pinnedInds = pinned.map((id) => individuals.get(id)).filter((x): x is Individual => !!x);
     if (filter === 'pinned') return pinnedInds;
     const rest = pop.filter((i) => !pinned.includes(i.genome.id) && (filter === 'all' || (i.result.valid && !isDisqualified(i.result.fitness))));
     return [...pinnedInds, ...rest];
-  }, [report, individuals, pinned, filter]);
+  }, [population, individuals, pinned, filter]);
 
   // One tab stop for the whole grid (roving tabindex): arrow keys move, Enter / Space feature, P pins.
   const [active, setActive] = useState(0);
@@ -96,28 +100,29 @@ export function PopulationGrid({ compact }: { compact?: boolean }) {
     focusTile(n);
   };
 
-  const best = report?.population[0]?.result.fitness ?? 1;
+  const best = population[0]?.result.fitness ?? 1;
   const worstValid = useMemo(() => {
-    const v = (report?.population ?? []).map((i) => i.result.fitness).filter((f) => !isDisqualified(f));
+    const v = population.map((i) => i.result.fitness).filter((f) => !isDisqualified(f));
     return v.length ? Math.min(...v) : 0;
-  }, [report]);
+  }, [population]);
 
-  if (!report) {
+  if (!report && !early.length) {
     return <div className="panel__body"><p className="muted">The population appears here once the first generation is evaluated. Each tile is one candidate machine.</p></div>;
   }
   return (
     <>
       <div className="pop-toolbar">
         <Segmented label="Filter population" value={filter} onChange={setFilter} options={[
-          { value: 'all', label: `All ${report.population.length}` }, { value: 'valid', label: 'Valid' }, { value: 'pinned', label: `Pinned ${pinned.length}` },
+          { value: 'all', label: report ? `All ${population.length}` : `${population.length}${progress?.total ? ` of ${progress.total}` : ''} so far` }, { value: 'valid', label: 'Valid' }, { value: 'pinned', label: `Pinned ${pinned.length}` },
         ]} />
         <button type="button" className="btn btn--sm" aria-pressed={followBest} onClick={() => setFollowBest(!followBest)} title="Feature the best candidate automatically">Follow best</button>
       </div>
+      {!report && <p className="pop-early faint" role="status">Generation 0: candidates appear as they finish; ranks are final when the generation completes.</p>}
       <p id="pop-keys" className="sr-only">Arrow keys move between candidates. Enter shows one in the viewport. P pins or unpins it.</p>
       <ul ref={listRef} className="pop" role="list" aria-label="Population candidates" aria-describedby="pop-keys" onKeyDown={onGridKey}>
         {list.slice(0, limit).map((ind, i) => (
           <li key={ind.genome.id}>
-            <PopTile ind={ind} rank={report.population.indexOf(ind)} featured={ind.genome.id === featuredId} pinned={pinned.includes(ind.genome.id)}
+            <PopTile ind={ind} rank={population.indexOf(ind)} featured={ind.genome.id === featuredId} pinned={pinned.includes(ind.genome.id)}
               norm={(ind.result.fitness - worstValid) / Math.max(1e-9, best - worstValid)} index={i} tabbable={i === current} onFocusTile={setActive} />
           </li>
         ))}

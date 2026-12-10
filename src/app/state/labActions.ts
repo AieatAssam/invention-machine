@@ -1,5 +1,5 @@
 /** Experiment lifecycle actions: services + persistence + store, in one place. */
-import type { Genome, Individual, LineageRecord } from '@/core';
+import type { EvalResult, Genome, Individual, LineageRecord } from '@/core';
 import type { ExperimentRecord } from '@/persist';
 import type { LabServices } from '../services/LabServices';
 import type { MiniPreviewRenderer } from '../viewport/types';
@@ -11,6 +11,16 @@ import { useUi } from './uiStore';
 /** Wire services → store. Returns an unsubscribe function. */
 export function connectServices(services: LabServices): () => void {
   const lab = useLab.getState();
+  // streamed first results: one store update per frame, and only until the first report arrives
+  let pendingCandidates: { genome: Genome; result: EvalResult }[] = [];
+  let candidateRaf = 0;
+  const candidates = (e: { genome: Genome; result: EvalResult }) => {
+    if (useLab.getState().report) return;
+    pendingCandidates.push({ genome: e.genome, result: e.result });
+    if (candidateRaf) return;
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (cb: () => void) => setTimeout(cb, 16) as unknown as number;
+    candidateRaf = raf(() => { candidateRaf = 0; const b = pendingCandidates; pendingCandidates = []; useLab.getState().applyCandidates(b); });
+  };
   const ingest = createReportIngester((reports) => {
     useLab.getState().applyReports(reports);
     void maybeCheckpoint(services);
@@ -22,7 +32,9 @@ export function connectServices(services: LabServices): () => void {
       const id = useLab.getState().experimentId;
       if (id && (e.status === 'paused' || e.status === 'stopped')) void persistNow(services, e.status);
       else if (id && e.status === 'running') void getDb().then((db) => db.updateExperiment(id, { status: 'running' })).catch(() => undefined);
-    } else ingest(e.report);
+    } else if (e.type === 'report') ingest(e.report);
+    else if (e.type === 'candidate') candidates(e);
+    else if (e.type === 'infrastructure') useLab.getState().addInfra(e.message);
   });
   const offTp = services.subscribeThroughput((t) => useLab.getState().setThroughput(t));
   const offChamp = services.subscribeChampions?.((e) => {
@@ -119,6 +131,8 @@ export async function resetExperiment(services: LabServices): Promise<void> {
   if (['running', 'paused', 'starting'].includes(services.experiment.status())) await services.experiment.stop();
   const s = useLab.getState();
   s.resetRun();
+  // release the workers' memory and close the live simulation (nothing is featured any more)
+  try { services.experiment.reset?.(); } catch (e) { console.warn('[engine] reset', e); }
   s.setExperimentId(null);
   s.setStatus('idle');
 }

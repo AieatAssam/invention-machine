@@ -78,9 +78,19 @@ export function LabBar() {
       <div className="labbar__tp" aria-label="Throughput">
         <Readout k="sim steps/s" v={fmtSi(tp?.simStepsPerSec ?? 0)} />
         <Readout k="evals/s" v={fmtSi(tp?.evalsPerSec ?? 0)} />
-        <Readout k="workers" v={tp ? `${tp.busyWorkers}/${tp.workers}` : '—'} />
+        <Readout k="workers" v={tp ? `${tp.busyWorkers}/${tp.workers}` : '—'} title={workerTitle(tp)} />
+        {!!tp?.safetyTimeouts && <Readout k="timeouts" v={String(tp.safetyTimeouts)} title="Evaluations that hit the wall-clock safety limit even after retries (device overloaded)" />}
         <Readout k="gen time" v={tp?.generationMs ? `${fmtSi(tp.generationMs)}` : '—'} unit="ms" />
       </div>
     </div>
   );
+}
+
+/** Worker details for the throughput readout's tooltip: memory and recycling (review M11). */
+function workerTitle(tp: { busyWorkers: number; workers: number; recycled?: number; wasmBytes?: number } | null): string | undefined {
+  if (!tp) return undefined;
+  const parts = [`${tp.busyWorkers} of ${tp.workers} workers busy`];
+  if (tp.wasmBytes) parts.push(`physics memory ${(tp.wasmBytes / 2 ** 20).toFixed(0)} MiB`);
+  if (tp.recycled) parts.push(`${tp.recycled} worker${tp.recycled === 1 ? '' : 's'} recycled to free memory`);
+  return parts.join(' · ');
 }
