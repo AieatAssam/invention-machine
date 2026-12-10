@@ -221,9 +221,9 @@ function faultyDeps(faults: Record<number, Fault>, clock?: { t: number }) {
   const deps = {
     ...base,
     createSimulation: (s: Parameters<typeof base.createSimulation>[0], g: Parameters<typeof base.createSimulation>[1], o: Parameters<typeof base.createSimulation>[2]) => {
-      const fault = faults[o.variationIndex];
+      const fault = faults[o?.variationIndex ?? 0];
       const mode = fault === 'dq' || fault === 'explode' ? fault : undefined;
-      const sim = base.createSimulation(s, mode ? { ...g, meta: { ...g.meta, mode } } : g, o);
+      const sim = base.createSimulation(s, mode && g ? { ...g, meta: { ...g.meta, mode } } : g, o);
       const step = sim.step.bind(sim);
       if (fault === 'energy-gain') {
         sim.step = () => {

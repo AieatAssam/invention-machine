@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { ChallengeSpec, Genome, JointGene, PartGene } from '../../../core';
 import { evaluateGenome, genomeContextFor } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
-import { camProfile, holdAngle, isolation, pressForce, stage, sync } from './index';
+import { camProfile, gimbal, holdAngle, isolation, pressForce, speed, stage, sync } from './index';
 
 const MAT = { density: 60, friction: 0.7, restitution: 0.05, layer: 0 };
 
@@ -112,6 +112,47 @@ const isoRef = machine(isolation, 'isolation-ref', [
     axis: { x: 1, y: 0 }, limits: [-0.7, 0.05], stiffness: 70, damping: 8 },
 ], []);
 
+/**
+ * Flywheel feed cart: two driven 0.25 m wheels (velocity servo at 0.6 m/s surface speed) push the trolley through a
+ * pusher plate. Each wheel carries two 7.5 kg weights welded 0.18 m off-centre (balanced pair): the extra wheel
+ * inertia stiffens the speed servo (its gain scales with the effective inertia), so the 60 N brake pulses dent the
+ * speed by < 0.03 m/s.
+ */
+function speedRef(): Genome {
+  const R = 0.25, wy = R + 0.025, d = R - 0.07, wr = 0.04, wd = 7.5 / (Math.PI * wr * wr);
+  const parts: PartGene[] = [
+    { id: 'ch', kind: 'plate', ...MAT, density: 40, friction: 0.5, x: 0.6, y: wy, angle: 0, width: 1.8, height: 0.08 },
+    { id: 'push', kind: 'plate', ...MAT, density: 40, friction: 0.5, x: 1.6, y: 0.55, angle: 0, width: 0.24, height: 0.6 },
+  ];
+  const joints: JointGene[] = [{ id: 'fix', kind: 'weld', a: { part: 'ch' }, b: { part: 'push' }, anchorA: { x: 0.89, y: 0 }, anchorB: { x: -0.11, y: wy - 0.55 } }];
+  [0, 1.2].forEach((x, i) => {
+    parts.push({ id: `w${i}`, kind: 'wheel', ...MAT, density: 40, friction: 1, layer: 1, x, y: wy, angle: 0, radius: R });
+    joints.push({ id: `a${i}`, kind: 'revolute', a: { part: 'ch' }, b: { part: `w${i}` }, anchorA: { x: x - 0.6, y: 0 }, anchorB: { x: 0, y: 0 },
+      motor: { mode: 'velocity', maxTorque: 80, maxSpeed: 0.6 / R, controller: 'go' } });
+    for (const sg of [-1, 1]) {
+      parts.push({ id: `m${i}${sg}`, kind: 'weight', ...MAT, density: wd, layer: 1, x: x + sg * d, y: wy, angle: 0, radius: wr });
+      joints.push({ id: `f${i}${sg}`, kind: 'weld', a: { part: `w${i}` }, b: { part: `m${i}${sg}` }, anchorA: { x: sg * d, y: 0 }, anchorB: { x: 0, y: 0 } });
+    }
+  });
+  return machine(speed, 'speed-ref', parts, joints, [{ id: 'go', kind: 'constant', value: -1 }]);
+}
+
+/**
+ * Actively levelled table: a heavy base plate stands on the deck, a post carries a table on a velocity-servo pivot,
+ * and a neuron reading the table's own tilt sensor (six inputs of weight −5, i.e. a proportional loop of ≈ 57 1/s)
+ * commands the pivot speed. The tray dropped on the table stays level to a few milliradians.
+ */
+const gimbalRef = machine(gimbal, 'gimbal-ref', [
+  { id: 'base', kind: 'plate', ...MAT, density: 80, friction: 1, x: 0, y: 0.6, angle: 0, width: 1.6, height: 0.06 },
+  { id: 'post', kind: 'beam', ...MAT, x: 0, y: 0.78, angle: Math.PI / 2, length: 0.3, thickness: 0.06 },
+  { id: 'table', kind: 'plate', ...MAT, density: 40, friction: 1, layer: 1, x: 0, y: 0.95, angle: 0, width: 0.9, height: 0.04 },
+], [
+  { id: 'fix', kind: 'weld', a: { part: 'base' }, b: { part: 'post' }, anchorA: { x: 0, y: 0.03 }, anchorB: { x: -0.15, y: 0 } },
+  { id: 'tilt', kind: 'revolute', a: { part: 'post' }, b: { part: 'table' }, anchorA: { x: 0.15, y: 0 }, anchorB: { x: 0, y: -0.02 }, limits: [-0.5, 0.5],
+    motor: { mode: 'velocity', maxTorque: 60, maxSpeed: 6, controller: 'level' } },
+], [{ id: 'level', kind: 'neuron', bias: 0, inputs: Array.from({ length: 6 }, () => ({ sensor: 'tt', weight: -5 })) }],
+[{ id: 'tt', kind: 'tilt', part: 'table' }]);
+
 describe('precision reference solutions (hand-built genomes)', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -155,5 +196,18 @@ describe('precision reference solutions (hand-built genomes)', () => {
     expect(r.valid).toBe(true);
     expect(r.score.success).toBe(true);
     expect(r.fitness).toBeGreaterThan(0.85);
+  }, 60_000);
+  it('prec-constant-speed: a flywheel-stiffened feed cart holds 0.6 m/s through the brake pulses (solved)', () => {
+    const r = check(speed, speedRef());
+    expect(r.valid).toBe(true);
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.95);
+  }, 60_000);
+
+  it('prec-level-platform: a tilt-sensor levelling loop keeps the tray level on the rocking deck (solved)', () => {
+    const r = check(gimbal, gimbalRef);
+    expect(r.valid).toBe(true);
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.9);
   }, 60_000);
 });

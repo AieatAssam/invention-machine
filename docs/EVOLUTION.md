@@ -170,6 +170,23 @@ length, spin, ground-contact duty, energy per weight, mass fraction (see
 all of the challenge's `variations.count` conditions (nominal + randomised
 friction, gravity, masses, positions…) and its fitness is the mean
 (`fitnessWorst` = minimum). It costs count× the simulation time.
+Failed variations (since 2026-12-10, `aggregateResults` in
+`src/runtime/evaluate.ts`): if the **nominal** variation (index 0) is invalid
+or disqualified, the result is exactly that of the nominal run (invalid, or
+disqualified at `DISQUALIFIED_FITNESS`) and the other variations are skipped.
+Otherwise the result stays **valid**; a non-nominal variation rejected by the
+integrity monitor or disqualified by the challenge scores the floor
+min(0, worst fitness of the completed variations) — 0, the worst objective
+score, unless penalties drove a completed variation lower — and never the
+−10⁶ sentinel; it counts as not solved (success needs every variation), as 0
+in the normalised objectives, and is left out of the mean measurements and
+behaviour. Which variations failed and why is recorded in `score.metrics`
+(`robust:variations`, `robust:failed`, `robust:failed:<index>:<reason>` = 1)
+and their integrity flags in `integrity`. A wall-clock timeout in any variation
+still invalidates the whole result (the evaluation is incomplete). Before this
+change any flagged variation invalidated the candidate and a disqualified one
+averaged the sentinel into the mean (≈ −2.5×10⁵ for 4 variations), so the
+robust runs in [§ E](#e-robustness) effectively eliminated such candidates.
 
 ### 1.5 Configuration reference
 

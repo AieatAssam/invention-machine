@@ -334,43 +334,103 @@ function meanRecords(rs: Record<string, number>[]): Record<string, number> {
   return sum;
 }
 
-/** Combine per-variation results (robust evaluation). */
-export function aggregateResults(results: EvalResult[]): EvalResult {
+/** Prefix of the bookkeeping entries robust evaluation adds to `score.metrics` (challenge metric ids cannot contain ':'). */
+export const ROBUST_METRIC_PREFIX = 'robust:';
+
+/** A variation failed when the integrity monitor (or the runtime) rejected it, or the challenge disqualified it. */
+export function variationFailed(r: EvalResult): boolean {
+  return !r.valid || !!r.score.disqualified;
+}
+
+/** Short machine-readable reason for a failed variation, e.g. "integrity:energy-gain" or a disqualify rule id. */
+function failureReason(r: EvalResult): string {
+  return r.score.disqualified?.id ?? (r.integrity.length ? `integrity:${r.integrity[0]}` : 'invalid');
+}
+
+/**
+ * Combine per-variation results (robust evaluation). `results[i]` is the result of variation `indices[i]`
+ * (default: i); `results[0]` must be the NOMINAL variation (index 0).
+ *
+ *  - Nominal variation failed (invalid or disqualified) → the nominal result decides (invalid / disqualified,
+ *    DISQUALIFIED_FITNESS), exactly as for a single run.
+ *  - Any variation timed out → invalid (the evaluation is incomplete; a wall-clock abort is not a physics verdict).
+ *  - Otherwise the result is VALID. A failed non-nominal variation contributes the floor
+ *    min(0, worst fitness of the completed variations) — 0, the worst objective score, unless penalties pushed a
+ *    completed variation lower — never the DISQUALIFIED_FITNESS sentinel. fitness = mean, fitnessWorst = minimum
+ *    of these per-variation values; success requires every variation to succeed. Normalised objectives count a
+ *    failed variation as 0 (worst); raw objectives, metrics, penalties, physical summary and behaviour are means
+ *    over the completed variations (a rejected simulation's measurements are not trustworthy).
+ *  - Bookkeeping in score.metrics: `robust:variations`, `robust:failed` (counts) and `robust:failed:<index>:<reason>`
+ *    = 1 per failed variation (reason: the disqualify rule id, `integrity:<flag>` or `runtime:…`). `integrity` is the
+ *    union of all variations' flags, so a valid robust result may list flags tripped by non-nominal variations.
+ */
+export function aggregateResults(results: EvalResult[], indices: number[] = results.map((_, i) => i)): EvalResult {
   if (results.length === 1) return results[0];
-  const n = results.length;
-  const mean = (f: (r: EvalResult) => number) => results.reduce((s, r) => s + f(r), 0) / n;
+  const sum = (f: (r: EvalResult) => number) => results.reduce((s, r) => s + f(r), 0);
+  const counters = { simSteps: sum((r) => r.simSteps), simTime: sum((r) => r.simTime), wallMs: sum((r) => r.wallMs) };
   const integrity = [...new Set(results.flatMap((r) => r.integrity))];
-  const valid = results.every((r) => r.valid);
-  const fitness = mean((r) => r.fitness);
-  const fitnessWorst = Math.min(...results.map((r) => r.fitnessWorst));
+  const nominal = results[0];
+  const timedOut = results.find((r) => r.integrity.includes('timeout'));
+  if (variationFailed(nominal) || timedOut) {
+    const decisive = variationFailed(nominal) ? nominal : timedOut!;
+    const out: EvalResult = {
+      ...nominal,
+      valid: nominal.valid && !timedOut,
+      integrity,
+      score: { ...nominal.score, fitness: DISQUALIFIED_FITNESS, success: false, disqualified: decisive.score.disqualified ?? { id: `integrity:${decisive.integrity[0] ?? 'invalid-genome'}`, label: 'Rejected by the physics integrity monitor' } },
+      fitness: DISQUALIFIED_FITNESS,
+      fitnessWorst: DISQUALIFIED_FITNESS,
+      ...counters,
+    };
+    return out;
+  }
+
+  const completed = results.filter((r) => !variationFailed(r));
+  const floor = Math.min(0, ...completed.map((r) => r.fitness));
+  const perVariation = results.map((r) => (variationFailed(r) ? floor : r.fitness));
+  const fitness = perVariation.reduce((a, b) => a + b, 0) / results.length;
+  const fitnessWorst = Math.min(...perVariation);
+
+  const nc = completed.length;
+  const meanC = (f: (r: EvalResult) => number) => completed.reduce((s, r) => s + f(r), 0) / nc;
   const physical = emptyPhysical();
   for (const k of Object.keys(physical) as (keyof PhysicalSummary)[]) {
-    if (k === 'displacement') physical.displacement = { x: mean((r) => r.physical.displacement.x), y: mean((r) => r.physical.displacement.y) };
-    else (physical as unknown as Record<string, number>)[k] = mean((r) => r.physical[k] as number);
+    if (k === 'displacement') physical.displacement = { x: meanC((r) => r.physical.displacement.x), y: meanC((r) => r.physical.displacement.y) };
+    else (physical as unknown as Record<string, number>)[k] = meanC((r) => r.physical[k] as number);
   }
-  const behavior = new Array(BEHAVIOR_DIMS).fill(0).map((_, i) => mean((r) => r.behavior[i] ?? 0));
+  const behavior = new Array(BEHAVIOR_DIMS).fill(0).map((_, i) => meanC((r) => r.behavior[i] ?? 0));
+
+  // Normalised objectives: every objective seen in a completed variation, failed variations contributing 0.
+  const normalized: Record<string, number> = {};
+  for (const r of completed) for (const [k, v] of Object.entries(r.score.normalized)) normalized[k] = (normalized[k] ?? 0) + v;
+  for (const k of Object.keys(normalized)) normalized[k] /= results.length;
+
+  const metrics = meanRecords(completed.map((r) => r.score.metrics));
+  const failed = results.map((r, i) => ({ r, index: indices[i] ?? i })).filter(({ r }) => variationFailed(r));
+  metrics[`${ROBUST_METRIC_PREFIX}variations`] = results.length;
+  metrics[`${ROBUST_METRIC_PREFIX}failed`] = failed.length;
+  for (const { r, index } of failed) metrics[`${ROBUST_METRIC_PREFIX}failed:${index}:${failureReason(r)}`] = 1;
+
   const score: ScoreBreakdown = {
     fitness,
-    objectives: meanRecords(results.map((r) => r.score.objectives)),
-    normalized: meanRecords(results.map((r) => r.score.normalized)),
-    metrics: meanRecords(results.map((r) => r.score.metrics)),
-    penalties: meanRecords(results.map((r) => r.score.penalties)),
-    success: results.every((r) => r.score.success),
-    disqualified: results.find((r) => r.score.disqualified)?.score.disqualified ?? null,
+    objectives: meanRecords(completed.map((r) => r.score.objectives)),
+    normalized,
+    metrics,
+    penalties: meanRecords(completed.map((r) => r.score.penalties)),
+    success: results.every((r) => !variationFailed(r) && r.score.success),
+    disqualified: null,
   };
   const out: EvalResult = {
-    genomeId: results[0].genomeId,
-    challengeId: results[0].challengeId,
-    valid,
+    genomeId: nominal.genomeId,
+    challengeId: nominal.challengeId,
+    valid: true,
     integrity,
     score,
     fitness,
     fitnessWorst,
     physical,
     behavior,
-    simSteps: results.reduce((s, r) => s + r.simSteps, 0),
-    simTime: results.reduce((s, r) => s + r.simTime, 0),
-    wallMs: results.reduce((s, r) => s + r.wallMs, 0),
+    ...counters,
   };
   const replay = results.find((r) => r.replay)?.replay;
   if (replay) out.replay = replay;
@@ -386,8 +446,9 @@ export function aggregateResults(results: EvalResult[]): EvalResult {
  *
  * `variation: 'all'` runs variations 0..count-1 (0 = nominal) and aggregates
  * (mean fitness, worst fitness, mean objectives/metrics/behaviour, success only
- * if all succeed). With `record`, the replay of the nominal variation (index 0)
- * is attached.
+ * if all succeed; a failed non-nominal variation scores a floor instead of
+ * invalidating the result — see aggregateResults). With `record`, the replay of
+ * the nominal variation (index 0) is attached.
  */
 export function* evaluateGenomeSteps(
   deps: EvalDeps, spec: ChallengeSpec, genome: Genome, opts: EvalOptions, env: EvalEnv = {},
@@ -446,14 +507,14 @@ export function* evaluateGenomeSteps(
   for (let k = 0; k < indices.length; k++) {
     const r = yield* runVariation(ctx, indices[k], !!opts.record && k === 0);
     results.push(r);
-    if (!r.valid) {
-      // No point simulating further variations of an invalid candidate.
-      return { ...aggregateResults(results), valid: false, fitness: DISQUALIFIED_FITNESS, fitnessWorst: DISQUALIFIED_FITNESS, wallMs: now() - t0 };
-    }
+    // Stop early only when the outcome is already decided: the nominal variation failed (invalid or disqualified:
+    // the result is that of the nominal run), or the wall-clock budget ran out (the evaluation is incomplete and
+    // later variations would time out at once). A failed non-nominal variation just scores the floor.
+    if ((k === 0 && variationFailed(r)) || r.integrity.includes('timeout')) break;
     if (k < indices.length - 1) yield results.reduce((s, x) => s + x.simSteps, 0);
   }
-  const agg = aggregateResults(results);
-  return results.length > 1 ? { ...agg, wallMs: now() - t0 } : agg;
+  const agg = aggregateResults(results, indices.slice(0, results.length));
+  return indices.length > 1 ? { ...agg, wallMs: now() - t0 } : agg;
 }
 
 /** Plain-data copy of a genome (accessors evaluated once; Proxies / functions / throwing getters throw here). */

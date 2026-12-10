@@ -245,5 +245,9 @@ cargo mass and position). Variation index 0 is the nominal world; indices
 1..count−1 are deterministic draws from (challenge id, evaluation seed, index).
 Robust evaluation (`variation: 'all'`) evaluates a genome under all `count`
 conditions and uses the mean fitness (the worst case is reported as
-`fitnessWorst`). It costs `count`× more simulation per candidate. See
+`fitnessWorst`). A non-nominal variation that trips the integrity monitor or
+is disqualified scores a floor (0 unless penalties push lower) instead of
+invalidating the candidate; only a failed nominal variation (or a timeout)
+does (details in [EVOLUTION.md](EVOLUTION.md), "Robust evaluation").
+It costs `count`× more simulation per candidate. See
 [EVOLUTION.md § E](EVOLUTION.md#e-robustness) for measured generalisation gaps.
