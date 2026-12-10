@@ -5,10 +5,12 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Genome, PartGene, JointGene } from '../../../core';
-import { evaluateGenome } from '../../../runtime';
+import { validateChallenge } from '../../../challenge';
+import { evaluateGenome, genomeContextFor } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
 import { ballCourse } from './ballCourse';
 import { catchBall } from './catchBall';
+import { slidingLatch } from './slidingLatch';
 
 function genome(id: string, parts: PartGene[], joints: JointGene[]): Genome {
   return { formatVersion: 1, id, parts, joints, gears: [], sensors: [], controllers: [], lineage: { parents: [], generation: 0, operator: 'manual' } };
@@ -56,8 +58,46 @@ const CATCH_TRAY = genome('ref-catch-tray',
     { id: 'j-back', kind: 'weld', a: { part: 'tray' }, b: { part: 'back' }, anchorA: { x: -0.64, y: 0.025 }, anchorB: { x: 0, y: -0.25 } },
   ]);
 
+/**
+ * Sliding-latch pusher: a rail on a post from the floor mount carries a plate that slides along it (prismatic, motor in
+ * position mode). The servo drives the plate to 0.49 m of travel (signal 0.633 maps to 0.49 m of the 0–0.6 m slide),
+ * which pushes the bolt to 0.40 m, then retracts to 0 so the released bolt stays in the window.
+ */
+function latchPusher(): Genome {
+  const BASE = { angle: 0, density: 20, friction: 1.5, restitution: 0, layer: 0 };
+  const post: PartGene = { id: 'post', kind: 'beam', ...BASE, x: 0.4, y: -0.41, angle: Math.PI / 2, length: 0.52, thickness: 0.05 } as PartGene;
+  const rail: PartGene = { id: 'rail', kind: 'beam', ...BASE, x: 0.54, y: -0.15, length: 0.28, thickness: 0.05, layer: 1 } as PartGene;
+  const pusher: PartGene = { id: 'pusher', kind: 'plate', ...BASE, x: 0.72, y: -0.15, width: 0.1, height: 0.2, layer: 1 } as PartGene;
+  const slide = {
+    id: 'slide', kind: 'prismatic', a: { part: 'rail' }, b: { part: 'pusher' },
+    anchorA: { x: 0.135, y: 0 }, anchorB: { x: -0.045, y: 0 }, axis: { x: 1, y: 0 }, limits: [0, 0.6],
+    motor: { mode: 'position', maxTorque: 120, maxSpeed: 0.2, controller: 'push' },
+  } as unknown as JointGene;
+  const g: Genome = {
+    formatVersion: 1, id: 'ref-latch-pusher', parts: [post, rail, pusher], gears: [], sensors: [],
+    joints: [
+      { id: 'w-base', kind: 'weld', a: { mount: 'base' }, b: { part: 'post' }, anchorA: { x: 0, y: 0 }, anchorB: { x: -0.26, y: 0 } },
+      { id: 'w-rail', kind: 'weld', a: { part: 'post' }, b: { part: 'rail' }, anchorA: { x: 0.26, y: 0 }, anchorB: { x: -0.14, y: 0 } },
+      slide,
+    ],
+    controllers: [{ id: 'push', kind: 'sequence', loop: false, steps: [{ duration: 4.5, value: 0.633 }, { duration: 3, value: -1 }, { duration: 30, value: 0 }] }],
+    lineage: { parents: [], generation: 0, operator: 'manual' },
+  };
+  return g;
+}
+
 describe('dexterity reference solutions', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
+
+  it('dexterity-sliding-latch: a position-servo pusher drives the bolt to 0.40 m, backs off, and the bolt stays latched on every variation', () => {
+    const v = validateChallenge(slidingLatch);
+    expect(v.ok).toBe(true);
+    const g = latchPusher();
+    expect(realRuntimeDeps.genomeOps.validate(g, genomeContextFor(v.spec!)).filter((i) => i.severity === 'error')).toEqual([]);
+    const r = evaluateGenome(realRuntimeDeps, v.spec!, g, { seed: 1, variation: 'all' });
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.9);
+  }, 120_000);
 
   it('dexterity-ball-course: a passive two-strut ramp lands the ball in the cup', () => {
     const nominal = evaluateGenome(realRuntimeDeps, ballCourse, BALL_RAMP, { seed: 1 });

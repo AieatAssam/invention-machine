@@ -8,7 +8,7 @@ import { validateChallenge } from '../../../challenge';
 import { evaluateGenome, genomeContextFor } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
 import { beam, frictionDrive, genome, pin, rod, weld } from './refkit';
-import { transAroundObstacle, transCrankLift, transLinearToRotary, transReduction, transSpeedUp } from './index';
+import { transAroundObstacle, transCrankLift, transLinearToRotary, transReduction, transReverser, transSpeedUp, transTwinPistons } from './index';
 
 function check(spec: ChallengeSpec, g: Genome, variation: number | 'all' = 0) {
   const v = validateChallenge(spec);
@@ -99,6 +99,29 @@ function quarteredArches(): Genome {
   ]);
 }
 
+/**
+ * Anti-phase rocker for the twin pistons: a crank welded to the input hub (radius 0.15, starting at -45°) drives a rigid
+ * lever pivoted on the central frame mount through a coupler. The lever's two ends (±0.48 m) hang on fixed-length rods
+ * to the piston pins, so one piston rises exactly while the other falls and the phase error stays near zero.
+ */
+function antiPhaseRocker(phi0 = -Math.PI / 4, pd = 0.25): Genome {
+  const r = 0.15, hub = { x: 0, y: 0.7 }, sp = { x: 0, y: 1 }, e = 0.48;
+  const C = { x: hub.x + r * Math.cos(phi0), y: hub.y + r * Math.sin(phi0) };
+  const Lc = Math.hypot(pd - C.x, 1.2 - C.y);
+  const cm = { x: (hub.x + C.x) / 2 - sp.x, y: (hub.y + C.y) / 2 - sp.y };
+  const LA = Math.hypot(-0.5 + e, 1.41 - 1.2), LB = Math.hypot(0.5 - e, 1.41 - 1.2);
+  return genome([
+    beam('crank', cm.x, cm.y, r, 0.05, { angle: phi0, density: 20 }),
+    beam('lever', 0, 1.2 - sp.y, 2 * e + 0.04, 0.05, { density: 20, layer: 1 }),
+  ], [
+    weld('hub', 'mount:input-hub', 'crank', { x: 0, y: 0 }, { x: -r / 2, y: 0 }),
+    rod('coupler', 'crank', 'lever', { x: r / 2, y: 0 }, { x: pd, y: 0 }, Lc),
+    pin('pivot', 'mount:beam-pivot', 'lever', { x: 0, y: 0 }, { x: 0, y: 0 }),
+    rod('rodA', 'lever', 'mount:piston-a-pin', { x: -e, y: 0 }, { x: 0, y: 0 }, LA),
+    rod('rodB', 'lever', 'mount:piston-b-pin', { x: e, y: 0 }, { x: 0, y: 0 }, LB),
+  ]);
+}
+
 describe('transmission reference solutions', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -133,5 +156,18 @@ describe('transmission reference solutions', () => {
     expect(r.score.success).toBe(true);
     expect(r.score.metrics.peak as number).toBeGreaterThan(0.65);
     expect(r.fitness).toBeGreaterThan(0.65);
+  }, 120_000);
+
+  it('trans-reverser: two equal friction wheels between the hubs run the output at -1 on every variation', () => {
+    const r = check(transReverser, frictionDrive(0.35, 0, 0.7, 0.35, 0.35, 0.01), 'all');
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.9);
+  }, 120_000);
+
+  it('trans-twin-pistons: a crank-driven rigid lever with fixed-length rods gives seven anti-phase strokes on every variation', () => {
+    const r = check(transTwinPistons, antiPhaseRocker(), 'all');
+    expect(r.score.success).toBe(true);
+    expect(r.score.metrics.phaseError as number).toBeLessThan(0.25);
+    expect(r.fitness).toBeGreaterThan(0.95);
   }, 120_000);
 });

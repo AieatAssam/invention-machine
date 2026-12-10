@@ -8,7 +8,7 @@ import { validateChallenge } from '../../../challenge';
 import { evaluateGenome, genomeContextFor } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
 import { beam, genome, member, pin, plate, weld } from '../transmission/refkit';
-import { civilDeployableBridge, civilLightTower, civilOffCentreLoad } from './index';
+import { civilDeployableBridge, civilLightTower, civilOffCentreLoad, civilUnevenGap } from './index';
 
 function check(spec: ChallengeSpec, g: Genome, variation: number | 'all' = 0, difficulty?: string) {
   const v = validateChallenge(spec);
@@ -57,6 +57,25 @@ function foldingBridge(): Genome {
   });
 }
 
+/**
+ * Uneven gap: a single 3.6 m deck welded to the two high/low deck anchors (a slope down to the low bank), a 1.4 m
+ * horizontal sill welded to the low-bank deck anchor, and a 0.5 m stop plate on the sill at x = -1.2 m. The rolling
+ * wheel comes to rest against the plate (about x = -0.7 m, inside the left-bank target); the block stays on the deck.
+ * Needs the build envelope to reach x = -1.5 m (see unevenGap.ts).
+ */
+function unevenBridge(): Genome {
+  const spawn = { x: 1.75, y: 0 }, D = 120, SX = -1.2, HBX = -1.4;
+  const deck = member('deck', { x: 0, y: 0 }, { x: 3.5, y: 1 }, spawn, 0.1, { density: D });
+  const sill = beam('sill', (HBX / 2) - spawn.x, 0.05, -HBX, 0.1, { density: D });
+  const stop = plate('stop', SX - spawn.x, 0.35, 0.1, 0.5, { density: D });
+  return genome([deck.part, sill, stop], [
+    weld('deck-left', 'mount:left-deck', 'deck', deck.ma, deck.a),
+    weld('deck-right', 'deck', 'mount:right-deck', deck.b, deck.mb),
+    weld('sill-weld', 'mount:left-deck', 'sill', { x: 0, y: 0 }, { x: -HBX / 2, y: -0.05 }),
+    weld('stop-weld', 'sill', 'stop', { x: SX - HBX / 2, y: 0.05 }, { x: 0, y: -0.25 }),
+  ]);
+}
+
 describe('civil reference solutions', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -86,5 +105,11 @@ describe('civil reference solutions', () => {
     expect(r.fitness).toBeGreaterThan(0.85); // the slowest wheel variation stops early on the far bank (partial progress)
     // the same 2.2 m bridge cannot span the original 3 m brief (kept as the "wide-gap" level)
     expect(check(civilDeployableBridge, foldingBridge(), 0, 'wide-gap').score.success).toBe(false);
+  }, 120_000);
+
+  it('civil-uneven-gap: a sloped deck with a sill and stop plate on the low bank carries the wheel to the low bank and holds the block', () => {
+    const r = check(civilUnevenGap, unevenBridge(), 'all');
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.8);
   }, 120_000);
 });

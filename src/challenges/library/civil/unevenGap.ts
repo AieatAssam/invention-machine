@@ -22,7 +22,9 @@ export const civilUnevenGap = define({
     'lower) and one on top of the rock. Build a passive bridge (no motors). A 20 kg wheel rolls down from the high ' +
     'right bank and must reach the low left bank; at t = 5 s a 50 kg block drops onto mid-span. Scored on how far the ' +
     'wheel travels toward the left bank (nothing if it ever drops into the gap), on keeping the block up, and on low ' +
-    'bridge mass (counted only once the wheel is past mid-span). Solved when the wheel reaches the left bank and the block is still above the gap edge.',
+    'bridge mass (counted only once the wheel is past mid-span). Solved when the wheel reaches the left bank and the block is still above the gap edge. ' +
+    'The build area extends 1.2 m past the left bank edge so that a passive stop can be fitted on the low bank: a wheel rolling on flat ground ' +
+    'otherwise never stops, and a stop inside the old area (x ≥ -0.3 m) could only catch it at about x ≥ 0, short of the bank.',
   category: 'civil',
   tags: ['bridge', 'irregular', 'asymmetric', 'structure'],
   difficulty: 3,
@@ -51,7 +53,7 @@ export const civilUnevenGap = define({
     { id: 'rock', label: 'Rock outcrop anchor', on: 'ground', position: v(1.6, -1.6), allowedJoints: ['revolute', 'weld'], capacity: 2 },
   ],
   build: {
-    spawn: pose(1.75, 0), envelope: { min: v(-0.3, -1.7), max: v(3.8, 1.4) },
+    spawn: pose(1.75, 0), envelope: { min: v(-1.5, -1.7), max: v(3.8, 1.4) },
     allowedParts: ['beam', 'plate', 'polygon'], allowedJoints: ['revolute', 'weld', 'distance'], allowedControllers: [],
     allowMotors: false, allowSensors: false, allowGears: false,
     limits: { maxParts: 16, maxJoints: 24, maxMass: 120, maxMotors: 0, maxMotorTorque: 0, maxMotorSpeed: 0, maxMaterialArea: 3 },

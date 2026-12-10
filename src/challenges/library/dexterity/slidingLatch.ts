@@ -10,19 +10,20 @@ const latched: Expr = and(inWindow, not(touching(obj('bolt'), 'machine')));
 const error: Expr = { op: 'abs', args: [{ op: 'sub', args: [pos, 0.4] }] };
 
 /**
- * Slide a sprung bolt into a narrow 10 cm latch window and leave it there.
- * The return spring is weaker than the slide friction inside the window
- * (a detent), so the bolt stays put once placed — but pushing too far
- * overshoots, and the window position must be hit precisely.
+ * Slide a bolt into a narrow 10 cm latch window and leave it there.
+ * There is no return spring: a released bolt stays where it stopped (sliding
+ * friction only), so the window must be hit precisely by the machine, which then
+ * has to back off without dragging the bolt. Pushing too far overshoots.
  */
 export const slidingLatch: ChallengeSpec = {
   formatVersion: 1,
   id: 'dexterity-sliding-latch',
   title: 'Set the Sliding Latch',
-  summary: 'Slide a spring-loaded bolt into a 10 cm latch window, let go, and leave it there.',
+  summary: 'Slide a bolt into a 10 cm latch window, let go, and leave it there.',
   description:
-    'A steel bolt slides horizontally in a guide (travel 0–0.6 m) with a weak return spring and sliding friction, so it ' +
-    'stays where it is left unless pushed past the detent. The latch window is 0.35–0.45 m of travel. Build a machine ' +
+    'A steel bolt slides horizontally in a guide (travel 0–0.6 m) with sliding friction and no return spring, so it ' +
+    'stays where it is left once released (the friction is viscous and sliding only: nothing holds a bolt that is ' +
+    'at rest, so a bolt pushed out of the window and let go still stays put, but only where it stopped). The latch window is 0.35–0.45 m of travel. Build a machine ' +
     '(it may anchor to the floor mount) that pushes or pulls the bolt by its tab into the window. Scored on the time the ' +
     'bolt sits still (< 2 cm/s) in the window with the machine NOT touching it (weight 3), its final distance from the window centre (weight 2) and a ' +
     'shaping term for its peak travel (weight 0.5). Solved when the bolt rests in the window, released by the machine, ' +
@@ -54,7 +55,7 @@ export const slidingLatch: ChallengeSpec = {
     },
   ],
   joints: [
-    { id: 'slide', kind: 'prismatic', a: 'ground', b: 'bolt', anchorA: { x: 1.1, y: 0.35 }, anchorB: { x: 0, y: 0 }, axis: { x: 1, y: 0 }, limits: [0, 0.6], stiffness: 15, damping: 4, rest: 0, load: { coulomb: 9, viscous: 2 } },
+    { id: 'slide', kind: 'prismatic', a: 'ground', b: 'bolt', anchorA: { x: 1.1, y: 0.35 }, anchorB: { x: 0, y: 0 }, axis: { x: 1, y: 0 }, limits: [0, 0.6], stiffness: 0, damping: 4, rest: 0, load: { coulomb: 9, viscous: 2 } },
   ],
   regions: [
     { id: 'window', label: 'Latch window (bolt tab position)', role: 'target', shape: { type: 'box', width: 0.1, height: 0.3 }, pose: { x: 1.1, y: 0.55, angle: 0 } },
@@ -79,7 +80,7 @@ export const slidingLatch: ChallengeSpec = {
     count: 4,
     params: [
       { path: 'joints[slide].load.coulomb', distribution: { type: 'uniform', min: 7, max: 12 } },
-      { path: 'joints[slide].stiffness', distribution: { type: 'uniform', min: 8, max: 18 } },
+      { path: 'joints[slide].load.viscous', distribution: { type: 'uniform', min: 1, max: 3 } },
       { path: 'objects[bolt].mass', distribution: { type: 'uniform', min: 1.5, max: 3 } },
     ],
   },
@@ -105,6 +106,6 @@ export const slidingLatch: ChallengeSpec = {
   reference: {
     baselineFitness: 0.364,
     targetFitness: 0.454,
-    notes: 'GA 20 gen × 32: arms push the bolt precisely to 0.40 m and hold it there (8 s in the window), but never let go, so no latched-and-released time yet. The detent (coulomb 9 N > spring 6 N at 0.4 m) means a push-and-retract stroke is enough.',
+    notes: 'GA 20 gen × 32: arms push the bolt precisely to 0.40 m and hold it there (8 s in the window), but never let go, so no latched-and-released time yet. Spec change (2026-12-10): the return spring (15 N/m) was removed. The engine clamps joint coulomb load to zero at rest, so a 9 N "detent" never held a stopped bolt; the spring pulled every released bolt back to 0 and no machine could latch it without touching it. Reference: a position-servo pusher drives to 0.40 m (signal 0.633 for 4 s), then retracts; the bolt stays at 0.41 m and is latched and released for about 8 s.',
   },
 };
