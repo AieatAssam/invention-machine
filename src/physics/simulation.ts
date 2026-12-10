@@ -82,8 +82,12 @@ interface JointRec {
   fric: ImpulseJoint | null;
   /** Coulomb friction stick anchor (joint coordinate where the joint last stuck; see updateFrictionAnchors). */
   fz: number;
-  /** the joint was slipping at the end of the last step */
+  /** the friction row is not holding the joint this step (anchor follows it, target speed 0) */
   fslip: boolean;
+  /** direction of the last slip while the joint is still coasting to a stop after it (0: none) */
+  fdir: number;
+  /** joint speed at the end of the previous step (friction bookkeeping) */
+  fqd: number;
   /** target speed last sent to the friction row */
   fvt: number;
   /** rigid distance joints: the light link body that carries the two-sided (push AND pull) constraint */
@@ -771,7 +775,7 @@ export class PhysicsSimulation implements Simulation {
     return {
       id, source, kind, a, b,
       ax: num(anchorA?.x), ay: num(anchorA?.y), bx: num(anchorB?.x), by: num(anchorB?.y),
-      axisX: 1, axisY: 0, delta: 0, handle: null, fric: null, fz: 0, fslip: false, fvt: NaN, link: null, broken: false, breakForce: Infinity,
+      axisX: 1, axisY: 0, delta: 0, handle: null, fric: null, fz: 0, fslip: false, fdir: 0, fqd: 0, fvt: NaN, link: null, broken: false, breakForce: Infinity,
       limited: false, lo: 0, hi: 0, q: 0, qd: 0, raw: 0,
       stiffness: 0, damping: 0, rest: 0, length: 0, rope: false,
       motor: null, drive: null, load: null, driveTau: 0, driveOnlyTau: 0, qStartDrive: 0, driveState: { integ: 0, inv: 0 },
@@ -1001,18 +1005,13 @@ export class PhysicsSimulation implements Simulation {
       }
       // Coulomb joint friction: a rigid velocity motor row (target speed 0, or a small return towards the stick anchor fz)
       // whose impulse is bounded by coulomb·dt, solved by Rapier together with limits, contacts and the other
-      // joints. It holds a joint at rest against any effort ≤ coulomb (static friction; the position target
+      // joints. It holds a joint at rest against any effort ≤ coulomb (static friction; the return speed
       // removes the solver's slow creep under load) and otherwise removes at most coulomb·dt of impulse
-      // opposing the motion (kinetic friction). The anchor follows the joint as soon as it slips (> FRICTION_SLIP).
+      // opposing the motion (kinetic friction). Target speed: setFrictionTarget / updateFrictionAnchors.
       const fc = j.load ? j.load.coulomb : 0;
       if (fc > 0) {
         let f: ImpulseJoint = u;
-        if (j.kind === 'revolute') {
-          // a free joint (a rope that never goes taut) carrying only the angular friction row: Rapier solves it
-          // after the pin's own rows, so the pin's corrections cannot leave a residual spin (creep) behind it
-          f = this.world.createImpulseJoint(R.JointData.rope(1e6, a1, a2), this.bodyRb(j.a), this.bodyRb(j.b), true);
-          j.fric = f;
-        } else if (spring) {
+        if (spring) {
           f = this.world.createImpulseJoint(jd, this.bodyRb(j.a), this.bodyRb(j.b), true);
           setFrames(f);
           j.fric = f;
@@ -1021,8 +1020,7 @@ export class PhysicsSimulation implements Simulation {
         const ax = (j.kind === 'revolute' ? R.JointAxis.AngX : R.JointAxis.LinX) as unknown as Parameters<typeof raw.jointSetMotorMaxForce>[1];
         raw.jointConfigureMotorModel(f.handle, ax, R.MotorModel.ForceBased as unknown as Parameters<typeof raw.jointConfigureMotorModel>[2]);
         raw.jointSetMotorMaxForce(f.handle, ax, fc);
-        j.fz = rebuild ? j.q : 0; j.fvt = NaN;
-        this.setFrictionTarget(j);
+        j.fz = rebuild ? j.q : 0; j.fvt = NaN; j.fdir = 0; j.fslip = false;
       }
     }
     // Directly jointed parts never collide. For two single bodies Rapier's per-body-pair joint flag does exactly
@@ -1030,6 +1028,7 @@ export class PhysicsSimulation implements Simulation {
     // per part by the contact hook instead (refreshContactFilter).
     if (contactsOff && !this.hookJoint(j)) h.setContactsEnabled(false);
     j.handle = h;
+    if (j.load && j.load.coulomb > 0 && (j.kind === 'revolute' || j.kind === 'prismatic')) this.setFrictionTarget(j);
     if (j.kind === 'distance' && !j.rope && j.length > 1e-3) {
       if (rebuild) {
         this.removeRodLink(j);
@@ -2590,20 +2589,28 @@ export class PhysicsSimulation implements Simulation {
   }
 
   /**
-   * Stick anchors of the Coulomb friction rows. A joint that ends a step moving faster than
-   * FRICTION_STICK_SPEED, or further than FRICTION_SLIP from its anchor, is slipping: the anchor follows it
-   * and the row only opposes the motion (pure kinetic friction, target speed 0). Otherwise it is stuck and the
-   * anchor is kept, so the row's small return speed undoes any solver creep. A coasting joint thus re-anchors
-   * where it stopped (pull-back ≤ FRICTION_STICK_SPEED·dt).
+   * Stick anchors of the Coulomb friction rows (joint coordinate, tracked in JS). The row holds the joint at
+   * its anchor (target speed −FRICTION_RETURN·(q − fz)/dt, which undoes the slow creep that Rapier's position
+   * stabilisation of the joint's other rows leaves behind under a sustained load) unless the joint slips:
+   * - it ends a step further than FRICTION_SLIP from the anchor → slip; the anchor jumps to it;
+   * - after a slip, while it keeps coasting in the slip direction and decelerating, the anchor keeps
+   *   following it, so it is held where it actually stops (no pull-back towards an earlier point).
+   * While slipping the target speed is 0: the row only opposes the motion (kinetic friction ≤ coulomb).
    */
   private updateFrictionAnchors(): void {
     for (const j of this.joints) {
       if (!j.load || !(j.load.coulomb > 0) || j.broken || (j.kind !== 'revolute' && j.kind !== 'prismatic')) continue;
       if (!j.fric && !j.handle) continue;
-      // slipping: moving, or pushed out of the band → the anchor follows the joint (no pull-back)
       const off = j.q - j.fz;
-      j.fslip = Math.abs(off) > K.FRICTION_SLIP || (off * j.qd > 0 && Math.abs(j.qd) > K.FRICTION_STICK_SPEED);
+      if (Math.abs(off) > K.FRICTION_SLIP) {
+        j.fslip = true; j.fdir = Math.sign(j.qd) || Math.sign(off);
+      } else if (j.fdir !== 0 && j.qd * j.fdir >= 0 && Math.abs(j.qd) < Math.abs(j.fqd)) {
+        j.fslip = true; // still coasting to a stop after the slip
+      } else {
+        j.fslip = false; j.fdir = 0;
+      }
       if (j.fslip) j.fz = j.q;
+      j.fqd = j.qd;
       this.setFrictionTarget(j);
     }
   }

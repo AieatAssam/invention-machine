@@ -54,8 +54,6 @@ export const SPRING_MAX_FORCE = 1e9;
 export const JOINT_FRICTION_DAMPING = 1e9;
 /** Fraction of a stuck joint's offset from its stick anchor that the friction row removes per step. */
 export const FRICTION_RETURN = 0.5;
-/** A joint moving faster than this (m/s or rad/s) at the end of a step is slipping (anchor follows it). */
-export const FRICTION_STICK_SPEED = 0.01;
 /** A joint further than this (m or rad) from its friction stick anchor is slipping: the anchor jumps to it. */
 export const FRICTION_SLIP = 1e-3;
 

@@ -1,11 +1,16 @@
-import type { ChallengeSpec } from '../../../core';
+import type { ChallengeSpec, Expr } from '../../../core';
 import { ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, and, distTo, inRegion, machineOutside, not, num, obj, outside, pick, slow, touching } from './shared';
 
-/** Box at rest on the drop-off table, inside the tray zone, released by the machine. */
+/** Weight of the box (follows the mass variation). */
+const weight: Expr = { op: 'mul', args: [{ op: 'mass', ref: obj('box') }, 9.81] };
+
+/**
+ * Box set down in the tray: inside the tray zone, nearly still, and the drop-off table carries at least 80 % of its
+ * weight (so a box still hanging from the arm, or merely brushing the table, does not count).
+ */
 const placed = and(
   inRegion('box', 'tray'),
-  touching(obj('box'), obj('dropoff')),
-  not(touching(obj('box'), 'machine')),
+  { op: 'ge', args: [{ op: 'contactForce', a: obj('box'), b: obj('dropoff') }, { op: 'mul', args: [0.8, weight] }] },
   slow('box', 0.1),
 );
 
@@ -24,20 +29,21 @@ export const pickPlace: ChallengeSpec = {
   summary: 'Move a box from the pick-up table into the tray on the drop-off table and let go of it there.',
   description:
     'A 3 kg box (0.3 m) sits on a pick-up table 1.15 m to the right of a pedestal. A tray on the drop-off table 1.15 m to ' +
-    'the left of the pedestal is the destination. Build a manipulator (it may anchor to the pedestal mount with pins, ' +
-    'welds or sliders) that carries the box over and sets it down. The box counts as placed only while it is inside the ' +
-    'tray zone, resting on the drop-off table, nearly still (< 0.1 m/s) and NOT touching the machine — the machine has to ' +
-    'let go. Scored on the final distance of the box from the tray (weight 2) the time it spends placed (weight 3), and two small ' +
-    'shaping terms: how far the arm reaches toward the pick-up table and how high the box is lifted. ' +
-    'Dropping the box on the floor costs a penalty; flinging it out of the cell disqualifies. ' +
-    'Solved when the box stays placed for 2 continuous seconds.',
+    'the left of the pedestal is the destination. The box sits flush on its table, so nothing can slide under it; instead ' +
+    'it has a lifting eye on top that accepts a pin or a link. Build a manipulator (it may anchor to the pedestal mount ' +
+    'with pins, welds or sliders, and hook onto the eye) that lifts the box over the pedestal and sets it down in the tray. ' +
+    'The box counts as placed while it is inside the tray zone, nearly still (< 0.1 m/s) and the drop-off table carries at ' +
+    'least 80 % of its weight — a box still hanging from the arm does not count. Scored on the final distance of the box ' +
+    'from the tray (weight 2), the time it spends placed (weight 3), and two small shaping terms: how far the arm reaches ' +
+    'toward the pick-up table and how high the box is lifted. Dropping the box on the floor costs a penalty; flinging it ' +
+    'out of the cell disqualifies. Solved when the box stays placed for 2 continuous seconds.',
   category: 'handling',
   tags: ['pick-and-place', 'manipulator', 'arm', 'anchored'],
   difficulty: 4,
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
-    description: 'A grey pedestal between two wooden tables; a yellow box on the right table and a shallow tray on the left one.',
+    description: 'A grey pedestal between two wooden tables; a yellow box with a lifting eye on the right table and a shallow tray on the left one.',
     camera: { center: { x: 0, y: 1 }, width: 6.5 },
     accent: '#d9a441',
   },
@@ -70,10 +76,13 @@ export const pickPlace: ChallengeSpec = {
   ],
   mounts: [
     { id: 'base', label: 'Pedestal mount', on: 'ground', position: { x: 0, y: 0.63 }, allowedJoints: ['revolute', 'weld', 'prismatic'], capacity: 2 },
+    // Lifting eye on top of the box (pins / links only). The box sits flush on the table, so nothing can get under it
+    // and this planar part library has no gripper: a hook or link on the eye is the intended grip.
+    { id: 'eye', label: 'Lifting eye on the box', on: 'box', position: { x: 0, y: 0.15 }, allowedJoints: ['revolute', 'distance'], capacity: 1 },
   ],
   build: {
     spawn: { x: 0, y: 1.2, angle: 0 },
-    envelope: { min: { x: -0.9, y: 0.6 }, max: { x: 0.9, y: 2.4 } },
+    envelope: { min: { x: -1.3, y: 0.6 }, max: { x: 1.3, y: 2.4 } },
     allowedParts: ALL_PARTS,
     allowedJoints: ALL_JOINTS,
     allowedControllers: ALL_CONTROLLERS,

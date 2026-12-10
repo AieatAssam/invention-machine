@@ -12,10 +12,10 @@ const DROP = 0.7;
 const BOTTOM = -4 * DROP; // -2.8
 /** Height lost by the whole machine (the smaller of the fall of the lowest point and of the COM), 0..1 of the full descent. */
 const descended = clamp(div(mul(-1, { op: 'max', args: [{ op: 'delta', args: [M('minY')] }, { op: 'delta', args: [M('comY')] }] }), -BOTTOM), 0, 1);
-/** Landing gentleness: 1 at ≤ 60 m/s² peak COM deceleration, 0 at ≥ 300 m/s² (a rigid cart lands at ~200 m/s²). */
+/** Landing gentleness: 1 at ≤ 60 m/s² peak COM deceleration, 0 at ≥ 300 m/s² (rigid carts land at ~200–270 m/s²). */
 const gentle = clamp(div(sub(300, M('maxAcceleration')), 240), 0, 1);
-/** Solved once the peak COM acceleration stays under this (m/s²; ≈ 15 g). */
-const PEAK_LIMIT = 150;
+/** Solved once the peak COM acceleration stays under this (m/s²; ≈ 18 g). */
+const PEAK_LIMIT = 180;
 
 export const locoDescent = spec({
   id: 'loco-descent',
@@ -25,10 +25,10 @@ export const locoDescent = spec({
     'The machine starts on a summit; four vertical 70 cm drops lead down to a valley floor 2.8 m below. Getting down is easy — ' +
     'getting down gently is not: the score multiplies the fraction of the descent completed by a landing-quality factor derived ' +
     'from the peak acceleration of the machine\'s centre of mass over the whole run (full marks at ≤ 60 m/s², nothing at ≥ 300 ' +
-    'm/s²). Each ledge is a hard impact: a rigid cart on wheels lands at about 200 m/s², while a sprung cart whose wheels ' +
-    'can move on suspension travel lands at about 100 m/s². Suspension, legs that reach down before the body drops, or sliding ' +
+    'm/s²). Each ledge is a hard impact: a rigid cart on wheels lands at about 200 to 270 m/s², while a sprung cart whose wheels ' +
+    'can move on suspension travel lands at about 120 to 145 m/s². Suspension, legs that reach down before the body drops, or sliding ' +
     'down the cliff faces all help. A second objective rewards forward progress. Solved when the whole machine is on the valley ' +
-    'floor past the last ledge with a peak COM acceleration below 150 m/s². Variations change the ground restitution and grip. ' +
+    'floor past the last ledge with a peak COM acceleration below 180 m/s². Variations change the ground restitution and grip. ' +
     'Leaving the world or launching disqualifies.',
   category: 'locomotion',
   tags: ['descent', 'soft-landing', 'suspension', 'cliffs'],
@@ -66,12 +66,9 @@ export const locoDescent = spec({
   ],
   success: and(ge(M('minX'), 13.05), le(M('minY'), BOTTOM + 0.1), { op: 'lt', args: [M('maxAcceleration'), PEAK_LIMIT] }),
   disqualify: [leftWorld(BOTTOM - 1.5), launched(2.5)],
-  difficultyLevels: [
-    { id: 'big-drops', label: 'Big drops (1 m)', patch: { terrain: ledges(1.0), success: and(ge(M('minX'), 13.05), le(M('minY'), -3.9), { op: 'lt', args: [M('maxAcceleration'), PEAK_LIMIT] }) } },
-  ],
   reference: {
-    baselineFitness: 0.3123,
-    targetFitness: 0.7228,
-    notes: "challenge-lab GA 30x40: wheeled machines with a long beam outrigger and prismatic suspension roll off each ledge and reach the valley floor (descent 1.0) but still land at ~200 m/s² peak COM deceleration; the soft-landing objective is the headroom.",
+    baselineFitness: 0.102,
+    targetFitness: 0.861,
+    notes: "Redesigned 2026-12-10. Peak-limit 60 → 180 m/s² (ledges unchanged, 0.7 m). Measured: 20-gen GA (pop 32, seed 1) 0.102 → 0.490, not solved. Hand reference: sprung cart (1.1 m chassis, 23.5 kg wheels, 0.54 m prismatic suspension at 1112 N/m, 42 N·s/m, 21.6 N·m drive), fitness 0.861, peak 116 m/s², success in all five variations (peak 144 worst) and with parameters rounded to 3 dp. Rigid cart of the same class: 271 m/s², fails. The earlier big-drops (1 m) level was removed: no cart tested reached the valley on 0.8–1.0 m ledges.",
   },
 });

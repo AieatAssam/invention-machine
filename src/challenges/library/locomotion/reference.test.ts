@@ -10,6 +10,7 @@ import { locoLunar } from './lunar';
 import { locoRough } from './rough';
 import { locoStairs } from './stairs';
 import { locoGaps } from './gaps';
+import { locoDescent } from './descent';
 
 const part = (p: Omit<PartGene, 'friction' | 'restitution' | 'density' | 'layer'> & Partial<PartGene>): PartGene =>
   ({ friction: 0.9, restitution: 0.05, density: 40, layer: 1, ...p } as PartGene);
@@ -85,6 +86,69 @@ const GAP_CART = wheelCart('ref-gap-cart', {
   spawn: { x: 1.6, y: 0.7 }, centerX: 1.8, radius: 0.55, halfTrack: 1.2, chassisWidth: 3.3, chassisHeight: 0.12, chassisDensity: 30, wheelDensity: 20, torque: 150, speed: 8,
 });
 
+interface SprungCartOptions extends CartOptions {
+  /** Suspension stiffness (N/m), damping (N·s/m) and travel (m) of each wheel carriage. */
+  stiffness: number;
+  damping: number;
+  travel: number;
+  /** Rigid chassis: the carriages are welded instead of sliding (no suspension). */
+  rigid?: boolean;
+  /** Omit the drive motors (an unpowered machine). */
+  unpowered?: boolean;
+}
+
+/**
+ * Sprung cart: as wheelCart, but each wheel rides in a carriage on a prismatic joint (suspension) hung from the chassis.
+ * The wheel centre sits at mid-travel at build, so the spring starts at rest.
+ */
+function sprungCart(id: string, o: SprungCartOptions): Genome {
+  const wy = o.radius + 0.02 + o.travel / 2;
+  const cb = wy + 0.04;
+  const cy = cb + o.chassisHeight / 2;
+  const cx = o.centerX ?? o.spawn.x;
+  const rel = (x: number, y: number) => ({ x: +(x - o.spawn.x).toFixed(4), y: +(y - o.spawn.y).toFixed(4) });
+  const parts: PartGene[] = [part({ id: 'chassis', kind: 'plate', ...rel(cx, cy), angle: 0, width: o.chassisWidth, height: o.chassisHeight, density: o.chassisDensity, friction: 0.8, layer: 0 })];
+  const joints: JointGene[] = [];
+  const controllers: ControllerGene[] = [];
+  ([[0, -o.halfTrack], [1, o.halfTrack]] as const).forEach(([i, dx]) => {
+    const carriage = `fork${i}`, wheelId = `w${i}`;
+    parts.push(part({ id: carriage, kind: 'plate', ...rel(cx + dx, wy), angle: 0, width: 0.06, height: 0.08, density: 40, friction: 0.8, layer: 1 + i }));
+    parts.push(part({ id: wheelId, kind: 'wheel', ...rel(cx + dx, wy), angle: 0, radius: o.radius, density: o.wheelDensity, friction: 1.0, layer: 1 + i }));
+    const anchorA = { x: dx, y: -o.chassisHeight / 2 };
+    const anchorB = { x: 0, y: 0.04 };
+    if (o.rigid) {
+      joints.push({ id: `mount${i}`, kind: 'weld', a: { part: 'chassis' }, b: { part: carriage }, anchorA, anchorB } as JointGene);
+    } else {
+      joints.push({ id: `susp${i}`, kind: 'prismatic', a: { part: 'chassis' }, b: { part: carriage }, anchorA, anchorB, axis: { x: 0, y: -1 }, limits: [0, o.travel], stiffness: o.stiffness, damping: o.damping, restPosition: o.travel / 2 } as JointGene);
+    }
+    const motor = o.unpowered ? undefined : { mode: 'velocity' as const, maxTorque: o.torque, maxSpeed: o.speed, controller: `c${i}` };
+    joints.push({ id: `axle${i}`, kind: 'revolute', a: { part: carriage }, b: { part: wheelId }, anchorA: { x: 0, y: 0 }, anchorB: { x: 0, y: 0 }, ...(motor ? { motor } : {}) } as JointGene);
+    controllers.push({ id: `c${i}`, kind: 'constant', value: -1 } as ControllerGene);
+  });
+  return { formatVersion: 1, id, gears: [], sensors: [], parts, joints, controllers, lineage: { parents: [], generation: 0, operator: 'manual' } };
+}
+
+/**
+ * Sprung descent cart: a 1.1 m chassis on two 0.23 m wheels, each on a 0.54 m prismatic suspension (k = 1112 N/m,
+ * c = 42 N·s/m), 21.6 N·m velocity drive. Roll off each 70 cm ledge with the springs absorbing the landing.
+ * Peak COM acceleration over the run is about 116 m/s² nominal and at most 144 m/s² over the five variations (limit 180).
+ * All values are rounded to 3 decimals and the reference holds with the rounded values.
+ */
+const DESCENT_OPTIONS: SprungCartOptions = {
+  spawn: { x: 1.4, y: 0.7 }, radius: 0.232, halfTrack: 0.437, chassisWidth: 1.097, chassisHeight: 0.12, chassisDensity: 99.748,
+  wheelDensity: 23.524, torque: 21.628, speed: 7.071, stiffness: 1112.047, damping: 41.872, travel: 0.537,
+};
+const DESCENT_CART = sprungCart('ref-descent-cart', DESCENT_OPTIONS);
+
+/**
+ * Naive baseline: a rigid cart (carriages welded to the chassis, no suspension) with its own tuned wheels and drive.
+ * It descends the four ledges but lands at about 270 m/s² peak COM acceleration, so it fails the 180 m/s² limit.
+ */
+const DESCENT_RIGID = sprungCart('ref-descent-rigid', {
+  spawn: { x: 1.4, y: 0.7 }, radius: 0.2918, halfTrack: 0.4104, chassisWidth: 0.9383, chassisHeight: 0.12, chassisDensity: 56.8078,
+  wheelDensity: 21.089, torque: 58.206, speed: 5.093, stiffness: 0, damping: 0, travel: 0.3909, rigid: true,
+});
+
 describe('locomotion reference solutions', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -126,5 +190,27 @@ describe('locomotion reference solutions', () => {
     expect(nominal.score.success).toBe(true);
     const robust = evaluateGenome(realRuntimeDeps, locoGaps, GAP_CART, { seed: 1, variation: 'all' });
     expect(robust.score.success).toBe(true);
+  }, 240_000);
+
+  it('loco-descent: the sprung cart lands all four ledges under the 180 m/s² peak limit, nominal and in every variation', () => {
+    const nominal = check(locoDescent, DESCENT_CART);
+    expect(nominal.valid, JSON.stringify(nominal.integrity)).toBe(true);
+    expect(nominal.score.success).toBe(true);
+    expect(nominal.score.metrics.peakAccel as number).toBeLessThan(180);
+    expect(nominal.score.metrics.descended as number).toBeGreaterThan(0.99);
+    const robust = evaluateGenome(realRuntimeDeps, locoDescent, DESCENT_CART, { seed: 1, variation: 'all' });
+    expect(robust.score.success).toBe(true);
+    for (const v of [0, 1, 2, 3, 4]) expect(evaluateGenome(realRuntimeDeps, locoDescent, DESCENT_CART, { seed: 1, variation: v }).score.success).toBe(true);
+  }, 240_000);
+
+  it('loco-descent: a rigid cart descends the ledges but fails the landing limit; an unpowered cart does not descend', () => {
+    const rigid = check(locoDescent, DESCENT_RIGID);
+    expect(rigid.valid, JSON.stringify(rigid.integrity)).toBe(true);
+    expect(rigid.score.success).toBe(false);
+    expect(rigid.score.metrics.descended as number).toBeGreaterThan(0.99);
+    expect(rigid.score.metrics.peakAccel as number).toBeGreaterThan(180);
+    const unpowered = check(locoDescent, sprungCart('ref-descent-unpowered', { ...DESCENT_OPTIONS, unpowered: true }));
+    expect(unpowered.score.success).toBe(false);
+    expect(unpowered.score.metrics.descended as number).toBeLessThan(0.1);
   }, 240_000);
 });

@@ -93,6 +93,28 @@ coincident at build time; limits that exclude the built pose are widened to
 include it. Optional `breakForce` breaks a joint when its (reconstructed, see §6)
 2-step-average reaction force exceeds the limit.
 
+**Challenge joint loads** (`load` on a challenge revolute/prismatic joint).
+The viscous part −c·q̇ is an explicit effort, capped so it can at most remove
+90 % of the joint's own speed in one step. The Coulomb part is **stick-slip
+friction**: a rigid Rapier velocity-motor row on the joint axis whose force is
+bounded by `coulomb` (on a second, unlimited joint of the same kind when the
+joint's motor slot holds a spring-damper), solved together with limits,
+contacts and the other constraints. A joint at rest stays at rest under any
+net effort ≤ `coulomb` (static friction); above it, it moves with the net
+effort F − F_c (kinetic friction = F_c, no separate static/kinetic
+coefficients, no Stribeck effect). The row's force never exceeds F_c and only
+opposes the relative motion, so it cannot reverse a coasting joint (measured:
+coasting slider and hinge stop at v₀·m/F_c within 3 %, no backward motion
+> 1e-5). Rapier's position stabilisation of the joint's other rows leaves a
+slow creep under a sustained load (≈ 0.035 rad/s for a 1 kg, 1 m arm held
+horizontal); the row therefore holds a JS-tracked stick anchor with a small
+return speed (½·offset per step), and the anchor follows the joint whenever it
+is > 1 mm (or 1 mrad) away or still coasting after a slip. Residual stick
+offset: bounded, ≈ 2 × the per-step creep (measured 6e-5 m for a sprung slider,
+7.8e-4 rad for the arm above after 10 s, not growing). The friction force is not part of the reported
+`jointState` effort of the joint (it appears in the reconstructed reaction
+force instead).
+
 **Weld clusters.** Parts connected by machine welds (directly or through other
 welded parts) are simulated as ONE Rapier rigid body that carries all their
 colliders (each collider keeps its part's material, layer, sensor flag and
