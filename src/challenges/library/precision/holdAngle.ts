@@ -105,8 +105,8 @@ export const holdAngle: ChallengeSpec = {
   ],
   reference: {
     baselineFitness: 0.13,
-    targetFitness: 0.255,
+    targetFitness: 0.278,
     notes:
-      'Lab (nominal, 10 gens x 24): the vane drops onto whatever is built underneath, so any prop gives coarse credit; a static prop can match at most one of the three setpoints. Champions are tall props near the pivot holding the vane slightly below level; following the 0 / 0.7 / 0.2 rad schedule needs a motorised lever under the vane (position-mode motor on the lever pivot with a sequence controller, or an angle-sensor loop).',
+      'Lab (nominal): the vane drops onto whatever is built underneath, so any prop gives coarse credit; a static prop can match at most one of the three setpoints (probes score at most 0.12). 10 gens x 24 reached 0.255; 30 gens x 40 reached 0.278 with a motorised linkage that props the vane just below level. Following the 0 / 0.7 / 0.2 rad schedule needs a position-mode lever under the vane with a sequence controller, or an angle-sensor loop.',
   },
 };

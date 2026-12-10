@@ -117,8 +117,8 @@ export const gimbal: ChallengeSpec = {
   ],
   reference: {
     baselineFitness: 0.167,
-    targetFitness: 0.225,
+    targetFitness: 0.259,
     notes:
-      'Lab (nominal, 10 gens x 24): a rigid tower copies the deck rocking (tilt RMS ~0.1 rad, scored 0). Champions hang the tray from a pendulous pivot; active levelling with a tilt sensor is the intended high-score answer.',
+      'Lab (nominal): a rigid tower copies the deck rocking (tilt RMS about 0.1 rad, scored 0). 10 gens x 24 reached 0.225; 30 gens x 40 reached 0.259 (tilt RMS 0.081 rad, level 10 % of the time) with a sprung slider and motorised pivots under the tray that partly cancel the rocking. A pendulous gimbal or an active levelling loop on a tilt sensor is the intended answer.',
   },
 };
