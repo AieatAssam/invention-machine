@@ -11,6 +11,7 @@ import { locoRough } from './rough';
 import { locoStairs } from './stairs';
 import { locoGaps } from './gaps';
 import { locoDescent } from './descent';
+import { locoSlippery } from './slippery';
 
 const part = (p: Omit<PartGene, 'friction' | 'restitution' | 'density' | 'layer'> & Partial<PartGene>): PartGene =>
   ({ friction: 0.9, restitution: 0.05, density: 40, layer: 1, ...p } as PartGene);
@@ -74,9 +75,10 @@ const LUNAR_CART = wheelCart('ref-lunar-cart', {
 /**
  * Light cart (≈ 24 kg) with 50 N·m motors: fits every rough-terrain and stair build class (25 kg / 50 N·m compact class included).
  */
-const LIGHT_CART = wheelCart('ref-light-cart', {
+const LIGHT_CART_OPTIONS: CartOptions = {
   spawn: { x: 1.5, y: 0.7 }, radius: 0.35, halfTrack: 0.45, chassisWidth: 1.0, chassisHeight: 0.12, chassisDensity: 70, wheelDensity: 20, torque: 50, speed: 8,
-});
+};
+const LIGHT_CART = wheelCart('ref-light-cart', LIGHT_CART_OPTIONS);
 
 /**
  * Long-chassis cart: a 3.3 m chassis carried on two 0.55 m wheels 2.4 m apart (50 kg). Verified in the real simulation to
@@ -201,6 +203,28 @@ describe('locomotion reference solutions', () => {
     const robust = evaluateGenome(realRuntimeDeps, locoDescent, DESCENT_CART, { seed: 1, variation: 'all' });
     expect(robust.score.success).toBe(true);
     for (const v of [0, 1, 2, 3, 4]) expect(evaluateGenome(realRuntimeDeps, locoDescent, DESCENT_CART, { seed: 1, variation: v }).score.success).toBe(true);
+  }, 240_000);
+
+  it('loco-slippery: the light wheel cart rolls over the 3° roller bed (≥ 9 m of rollers) in nominal and every variation', () => {
+    const nominal = check(locoSlippery, LIGHT_CART);
+    expect(nominal.valid, JSON.stringify(nominal.integrity)).toBe(true);
+    expect(nominal.score.success).toBe(true);
+    expect(nominal.score.metrics.distance as number).toBeGreaterThan(12);
+    const robust = evaluateGenome(realRuntimeDeps, locoSlippery, LIGHT_CART, { seed: 1, variation: 'all' });
+    expect(robust.score.success).toBe(true);
+    for (const v of [0, 1, 2, 3, 4]) expect(evaluateGenome(realRuntimeDeps, locoSlippery, LIGHT_CART, { seed: 1, variation: v }).score.success).toBe(true);
+  }, 240_000);
+
+  it('loco-slippery: a cart on 25 cm wheels spins the rollers and stalls; an unpowered block does not move', () => {
+    const small = check(locoSlippery, wheelCart('ref-slippery-small-wheels', { ...LIGHT_CART_OPTIONS, radius: 0.25 }));
+    expect(small.valid, JSON.stringify(small.integrity)).toBe(true);
+    expect(small.score.success).toBe(false);
+    expect(small.score.metrics.distance as number).toBeLessThan(8);
+    const block: Genome = { formatVersion: 1, id: 'ref-slippery-block', gears: [], sensors: [], controllers: [], joints: [], lineage: { parents: [], generation: 0, operator: 'manual' },
+      parts: [part({ id: 'block', kind: 'plate', x: 0, y: 0.1, angle: 0, width: 1.0, height: 0.2, density: 70, friction: 0.8, layer: 0 })] };
+    const unpowered = check(locoSlippery, block);
+    expect(unpowered.score.success).toBe(false);
+    expect(unpowered.score.metrics.distance as number).toBeLessThan(0.5);
   }, 240_000);
 
   it('loco-descent: a rigid cart descends the ledges but fails the landing limit; an unpowered cart does not descend', () => {

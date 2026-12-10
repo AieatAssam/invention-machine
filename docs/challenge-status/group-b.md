@@ -175,3 +175,18 @@ needs a pump whose force exceeds the spring's at the working stroke; robo-balanc
 - **dexterity-ball-course: proven (unchanged spec).** The reference in `reference.test.ts` passes under the current
   physics: nominal valid, success, fitness 1.000; all variations success, fitness 0.962, clearance 1.77 m.
 - Tests: `npx vitest run src/challenges/library/dexterity` — 2 files, **46 passed** (was 45; one new turn-handle test).
+
+## Part 7: energy reference solutions (2026-12-10)
+
+Reference tests: `src/challenges/library/energy/references.test.ts` (1 test, passes) plus the existing
+`reference.test.ts` (3 tests). Tests: `npx vitest run src/challenges/library/energy` 3 files, **35 passed**.
+
+| challenge | proof | measured (reference) | notes |
+|---|---|---|---|
+| energy-vibration | **proven** (reference, all variations) | rms frame velocity 0.002–0.004 m/s, rotor 8.7–9.3 rad/s, fitness 1.0 on 4 variations | Passive balance mass: 1.1 kg plate on a 0.2 m arm welded to the rotor hub, opposite the eccentric lump. Spec unchanged. A 2.2 kg mass overshoots (shake ≈ 0.34 m/s); 0.85–0.92 kg leaves 0.05–0.06 m/s |
+| energy-store-spring | **not proven** | no latched lift at 20 kg in any run | Spec unchanged. Findings: a prismatic stop cannot hold a spring (the built pose is unstressed and the limits must bracket 0). A toggle lever driven by a motor, with a rigid rod to the hook and a joint limit past the peak, lifts and holds a 5 kg ballast in one geometry (that is not valid for the 20 kg metric, which hard-codes 20 kg). At 20 kg the lever stalls at low drive speed, and at high speed it overshoots the 3.06 rad joint limit and drops the ballast. Joint-limit bounce and the power cap are the suspected causes. Spec not changed |
+| energy-efficient-lift | not attempted | — | Same hoist-and-latch problem as store-spring; a 30 kg payload needs the same class of mechanism |
+| energy-regenerative | not attempted | — | Read only |
+
+Open: energy-store-spring needs a motor and joint-limit arrangement that stops the lever without bouncing (for example a
+slower drive into the stop, or a latch that does not rely on a joint limit), and a check on the power cap at mid-stroke.

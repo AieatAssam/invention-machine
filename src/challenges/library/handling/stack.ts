@@ -22,31 +22,43 @@ const towerTop: Expr = {
 const onPad: Expr = { op: 'tagCount', tag: 'block', args: [freeOnPad('$item')] };
 
 /**
- * Stack three 0.3 m blocks into a free-standing tower on the pad. Height is
- * measured from blocks that are still and not touched by the machine, and
- * drops to zero while the machine touches ANY block, so holding a block up or
- * using the machine as a pedestal scores nothing.
+ * Two-high tower: the top block is free on the pad at tower height AND block 1 carries at least 80 % of its weight
+ * (so a block still hanging from the machine, or leaning on it, does not count).
+ */
+const stacked: Expr = and(
+  { op: 'ge', args: [towerTop, 0.4] },
+  { op: 'ge', args: [{ op: 'contactForce', a: 'object:b2', b: 'object:b1' }, { op: 'mul', args: [0.8 * 9.81, { op: 'mass', ref: 'object:b2' }] }] },
+);
+
+/**
+ * Stack block 2 onto block 1 into a free-standing two-block tower on the pad. Height is measured from blocks that
+ * are still and not touched by the machine, and drops to zero while the machine touches ANY block, so holding a
+ * block up or using the machine as a pedestal scores nothing. Block 2 has a lifting eye (the blocks sit flush on the
+ * floor, so nothing can get under them, and the part library has no gripper).
  */
 export const stack: ChallengeSpec = {
   formatVersion: 1,
   id: 'handling-stack',
   title: 'Block Stacker',
-  summary: 'Stack three wooden blocks into a free-standing tower on the pad and leave it standing.',
+  summary: 'Lift a wooden block over the pillar and set it down on top of another to make a free-standing two-block tower.',
   description:
-    'Three 0.3 m wooden blocks (1.5 kg each) lie in a row on the floor; the first already sits on the stacking pad. Build a ' +
-    'machine (it may anchor to the pillar mount) that picks up the other blocks and stacks them on the pad. A block counts ' +
-    'only while it is on the pad, nearly still (< 0.05 m/s) and not touched by the machine; while the machine touches any ' +
-    'block the tower scores zero, so the machine must let go and step back. Scored on the final height of the highest ' +
-    'free-standing block centre (weight 3), the time a two-block tower stands (weight 2), and a small shaping term for ' +
-    'lifting any block. Solved when a three-block tower (top block centre ≥ 0.7 m) stands untouched for 2 continuous seconds.',
+    'Two 0.3 m wooden blocks (1.5 kg each) stand on the floor on either side of a 0.8 m pillar: block 1 already on the ' +
+    'stacking pad to the left, block 2 to the right with a lifting eye on top (a pin or a link fits it; the blocks sit ' +
+    'flush on the floor, so nothing can get under them). Build a machine (it may anchor to the pillar mount and hook ' +
+    'the eye) that carries block 2 over the pillar and sets it squarely on block 1 without knocking it over. A block ' +
+    'counts only while it is on the pad, nearly still (< 0.05 m/s) and not touched by the machine; while the machine ' +
+    'touches any block the tower scores zero, so the machine must not lean on it. The tower stands while block 2 is ' +
+    'free at tower height and block 1 carries at least 80 % of its weight. Scored on the final height of the highest ' +
+    'free-standing block centre (weight 3), the time the two-block tower stands (weight 2), and a small shaping term ' +
+    'for lifting block 2. Solved when the tower stands for 2 continuous seconds.',
   category: 'handling',
   tags: ['stacking', 'pick-and-place', 'stability', 'anchored'],
   difficulty: 4,
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
-    description: 'Three pale wooden blocks in a row on a concrete floor; a painted square marks the stacking pad next to a short pillar.',
-    camera: { center: { x: 0.9, y: 1 }, width: 6 },
+    description: 'Two pale wooden blocks on a concrete floor either side of a short pillar; a painted square marks the stacking pad under the left one.',
+    camera: { center: { x: 0, y: 1 }, width: 6 },
     accent: '#b0814f',
   },
   world: { bounds: { min: { x: -5, y: -2 }, max: { x: 6, y: 6 } }, gravity: { x: 0, y: -9.81 } },
@@ -56,20 +68,20 @@ export const stack: ChallengeSpec = {
     { id: 'pillar', shape: { type: 'box', width: 0.3, height: 0.8 }, pose: { x: 0, y: 0.4, angle: 0 }, material: 'concrete' },
   ],
   objects: [
-    { id: 'b1', label: 'Block 1', body: 'dynamic', material: 'wood', mass: 1.5, shapes: [{ type: 'box', width: 0.3, height: 0.3 }], pose: { x: 0.85, y: 0.15, angle: 0 }, tags: ['block'] },
-    { id: 'b2', label: 'Block 2', body: 'dynamic', material: 'wood', mass: 1.5, shapes: [{ type: 'box', width: 0.3, height: 0.3 }], pose: { x: 1.45, y: 0.15, angle: 0 }, tags: ['block'] },
-    { id: 'b3', label: 'Block 3', body: 'dynamic', material: 'wood', mass: 1.5, shapes: [{ type: 'box', width: 0.3, height: 0.3 }], pose: { x: 2.05, y: 0.15, angle: 0 }, tags: ['block'] },
+    { id: 'b1', label: 'Block 1', body: 'dynamic', material: 'wood', mass: 1.5, shapes: [{ type: 'box', width: 0.3, height: 0.3 }], pose: { x: -0.85, y: 0.15, angle: 0 }, tags: ['block'] },
+    { id: 'b2', label: 'Block 2 (lifting eye)', body: 'dynamic', material: 'wood', mass: 1.5, shapes: [{ type: 'box', width: 0.3, height: 0.3 }], pose: { x: 0.9, y: 0.15, angle: 0 }, tags: ['block'] },
   ],
   joints: [],
   regions: [
-    { id: 'pad', label: 'Stacking pad', role: 'target', shape: { type: 'box', width: 0.5, height: 1.4 }, pose: { x: 0.85, y: 0.7, angle: 0 } },
+    { id: 'pad', label: 'Stacking pad', role: 'target', shape: { type: 'box', width: 0.5, height: 1.4 }, pose: { x: -0.85, y: 0.7, angle: 0 } },
   ],
   mounts: [
     { id: 'pillar-top', label: 'Pillar mount', on: 'ground', position: { x: 0, y: 0.83 }, allowedJoints: ['revolute', 'weld', 'prismatic'], capacity: 2 },
+    { id: 'eye', label: 'Lifting eye on block 2', on: 'b2', position: { x: 0, y: 0.15 }, allowedJoints: ['revolute', 'distance'], capacity: 1 },
   ],
   build: {
-    spawn: { x: 0.6, y: 1.4, angle: 0 },
-    envelope: { min: { x: -1.0, y: 0.8 }, max: { x: 2.4, y: 2.6 } },
+    spawn: { x: 0.3, y: 1.4, angle: 0 },
+    envelope: { min: { x: -1.4, y: 0.7 }, max: { x: 1.4, y: 2.6 } },
     allowedParts: ALL_PARTS,
     allowedJoints: ALL_JOINTS,
     allowedControllers: ALL_CONTROLLERS,
@@ -83,37 +95,37 @@ export const stack: ChallengeSpec = {
   variations: {
     count: 4,
     params: [
-      { path: 'objects[b2].pose.x', distribution: { type: 'uniform', min: -0.1, max: 0.1 }, relative: true },
-      { path: 'objects[b3].pose.x', distribution: { type: 'uniform', min: -0.1, max: 0.15 }, relative: true },
+      { path: 'objects[b2].pose.x', distribution: { type: 'uniform', min: -0.08, max: 0.08 }, relative: true },
+      { path: 'objects[b2].mass', distribution: { type: 'uniform', min: 1.2, max: 2.2 } },
       { path: 'materials.wood.friction', distribution: { type: 'uniform', min: 0.4, max: 0.8 } },
     ],
   },
   metrics: {
     tower: { label: 'Tower top (block centre)', unit: 'm', expr: towerTop },
     onPad: { label: 'Blocks resting on pad', expr: onPad },
-    twoHigh: { label: 'Time two-high tower stands', unit: 's', expr: { op: 'timeWhere', args: [{ op: 'gt', args: [towerTop, 0.4] }] } },
-    peakLift: { label: 'Highest any block got', unit: 'm', expr: { op: 'maxOver', args: [{ op: 'tagMax', tag: 'block', args: [{ op: 'posY', ref: '$item' }] }] } },
+    twoHigh: { label: 'Time the two-block tower stands', unit: 's', expr: { op: 'timeWhere', args: [stacked] } },
+    peakLift: { label: 'Highest block 2 got', unit: 'm', expr: { op: 'maxOver', args: [{ op: 'posY', ref: 'object:b2' }] } },
   },
   objectives: [
-    { id: 'height', label: 'Final tower height', unit: 'm', goal: 'maximize', weight: 3, expr: towerTop, normalize: { worst: 0.15, best: 0.75 } },
-    { id: 'stands', label: 'Time a two-high tower stands', unit: 's', goal: 'maximize', weight: 2, expr: { op: 'timeWhere', args: [{ op: 'gt', args: [towerTop, 0.4] }] }, normalize: { worst: 0, best: 8 } },
+    { id: 'height', label: 'Final tower height', unit: 'm', goal: 'maximize', weight: 3, expr: towerTop, normalize: { worst: 0.15, best: 0.45 } },
+    { id: 'stands', label: 'Time the two-block tower stands', unit: 's', goal: 'maximize', weight: 2, expr: { op: 'timeWhere', args: [stacked] }, normalize: { worst: 0, best: 8 } },
     {
-      id: 'lift', label: 'Highest block lift (shaping)', unit: 'm', goal: 'maximize', weight: 0.5,
-      expr: { op: 'maxOver', args: [{ op: 'min', args: [{ op: 'tagMax', tag: 'block', args: [{ op: 'posY', ref: '$item' }] }, 0.8] }] },
-      normalize: { worst: 0.15, best: 0.8 },
+      id: 'lift', label: 'Highest lift of block 2 (shaping)', unit: 'm', goal: 'maximize', weight: 0.5,
+      expr: { op: 'maxOver', args: [{ op: 'min', args: [{ op: 'posY', ref: 'object:b2' }, 1.2] }] },
+      normalize: { worst: 0.15, best: 1.2 },
     },
   ],
-  success: { op: 'heldFor', seconds: 2, args: [{ op: 'ge', args: [towerTop, 0.7] }] },
+  success: { op: 'heldFor', seconds: 2, args: [stacked] },
   penalties: [],
   disqualify: [
     {
       id: 'block-lost', label: 'A block was thrown out of the cell',
-      when: or(outside('b1', -4, 5, -1, 4.5), outside('b2', -4, 5, -1, 4.5), outside('b3', -4, 5, -1, 4.5)),
+      when: or(outside('b1', -4, 5, -1, 4.5), outside('b2', -4, 5, -1, 4.5)),
     },
     { id: 'machine-lost', label: 'Machine left the cell', when: machineOutside(-4.5, 5.5, -1, 5.5) },
   ],
   difficultyLevels: [
-    { id: 'two-high', label: 'Two-block tower is enough', patch: { success: { op: 'heldFor', seconds: 2, args: [{ op: 'ge', args: [towerTop, 0.4] }] } } },
+    { id: 'long-hold', label: 'Tower must stand 5 s', patch: { success: { op: 'heldFor', seconds: 5, args: [stacked] } } },
     { id: 'slippery', label: 'Slippery blocks', patch: { materials: { wood: { friction: 0.25 } } } },
   ],
   reference: {

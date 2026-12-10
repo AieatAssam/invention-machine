@@ -7,8 +7,11 @@ import { endWall, gated, ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, M, ge, launched
  * driven wheel or a sliding foot gets almost no tangential grip.
  */
 const R = 0.15, PITCH = 0.32, START = 3.25, N = 28;
-/** The bed climbs at 6°, so momentum carried in from the short run-up dies out after a few metres. */
-const SLOPE = (6 * Math.PI) / 180;
+/**
+ * The bed climbs at 3°: a 9 m bed then rises ≈ 0.47 m. (At 6° the 0.35 m-wheel cart stalls about 2.5 m into the bed
+ * for every roller count from 11 up, so the climb had to be gentler to be a solvable problem.)
+ */
+const SLOPE = (3 * Math.PI) / 180;
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const rollerAt = (i: number) => ({ x: r3(START + i * PITCH * Math.cos(SLOPE)), y: r3(i * PITCH * Math.sin(SLOPE) - R) });
 const LAST = rollerAt(N - 1);
@@ -29,13 +32,13 @@ const bedBase: TerrainSpec = {
 export const locoSlippery = spec({
   id: 'loco-slippery',
   title: 'Slippery Roller Floor',
-  summary: 'Climb 9 m of polished, free-spinning rollers rising at 6° where wheels and sliding feet find almost no grip.',
+  summary: 'Cross 9 m of polished, free-spinning rollers rising at 3° where wheels and sliding feet find almost no grip.',
   description:
-    'The middle of the track is a bed of 28 polished steel rollers (30 cm diameter, 2 cm apart, 9 m in all, rising at 6°) that spin freely on their axles, ' +
+    'The middle of the track is a bed of 28 polished steel rollers (30 cm diameter, 2 cm apart, 9 m in all, rising at 3°) that spin freely on their axles, ' +
     'resisting only with a tiny bearing torque. A driven wheel just spins the rollers backwards and a sliding foot skates, so ' +
-    'tangential traction is close to zero: the machine has to find another way — stepping down into the valleys between ' +
-    'rollers, wedging against them, or inch-worming. The run-up is short and the bed climbs, so speed carried in from the ' +
-    'firm ground dies out after a few metres. ' +
+    'tangential traction is close to zero: the machine has to find another way — big wheels that ride over the rollers, stepping down into the valleys between ' +
+    'rollers, wedging against them, or inch-worming. Wheels that are too small just spin the rollers, and the bed climbs, so speed ' +
+    'carried in from the firm ground dies out. ' +
     'Score: forward progress of the whole machine (smaller of the advance of the rearmost point and of the centre of mass) plus ' +
     'a small bonus for staying upright (scaled by progress, so standing still earns nothing). Solved when the whole machine reaches firm ground beyond the rollers. Variations ' +
     'change the bearing friction and the firm-ground grip. Leaving the world or launching disqualifies.',
@@ -74,7 +77,7 @@ export const locoSlippery = spec({
     rollerSpin: { label: 'Mean roller speed (wasted traction)', unit: 'm/s', expr: meanOver({ op: 'tagMean', tag: 'roller', args: [{ op: 'abs', args: [{ op: 'omega', ref: '$item' }] }] }) },
   },
   objectives: [
-    { id: 'distance', label: 'Distance travelled', unit: 'm', goal: 'maximize', weight: 4, expr: progress, normalize: { worst: 0, best: 13 } },
+    { id: 'distance', label: 'Distance travelled', unit: 'm', goal: 'maximize', weight: 4, expr: progress, normalize: { worst: 0, best: 18 } },
     { id: 'upright', label: 'Stays upright', goal: 'maximize', weight: 0.4, expr: gated(meanOver(M('uprightness')), 6), normalize: { worst: 0, best: 1 } },
   ],
   success: ge(M('minX'), END + 0.05),
@@ -83,8 +86,8 @@ export const locoSlippery = spec({
     { id: 'frictionless', label: 'Frictionless bearings', patch: { joints: joints.map((j) => ({ ...j, load: { coulomb: 0.02, viscous: 0 } })) } },
   ],
   reference: {
-    baselineFitness: 0.1597,
-    targetFitness: 0.8488,
-    notes: "challenge-lab GA 30x40 (inclined bed): multi-beam crawlers with several motorised hinges wedge feet into the valleys between rollers and climb ~11 m (just short of the far side); a plain wheeled cart only gets ~4.6 m before its wheels spin the rollers.",
+    baselineFitness: 0.159,
+    targetFitness: 0.853,
+    notes: "Redesigned 2026-12-10: bed slope 6° → 3° (rollers, count and bearing friction unchanged). At 6° the 0.35 m-wheel cart stalled 2.5 m into the bed for every roller count from 11 up (4.2 m progress, the old 'stuck at 4–7 m'). Measured: 20-gen GA (pop 32, seed 1) 0.159 → 0.394, not solved. Distance best 13 → 18 m (the reference's 15 m saturated the old scale). Hand reference: the 23.8 kg light wheel cart (0.35 m wheels, 50 N·m) crosses the whole bed (15.1 m progress, fitness 0.853 nominal, 0.876 averaged over variations), success in nominal and all four variations. A 0.25 m-wheel cart with the same drive stalls (4.2 m); an unpowered block does not move.",
   },
 });

@@ -302,3 +302,18 @@ Scratch-only experiments on handling-sort-mass (no change to `src/challenges/lib
 - Stiffer springs, higher damping and other rest angles did not improve variation robustness.
 
 Status: sort-mass NOT proven. The remaining handling challenges have not been started.
+
+## Part 6: civil reference solutions (2026-12-10)
+
+Reference tests: `src/challenges/library/civil/references.test.ts`. Tests: `npx vitest run src/challenges/library/civil`
+2 files, **36 passed**.
+
+| challenge | proof | measured (reference) | notes |
+|---|---|---|---|
+| civil-impact-barrier | reference, all 5 variations | boulder stopped at x ≈ −0.2…−0.3 m, fitness 0.92–0.97, barrier 7.15 kg | Cushion barrier: 1.0 m post and 1.2 m rail on anchor C, 0.4 × 0.4 m ram (7.2 kg, friction 0.05), prismatic stroke 0.9 m with k = 200, c = 900. Friction 0.5 on the ram failed variation 0. Spec unchanged |
+| civil-uneven-gap | reference, nominal and variations | wheel rests at x −0.45…−0.85 m, fitness 0.85–0.88, mass 65.5 kg | Spec changed: build envelope min x widened −0.3 → −1.5 m (a stop inside the old area could only catch the wheel at x ≥ 0, short of the low bank). Description and notes updated |
+| civil-cantilever | reference, all variations | one 3.4 m, 13.6 kg shelf welded to face-high, reach 7.85–8.1 m, fitness 0.96–0.97 | Spec unchanged |
+| civil-folding-mast | reference, 3 gravity variations | telescoping prismatic mast with motor, peak 2.58 m, packed at end, fitness 1.0 | Spec unchanged |
+| civil-even-pads | **not proven** | best fitness ≈ 0.15 with variations failing | Blocker: `build.envelope.min.y = 0.15` (world coordinates), but pad tops are at y 0.05–0.13, so no machine part can reach a pad. Lowering min.y to 0 was tested only in scratch. Other tried designs (rigid springs under a frame, pinned rockers, sprung T-tables) slid laterally or loaded only 3 of 4 pads. Spec not changed in this part |
+
+Open: civil-even-pads needs the envelope fix (min.y ≤ 0) and a lateral-stable four-pad support design.
