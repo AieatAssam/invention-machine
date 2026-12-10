@@ -1,0 +1,173 @@
+{
+ "before": {
+  "sprint": {
+   "id": "sprint",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 191,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.4,
+   "reasons": {
+    "energy-gain": 6,
+    "penetration": 2,
+    "joint-violation": 1
+   }
+  },
+  "crate-lift": {
+   "id": "crate-lift",
+   "category": "handling",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 189,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.1,
+   "reasons": {
+    "energy-gain": 7,
+    "penetration": 3,
+    "joint-violation": 1
+   }
+  },
+  "gap-bridge": {
+   "id": "gap-bridge",
+   "category": "civil",
+   "mounts": 4,
+   "sites": 4,
+   "keepOut": 3,
+   "n": 200,
+   "valid": 198,
+   "genomeValid": 200,
+   "m1": 71,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.8,
+   "reasons": {
+    "energy-gain": 2
+   }
+  },
+  "loco-stairs": {
+   "id": "loco-stairs",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 176,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.7,
+   "reasons": {
+    "joint-violation": 5,
+    "energy-gain": 15,
+    "penetration": 4
+   }
+  },
+  "loco-slope": {
+   "id": "loco-slope",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 178,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.8,
+   "reasons": {
+    "joint-violation": 4,
+    "energy-gain": 14,
+    "penetration": 4
+   }
+  },
+  "loco-rough": {
+   "id": "loco-rough",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 18,
+   "n": 200,
+   "valid": 177,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.9,
+   "reasons": {
+    "joint-violation": 5,
+    "energy-gain": 14,
+    "penetration": 4
+   }
+  },
+  "loco-gaps": {
+   "id": "loco-gaps",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 177,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.8,
+   "reasons": {
+    "joint-violation": 5,
+    "energy-gain": 14,
+    "penetration": 4
+   }
+  },
+  "loco-tunnel": {
+   "id": "loco-tunnel",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 12,
+   "n": 200,
+   "valid": 195,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1,
+   "reasons": {
+    "energy-gain": 1,
+    "penetration": 3,
+    "joint-violation": 1
+   }
+  },
+  "loco-limbo": {
+   "id": "loco-limbo",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 182,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.9,
+   "reasons": {
+    "joint-violation": 4,
+    "energy-gain": 10,
+    "penetration": 4
+   }
+  }
+ }
+}
