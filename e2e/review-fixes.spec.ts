@@ -210,9 +210,10 @@ test.describe('live viewport (H2)', () => {
     await expect.poll(async () => (await time())?.t ?? -9, { timeout: 30_000 }).toBeGreaterThan(0);
     const startGen = await generation(page);
     const seen: number[] = [];
-    // sample until the run has produced at least one more generation (normally a new best) while Live plays
+    // sample until the run has produced at least one more generation (normally a new best) while Live plays,
+    // and for at least 10 samples (on a fast machine two generations can pass in under a second)
     const until = Date.now() + 120_000;
-    while (Date.now() < until && (await generation(page)) < startGen + 2) {
+    while (Date.now() < until && (seen.length < 10 || (await generation(page)) < startGen + 2)) {
       const s = await time();
       if (s) seen.push(s.t);
       if (s && s.t >= s.d - 0.5) break; // the trial ended: a pending best may take over here
