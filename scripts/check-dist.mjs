@@ -6,9 +6,15 @@
 //      (no CDN, no telemetry). Legal comments (/*! … */, @license) are stripped first;
 //   3. an app chunk contains eval( / new Function( / Function("…") — unless allow-listed
 //      in EVAL_ALLOW with a justification;
-//   4. the service worker precache list (dist/sw.js) misses any emitted file;
+//   4. the service worker precache list (dist/sw.js) misses any emitted file (files the SW
+//      declares ON_DEMAND are exempt, but must exist and be hashed JS chunks under assets/);
 //   5. total dist size exceeds the budget (DIST_BUDGET_KB env, default 12288 kB),
-//      or a single file exceeds DIST_FILE_BUDGET_KB (default 6144 kB).
+//      or a single file exceeds DIST_FILE_BUDGET_KB (default 6144 kB);
+//   6. documentation files break the DOCUMENTATION rules (see DOC_FILES / auditDocument):
+//      prose (dist/docs/*.md, THIRD_PARTY_LICENSES.txt) may MENTION "/assets/", "eval(",
+//      localhost URLs or other hosts — it is never executed or fetched — but it may not
+//      embed remote images or javascript: links, and documentation text must never be
+//      bundled into a code chunk (that is what made the docs route trip rules 1–3).
 // Always prints a size table (raw + gzip).
 //
 // Usage: node scripts/check-dist.mjs [distDir] [--json]
@@ -33,7 +39,14 @@ export const ALLOWED_HOSTS = {
  */
 export const EVAL_ALLOW = {};
 
-const TEXT_EXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.svg', '.txt', '.xml']);
+const TEXT_EXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.svg', '.txt', '.xml', '.md']);
+
+/**
+ * Documentation (prose, never executed): audited by `auditDocument` INSTEAD of the code rules.
+ * Deliberately narrow — only these paths; any other .md/.txt is audited like code.
+ */
+export const DOC_FILES = [/^docs\/[\w-]+\.md$/, /^THIRD_PARTY_LICENSES\.txt$/];
+export const isDocFile = (rel) => DOC_FILES.some((re) => re.test(rel));
 const CODE_EXT = new Set(['.js', '.mjs', '.html']);
 const EXCLUDE_FROM_URL_SCAN = [/^404\.html$/]; // reads location only; still scanned for absolute assets
 
@@ -96,14 +109,41 @@ export function findDynamicCode(src) {
   return hits;
 }
 
-export function parsePrecache(swSource) {
-  const m = swSource.match(/const PRECACHE = (\[[^\n]*\]);/);
+export function parsePrecache(swSource, name = 'PRECACHE') {
+  const m = swSource.match(new RegExp(`const ${name} = (\\[[^\\n]*\\]);`));
   if (!m) return null;
   try {
-    return JSON.parse(m[1]);
+    const list = JSON.parse(m[1]);
+    return Array.isArray(list) && list.every((x) => typeof x === 'string') ? list : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * Documentation rules. Prose may quote code, absolute paths and example URLs — none of it runs —
+ * but it must not pull remote content into the page or carry script URLs.
+ */
+export function auditDocument(rel, src) {
+  const errors = [];
+  if (src.includes('\u0000')) errors.push(`[doc] ${rel}: contains NUL bytes (not a text document)`);
+  for (const m of src.matchAll(/!\[[^\]]*\]\(\s*<?((?:https?:)?\/\/[^)\s>]+)/gi)) {
+    errors.push(`[doc] ${rel}: remote image ${m[1].slice(0, 80)} — documentation may not load third-party content`);
+  }
+  for (const m of src.matchAll(/\]\(\s*<?\s*(javascript|vbscript|data):[^)]*\)/gi)) {
+    errors.push(`[doc] ${rel}: ${m[1].toLowerCase()}: link target ${m[0].slice(0, 60)}`);
+  }
+  return errors;
+}
+
+/** Distinctive lines of a document (used to prove prose did not end up inside a code chunk). */
+export function docFingerprints(src, max = 3) {
+  return src
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length >= 60 && !/^[|`#>*-]/.test(l) && !/[`"'\\]/.test(l))
+    .slice(0, max)
+    .map((l) => l.slice(0, 60));
 }
 
 const fmtKb = (n) => (n / 1024).toFixed(1).padStart(9);
@@ -118,6 +158,8 @@ export function auditDist(distDir, opts = {}) {
     return { ok: false, errors: [`${distDir}/index.html not found — build first`], warnings, rows, total: 0, totalGz: 0 };
   }
   const files = walk(distDir).sort();
+  const docs = [];
+  const code = [];
   let total = 0;
   let totalGz = 0;
   for (const file of files) {
@@ -131,6 +173,13 @@ export function auditDist(distDir, opts = {}) {
     if (buf.length > fileBudgetKb * 1024) errors.push(`[size] ${rel} is ${fmtKb(buf.length).trim()} kB > per-file budget ${fileBudgetKb} kB`);
     if (!TEXT_EXT.has(ext)) continue;
     const src = buf.toString('utf8');
+
+    if (isDocFile(rel)) {
+      errors.push(...auditDocument(rel, src));
+      docs.push({ rel, fingerprints: docFingerprints(src) });
+      continue;
+    }
+    if (CODE_EXT.has(ext)) code.push({ rel, src });
 
     for (const h of findAbsoluteAssetRefs(rel, src)) errors.push(`[abs-url] ${rel}: ${h}`);
 
@@ -150,16 +199,37 @@ export function auditDist(distDir, opts = {}) {
     }
   }
 
+  // Documentation must stay out of code chunks (it is fetched as static .md at runtime).
+  for (const d of docs) {
+    for (const fp of d.fingerprints) {
+      const hit = code.find((c) => c.src.includes(fp));
+      if (hit) errors.push(`[doc] text of ${d.rel} is bundled into code chunk ${hit.rel} ("${fp.slice(0, 40)}…") — ship docs as static files`);
+    }
+  }
+
   // Service worker precache completeness
   const swPath = join(distDir, 'sw.js');
   if (existsSync(swPath)) {
-    const list = parsePrecache(readFileSync(swPath, 'utf8'));
+    const swSrc = readFileSync(swPath, 'utf8');
+    const list = parsePrecache(swSrc);
+    const onDemand = /const ON_DEMAND = /.test(swSrc) ? parsePrecache(swSrc, 'ON_DEMAND') : [];
     if (!list) errors.push('[sw] could not parse PRECACHE list from sw.js');
+    else if (!onDemand) errors.push('[sw] could not parse ON_DEMAND list from sw.js');
     else {
       const listed = new Set(list);
+      const lazy = new Set(onDemand);
+      for (const u of onDemand) {
+        if (!/^assets\/[\w.-]+-[\w-]{6,}\.js$/.test(u)) errors.push(`[sw] on-demand entry ${u} is not a hashed JS chunk under assets/ — only such chunks may skip the precache`);
+        else if (listed.has(u)) errors.push(`[sw] ${u} is both precached and on-demand`);
+        else {
+          const row = rows.find((r) => r.file === u);
+          if (!row) errors.push(`[sw] on-demand list names missing file ${u}`);
+          else warnings.push(`[sw] ${u} (${fmtKb(row.bytes).trim()} kB) is served on demand, not precached (unavailable offline until first use)`);
+        }
+      }
       for (const { file } of rows) {
         const skip = file === 'sw.js' || file === '404.html' || /(^|\/)\./.test(file) || file.endsWith('.map');
-        if (!skip && !listed.has(file)) errors.push(`[sw] ${file} is not in the precache manifest (won't work offline)`);
+        if (!skip && !listed.has(file) && !lazy.has(file)) errors.push(`[sw] ${file} is not in the precache manifest (won't work offline)`);
       }
       for (const u of list) if (!rows.some((r) => r.file === u)) errors.push(`[sw] precache lists missing file ${u}`);
     }
