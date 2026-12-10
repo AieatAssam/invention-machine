@@ -10,3 +10,4 @@
 - Wave 2 launched: 4 challenge-library agents, integration agent, editor/workshop agent. Registry: `src/challenges/index.ts` (ALL_CHALLENGES).
 - W1-E viz done (LabViewport, Canvas2D fallback, MiniViewport, renderThumbnail, sceneFromGenome). Added optional render hints to SceneBody/SceneJoint (teeth, axis, limits, restLength, rope, maxTorque) — physics should emit them (follow-up).
 - W1-A physics done (54 tests; ~25k steps/s on 6-part car; custom servo motors with exact energy accounting; gear velocity coupling; integrity monitor). Wave 1 complete. Launched: adversarial testing agent, algorithm-comparison experiments agent.
+- 04:36 UTC: all 8 wave-2 agents hit the 5-hour usage limit (~00:20–04:20 UTC idle); resumed via SendMessage after reset. Library on disk at resume: 72 challenge files (+3 seeds).
