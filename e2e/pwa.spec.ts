@@ -90,15 +90,11 @@ test.describe('service worker', () => {
   test('the app registers the service worker itself', async ({ page }) => {
     await page.goto('./');
     await waitForBoot(page);
-    const registered = await expect
-      .poll(() => page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration())), { timeout: 5_000 })
-      .toBe(true)
-      .then(() => true)
-      .catch(() => false);
-    // TODO(app/architect): call registerServiceWorker() from '@/pwa' in src/main.tsx (production only).
-    // Until that is wired this test is skipped as fixme rather than failing.
-    test.fixme(!registered, 'App does not call registerServiceWorker() yet');
-    expect(registered).toBe(true);
+    // src/main.tsx calls registerServiceWorker() from './pwa' (production builds), so the app itself
+    // must have a registration once it has booted.
+    await expect
+      .poll(() => page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration())), { timeout: 15_000 })
+      .toBe(true);
   });
 
   test('app shell reloads offline once the SW is active', async ({ page, context }) => {
