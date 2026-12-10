@@ -48,11 +48,14 @@ export const TOUCH_DIST = 0.005;
 /** Rapier motor force used for idealised joint springs (effectively unbounded). */
 export const SPRING_MAX_FORCE = 1e9;
 /**
- * Damping of the Rapier velocity motor that implements joint Coulomb friction (ForceBased model,
- * stiffness 0, target speed 0): constraint softness 1/(dt·D) ≈ 1e-7 at 120 Hz, i.e. effectively rigid
- * against any effective inverse mass seen in practice; its force is bounded by the Coulomb load.
+ * Joint Coulomb friction row (Rapier motor, ForceBased, force bounded by the Coulomb load): stiffness and
+ * damping of its pull towards the stick anchor. erp = k/(k·dt + c), softness 1/(k·dt² + c·dt): with these
+ * values the row is effectively rigid (softness ≈ 1e-5 at 120 Hz) and corrects half the anchor error per step.
  */
-export const JOINT_FRICTION_DAMPING = 1e9;
+export const JOINT_FRICTION_STIFFNESS = 1e9;
+export const JOINT_FRICTION_DAMPING = 1e9 / 120;
+/** A joint further than this (m or rad) from its friction stick anchor is slipping: the anchor jumps to it. */
+export const FRICTION_SLIP = 1e-3;
 
 // ── integrity monitor ──
 export const MAX_SPEED = 150;              // m/s (COM speed + |ω|·bounding radius)

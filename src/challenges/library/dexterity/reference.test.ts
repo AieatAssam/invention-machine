@@ -11,6 +11,7 @@ import { realRuntimeDeps } from '../../../runtime/deps.real';
 import { ballCourse } from './ballCourse';
 import { catchBall } from './catchBall';
 import { slidingLatch } from './slidingLatch';
+import { turnHandle } from './turnHandle';
 
 function genome(id: string, parts: PartGene[], joints: JointGene[]): Genome {
   return { formatVersion: 1, id, parts, joints, gears: [], sensors: [], controllers: [], lineage: { parents: [], generation: 0, operator: 'manual' } };
@@ -86,8 +87,40 @@ function latchPusher(): Genome {
   return g;
 }
 
+/**
+ * Friction-drive crank turner for dexterity-turn-handle: a motor-driven wheel (radius 0.308 m, 8 mm overlap) pinned to
+ * the wall mount 0.8 m left of the drum axle rolls on the 0.5 m drum. Build frame = world − spawn (-0.1, 0.8); the
+ * wheel is at world (0.05, 0.66) → build (0.15, -0.14).
+ */
+function crankWheel(speed: number): Genome {
+  const wheel: PartGene = { id: 'wheel', kind: 'wheel', x: 0.15, y: -0.14, angle: 0, radius: 0.308, density: 40, friction: 0.9, restitution: 0, layer: 0 } as PartGene;
+  const drive = {
+    id: 'drive', kind: 'revolute', a: { mount: 'base' }, b: { part: 'wheel' }, anchorA: { x: 0, y: 0 }, anchorB: { x: 0, y: 0 },
+    motor: { mode: 'velocity', maxTorque: 150, maxSpeed: 6, controller: 'c' },
+  } as unknown as JointGene;
+  return { ...genome('ref-crank-wheel', [wheel], [drive]), controllers: [{ id: 'c', kind: 'constant', value: speed }] as Genome['controllers'] };
+}
+
 describe('dexterity reference solutions', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
+
+  it('dexterity-turn-handle: a motor-driven wheel on the wall mount rolls the drum round at least two turns, and a machine with no motor does not', () => {
+    const v = validateChallenge(turnHandle);
+    expect(v.ok).toBe(true);
+    const g = crankWheel(-1);
+    expect(realRuntimeDeps.genomeOps.validate(g, genomeContextFor(v.spec!)).filter((i) => i.severity === 'error')).toEqual([]);
+    const nominal = evaluateGenome(realRuntimeDeps, v.spec!, g, { seed: 1 });
+    expect(nominal.valid, JSON.stringify(nominal.integrity)).toBe(true);
+    expect(nominal.score.success).toBe(true);
+    expect(nominal.score.metrics.angle).toBeGreaterThan(4 * Math.PI);
+    const robust = evaluateGenome(realRuntimeDeps, v.spec!, g, { seed: 1, variation: 'all' });
+    expect(robust.score.success).toBe(true);
+    const stiff = evaluateGenome(realRuntimeDeps, v.spec!, g, { seed: 1, difficulty: 'stiff' });
+    expect(stiff.valid).toBe(true);
+    // Do nothing: no motor, so the crank stays put and the challenge is not solved.
+    const idle = evaluateGenome(realRuntimeDeps, v.spec!, { ...genome('idle', [], []) }, { seed: 1 });
+    expect(idle.score.success).toBe(false);
+  }, 120_000);
 
   it('dexterity-sliding-latch: a position-servo pusher drives the bolt to 0.40 m, backs off, and the bolt stays latched on every variation', () => {
     const v = validateChallenge(slidingLatch);

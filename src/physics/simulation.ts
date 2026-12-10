@@ -80,6 +80,8 @@ interface JointRec {
    * row is the friction motor (its positional rows coincide with the main joint's).
    */
   fric: ImpulseJoint | null;
+  /** Coulomb friction stick anchor (joint coordinate where the joint last stuck; see updateFrictionAnchors). */
+  fz: number;
   /** rigid distance joints: the light link body that carries the two-sided (push AND pull) constraint */
   link: RAPIER_NS.RigidBody | null;
   limited: boolean; lo: number; hi: number;
@@ -439,6 +441,7 @@ export class PhysicsSimulation implements Simulation {
 
     this.readState(false);
     this.updateJointCoords(false);
+    this.updateFrictionAnchors();
     this.accountMotors(scored);
     this.contactPass();
     this.computeReactions(scored);
@@ -764,7 +767,7 @@ export class PhysicsSimulation implements Simulation {
     return {
       id, source, kind, a, b,
       ax: num(anchorA?.x), ay: num(anchorA?.y), bx: num(anchorB?.x), by: num(anchorB?.y),
-      axisX: 1, axisY: 0, delta: 0, handle: null, fric: null, link: null, broken: false, breakForce: Infinity,
+      axisX: 1, axisY: 0, delta: 0, handle: null, fric: null, fz: 0, link: null, broken: false, breakForce: Infinity,
       limited: false, lo: 0, hi: 0, q: 0, qd: 0, raw: 0,
       stiffness: 0, damping: 0, rest: 0, length: 0, rope: false,
       motor: null, drive: null, load: null, driveTau: 0, driveOnlyTau: 0, qStartDrive: 0, driveState: { integ: 0, inv: 0 },
@@ -992,10 +995,11 @@ export class PhysicsSimulation implements Simulation {
         u.configureMotorPosition(j.rest, j.stiffness, j.damping);
         u.setMotorMaxForce(K.SPRING_MAX_FORCE);
       }
-      // Coulomb joint friction: a velocity row (target relative speed 0, effectively rigid) whose impulse is
-      // bounded by coulomb·dt, solved by Rapier together with limits, contacts and the other joints. It
-      // holds a joint at rest against any effort ≤ coulomb (static friction) and otherwise removes exactly
-      // coulomb·dt of impulse opposing the motion (kinetic friction); it can never reverse the motion.
+      // Coulomb joint friction: a stiff motor row (target speed 0, target position = the stick anchor fz)
+      // whose impulse is bounded by coulomb·dt, solved by Rapier together with limits, contacts and the other
+      // joints. It holds a joint at rest against any effort ≤ coulomb (static friction; the position target
+      // removes the solver's slow creep under load) and otherwise removes at most coulomb·dt of impulse
+      // opposing the motion (kinetic friction). The anchor follows the joint as soon as it slips (> FRICTION_SLIP).
       const fc = j.load ? j.load.coulomb : 0;
       if (fc > 0) {
         let f = u;
@@ -1006,8 +1010,9 @@ export class PhysicsSimulation implements Simulation {
           j.fric = f;
         }
         f.configureMotorModel(R.MotorModel.ForceBased);
-        f.configureMotorVelocity(0, K.JOINT_FRICTION_DAMPING);
         f.setMotorMaxForce(fc);
+        j.fz = rebuild ? j.q : 0;
+        this.setFrictionTarget(j, f);
       }
     }
     // Directly jointed parts never collide. For two single bodies Rapier's per-body-pair joint flag does exactly
@@ -2557,6 +2562,27 @@ export class PhysicsSimulation implements Simulation {
   }
 
   // ───────────────────────────── reactions & breaking ─────────────────────────────
+
+  /** Point the friction row of joint j at its stick anchor j.fz (Rapier's coordinate = ours: 0 as built). */
+  private setFrictionTarget(j: JointRec, f: RAPIER_NS.UnitImpulseJoint): void {
+    const z = j.kind === 'revolute' ? wrapAngle(j.fz) : j.fz;
+    f.configureMotor(z, 0, K.JOINT_FRICTION_STIFFNESS, K.JOINT_FRICTION_DAMPING);
+  }
+
+  /**
+   * Stick anchors of the Coulomb friction rows: while the joint stays within FRICTION_SLIP of its anchor it is
+   * stuck and the anchor is kept (the row pulls it back onto it: no creep); once it is further away it slips
+   * and the anchor jumps to the current position (pure kinetic friction, no pull-back).
+   */
+  private updateFrictionAnchors(): void {
+    for (const j of this.joints) {
+      if (!j.load || !(j.load.coulomb > 0) || j.broken || (j.kind !== 'revolute' && j.kind !== 'prismatic')) continue;
+      const f = (j.fric ?? j.handle) as RAPIER_NS.UnitImpulseJoint | null;
+      if (!f || Math.abs(j.q - j.fz) <= K.FRICTION_SLIP) continue;
+      j.fz = j.q;
+      this.setFrictionTarget(j, f);
+    }
+  }
 
   /** Remove a record's Rapier joint(s) (main joint and friction joint) from the world. */
   private dropRapierJoint(j: JointRec): void {

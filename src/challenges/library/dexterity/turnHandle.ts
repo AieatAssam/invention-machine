@@ -15,9 +15,9 @@ export const turnHandle: ChallengeSpec = {
   title: 'Crank the Handle',
   summary: 'Turn a stiff, loaded crank handle counter-clockwise as many times as possible by pushing on it.',
   description:
-    'A balanced crank — a hub, a 0.5 m arm with a knob, and a counterweight — turns on a fixed axle against friction (3 N·m) and viscous drag. The ' +
-    'machine may anchor to the floor mount to its left but cannot attach to the crank: it must push, hook or roll ' +
-    'against the arm or knob. Scored on the cumulative counter-clockwise angle of the crank at the end (weight 3; turning ' +
+    'A balanced crank — a 0.5 m drum hub with a short arm and knob inside its rim, and a counterweight — turns on a fixed axle against friction (3 N·m) ' +
+    'and viscous drag. The machine may anchor to the wall mount to its left but cannot attach to the crank: it must roll or push against the drum ' +
+    'rim. Scored on the cumulative counter-clockwise angle of the crank at the end (weight 3; turning ' +
     'it back subtracts), its peak angle (weight 0.5, shaping) and its mean turning speed over the second half of the run ' +
     '(weight 1). The machine leaving the cell disqualifies. Solved when the crank has made two full turns ' +
     'counter-clockwise (≥ 4π rad) by the end of the run.',
@@ -27,7 +27,7 @@ export const turnHandle: ChallengeSpec = {
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
-    description: 'A cast-iron crank on a low wall axle, its red knob hanging just above the floor; a floor anchor plate sits to its left.',
+    description: 'A cast-iron crank drum on a wall axle, its red knob inside the rim; a wall anchor plate sits to its left at axle height.',
     camera: { center: { x: 0.3, y: 0.8 }, width: 4.5 },
     accent: '#c04040',
   },
@@ -40,10 +40,10 @@ export const turnHandle: ChallengeSpec = {
     {
       id: 'crank', label: 'Crank (3 kg)', body: 'dynamic', material: 'steel', mass: 3,
       shapes: [
-        { type: 'circle', radius: 0.12 },
-        { type: 'box', width: 0.5, height: 0.08, offset: { x: 0.25, y: 0, angle: 0 } },
-        { type: 'circle', radius: 0.08, offset: { x: 0.5, y: 0 } },
-        { type: 'circle', radius: 0.13, offset: { x: -0.378, y: 0 } },
+        { type: 'circle', radius: 0.5 },
+        { type: 'box', width: 0.4, height: 0.08, offset: { x: 0.2, y: 0, angle: 0 } },
+        { type: 'circle', radius: 0.08, offset: { x: 0.4, y: 0 } },
+        { type: 'circle', radius: 0.13, offset: { x: -0.35, y: 0 } },
       ],
       pose: { x: 0.85, y: 0.66, angle: -Math.PI / 2 }, color: '#5a5f66',
     },
@@ -55,7 +55,7 @@ export const turnHandle: ChallengeSpec = {
     { id: 'sweep', label: 'Crank sweep', role: 'info', shape: { type: 'circle', radius: 0.6 }, pose: { x: 0.85, y: 0.66, angle: 0 } },
   ],
   mounts: [
-    { id: 'base', label: 'Floor mount', on: 'ground', position: { x: 0.25, y: 0.03 }, allowedJoints: ['revolute', 'weld', 'prismatic'], capacity: 2 },
+    { id: 'base', label: 'Wall mount', on: 'ground', position: { x: 0.05, y: 0.66 }, allowedJoints: ['revolute', 'weld', 'prismatic'], capacity: 2 },
   ],
   build: {
     spawn: { x: -0.1, y: 0.8, angle: 0 },
@@ -104,6 +104,6 @@ export const turnHandle: ChallengeSpec = {
   reference: {
     baselineFitness: 0.108,
     targetFitness: 0.246,
-    notes: 'GA 20 gen × 32: a floor-mounted motorised arm pushes the knob through ~0.6 turn and then stalls at top dead centre; a continuous crank-turner needs a rotating wheel/peg that re-engages the arm each turn.',
+    notes: 'Redesigned 2026-12-10. The original 0.5 m knob arm on a floor mount could not keep contact through a turn (GA 20 gen × 32 best 0.21, a single arm moved the crank ~0.02–0.6 rad). The crank is now a 0.5 m drum with the arm inside its rim, and the mount sits 0.8 m left of the axle at hub height. A motor-driven wheel of radius 0.308 m (8 mm overlap) on that mount rolls on the drum, a continuous friction drive. Reference (reference.test.ts): wheel at −6 rad/s turns the crank 8.8 turns nominal, success.',
   },
 };
