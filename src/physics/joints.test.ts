@@ -119,3 +119,43 @@ describe('sensors & controllers', () => {
     sim.dispose();
   });
 });
+
+describe('challenge mechanics', () => {
+  it('kinematic path / rotate motions, frozen during settle', () => {
+    const spec = challenge({ objects: [
+      { id: 'p', body: 'kinematic', shapes: [{ type: 'circle', radius: 0.1 }], pose: { x: 0, y: 5, angle: 0 }, material: 'box', motion: { type: 'path', points: [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 2 }], speed: 1, loop: false } },
+      { id: 'r', body: 'kinematic', shapes: [{ type: 'box', width: 1, height: 0.1 }], pose: { x: 5, y: 5, angle: 0 }, material: 'box', motion: { type: 'rotate', angularVelocity: 1 } },
+    ] });
+    spec.simulation.settleTime = 0.5; spec.simulation.duration = 3;
+    const sim = createSimulation(spec, null, { seed: 1 });
+    run(sim, 60);
+    expect(sim.probe.kinematics('object:p')!.x).toBeCloseTo(0, 6);
+    run(sim);
+    const p = sim.probe.kinematics('object:p')!;
+    expect(p.x).toBeCloseTo(2, 2); expect(p.y).toBeCloseTo(6, 2); // 3 m along the path
+    expect(sim.probe.kinematics('object:r')!.angle).toBeCloseTo(3, 2);
+    sim.dispose();
+  });
+
+  it('world drive duty cycle and world joint breakForce', () => {
+    const spec = challenge({
+      objects: [
+        { id: 'rotor', body: 'dynamic', shapes: [{ type: 'box', width: 1, height: 0.1 }], pose: { x: 0, y: 5, angle: 0 }, material: 'box', collidesWithMachine: false },
+        { id: 'bob', body: 'dynamic', shapes: [{ type: 'circle', radius: 0.2 }], pose: { x: 3, y: 4, angle: 0 }, material: 'box', mass: 50 },
+      ],
+      joints: [
+        { id: 'shaft', kind: 'revolute', a: 'ground', b: 'rotor', anchorA: { x: 0, y: 5 }, anchorB: { x: 0, y: 0 }, drive: { speed: 5, maxTorque: 100, onTime: 1, offTime: 1 }, load: { viscous: 2 } },
+        { id: 'hook', kind: 'distance', a: 'ground', b: 'bob', anchorA: { x: 3, y: 5 }, anchorB: { x: 0, y: 0 }, length: 1, breakForce: 300 },
+      ],
+    });
+    spec.simulation.duration = 2;
+    const sim = createSimulation(spec, null, { seed: 1 });
+    run(sim, 115);
+    expect(sim.probe.jointSpeed('shaft')).toBeCloseTo(5, 0);
+    run(sim, 100);  // t ≈ 1.8 s: drive off, viscous load slows the rotor
+    expect(sim.probe.jointSpeed('shaft')).toBeLessThan(4);
+    expect(sim.frame().jointState[1 * 4 + 3]).toBe(1); // hook broke (m g ≈ 490 N > 300 N)
+    expect(sim.probe.kinematics('object:bob')!.y).toBeLessThan(1);
+    sim.dispose();
+  });
+});
