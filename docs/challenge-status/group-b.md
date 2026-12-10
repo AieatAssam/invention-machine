@@ -202,3 +202,18 @@ Tests: `src/challenges/library/robotics/reference.test.ts` (6 tests, all pass; `
 | robo-balance-platform | no | balanced height 70 → 50 cm COM above the deck (the 70 cm threshold was not reached by any tested machine) | none hand-built: ankle inverted pendulum (0.7 m beam, neuron gain 4) stays on the deck 18 s but its COM is 47 cm up and it slides or tips in the variations; taller beams fall in 1–2 s | not run | 0.038 → 0.776: 14.8 s balanced, on deck for all 18 s, not solved (final-step balance missing) |
 
 Note: `robo-passive-walker` redesign includes an envelope fix (see table). robo-balance-platform's spec change is only the height threshold.
+
+## Part 7 update: energy-efficient-lift, energy-store-spring, energy-regenerative (2026-12-10)
+
+Reference tests: `src/challenges/library/energy/references.test.ts`, 5 tests across the file. Tests:
+`npx vitest run src/challenges/library/energy`: 3 files, **39 passed**.
+
+| challenge | proof | spec changes (old → new) | reference (all variations) | do-nothing | GA 20×32 s1 first → last |
+|---|---|---|---|---|---|
+| energy-efficient-lift | **yes** (reference, 3 variations) | efficiency threshold 0.6 → 0.55; description adds lug clearance and the hold requirement | 6 kg ground jack on a vertical prismatic from anchor-3, position servo at 0.933 of 0–1.5 m (speed cap 0.3 m/s): lift 1.29 m, efficiency 0.61–0.71 | fails | 0.005 → 0.424, not solved |
+| energy-store-spring | **yes** (reference, 4 variations) | ballast gets a lifting lug; hoist joint gets a 230 N coulomb brake (the ballast guide holds it when the motors are released); reference notes updated | two 0.44 m plate jacks (layers 0 and 1) on anchor-right, position servo at 0.7 for 14 s: stores more than 150 J on every variation (probe: 176.6 J, 442 J used) | fails (no parts) | 0.086 → 0.303, not solved |
+| energy-regenerative | **no** | none yet | none. A rigid lever on a fulcrum mount pinned to the dropper and riser rods gets at most 0.52 recovered in kinematics (fulcrum-a only), below the 0.6 threshold. The physics probe of that linkage is disqualified in every variation and the riser peaks at about 0.76 m | not added | 0.00007 → 0.0038, not solved |
+
+Open for energy-regenerative: the 3:1 mass ratio needs the riser to rise at least 1.8 times the dropper fall, and the
+mounts and pin positions do not allow that with a rigid lever. Either the fulcrum mounts or the pin positions need moving
+(an architect or spec decision), or the threshold needs lowering to what a reference achieves.

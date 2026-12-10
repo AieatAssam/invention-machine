@@ -367,3 +367,14 @@ Tests: `src/challenges/library/locomotion/reference.test.ts` (8 tests, all pass)
 | loco-slippery | yes (nominal + variations 1–4) | bed slope 6° → 3° (rollers, count and friction unchanged); distance best 13 → 18 m (the old scale saturated) | light wheel cart from the existing set (0.35 m wheels, 50 N·m): 15.1 m progress, fitness 0.853, success in all variations | 0.25 m-wheel cart stalls at 4.2 m; unpowered block does not move | 0.115 → 0.342, not solved |
 
 Notes: at 6° a driven cart stalled 2.5 m into the bed for every roller count from 11 up, so the bed had to be gentler, not shorter. A level bed let a plain cart coast across, so the slope stays.
+
+## Part 6 update: civil-even-pads proven (2026-12-10)
+
+Reference: `src/challenges/library/civil/references.test.ts`, two new tests (success on all variations, and a do-nothing
+machine that must fail). `npx vitest run src/challenges/library/civil`: 2 files, **38 passed**.
+
+| challenge | proof | spec changes (old → new) | reference (all variations) | do-nothing | GA 20×32 s1 first → last |
+|---|---|---|---|---|---|
+| civil-even-pads | **yes** (reference, 4 variations) | envelope min y 0.15 → 0.0; prismatic added to allowedJoints; slab x variation ±0.25 → ±0.15; pad height jitter ±0.02 → ±0.01 | four prismatic plate legs under a rigid top, each leg with a stiff spring (k 5000, c 500) to its pad; evenness 0.61–0.73, success on every variation | fails (no parts) | 0.154 → 0.318, not solved |
+
+Note: the GA has not yet found the sprung-leg frame. Thresholds were not changed.

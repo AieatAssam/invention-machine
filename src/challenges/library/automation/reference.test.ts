@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { ChallengeSpec, ControllerGene, Genome, JointGene, PartGene } from '../../../core';
 import { evaluateGenome, genomeContextFor } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
-import { corner, elevator, feeder, orient, spacing } from './index';
+import { corner, counter, elevator, feeder, orient, spacing } from './index';
 
 const MAT = { density: 20, friction: 0.9, restitution: 0.05, layer: 0 };
 
@@ -184,6 +184,48 @@ function feederOneShot(): Genome {
   return { ...g, id: 'feeder-one-shot', controllers: [{ id: 'stroke', kind: 'sequence', loop: false, steps: [{ duration: 0.8, value: -1 }, { duration: 30, value: 1 }] }] };
 }
 
+type V = { x: number; y: number };
+/** A beam from world point a to world point b. */
+function beam(id: string, a: V, b: V, thickness = 0.04, friction = 0.6): PartGene {
+  return { id, kind: 'beam', ...MAT, friction, restitution: 0, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, angle: Math.atan2(b.y - a.y, b.x - a.x), length: Math.hypot(b.x - a.x, b.y - a.y), thickness };
+}
+/** World point w in the local frame of part p (as built). */
+function local(p: PartGene, w: V): V {
+  const dx = w.x - p.x, dy = w.y - p.y, c = Math.cos(p.angle), s = Math.sin(p.angle);
+  return { x: dx * c + dy * s, y: -dx * s + dy * c };
+}
+const weldAt = (id: string, a: PartGene, b: PartGene, w: V): JointGene => ({ id, kind: 'weld', a: { part: a.id }, b: { part: b.id }, anchorA: local(a, w), anchorB: local(b, w) });
+const weldToMount = (id: string, mount: string, m: V, b: PartGene): JointGene => ({ id, kind: 'weld', a: { mount }, b: { part: b.id }, anchorA: { x: 0, y: 0 }, anchorB: local(b, m) });
+
+/**
+ * Ramp, stop and casing. A ramp from the chute-lip pivot carries each token towards the wheel; a stop hanging from the
+ * bracket (its foot above the pawl's travel) knocks it down into the star wheel's upper-left pocket. A two-chord
+ * casing (radius 0.385 m from the axle, 165° to 190°) on a strut from the post keeps the token in its pocket while
+ * its weight carries the wheel round; past the casing it drops into the pit and the pawl settles the wheel on the
+ * next 60° step. With `casing = false` the token just bounces off the wheel.
+ */
+function counterRef(casing = true): Genome {
+  const H = { x: 1.25, y: 1.0 }, LIP = { x: 0.12, y: 1.55 }, BRACKET = { x: 1.2, y: 1.8 }, POST = { x: 0.8, y: 1.2 };
+  const BX = 1.08, TOP = 1.8, CR = 0.385;
+  const pol = (deg: number): V => ({ x: H.x + CR * Math.cos((deg * Math.PI) / 180), y: H.y + CR * Math.sin((deg * Math.PI) / 180) });
+  /** b pushed 1 cm further along a→b (overlap at welded joints). */
+  const ext = (a: V, b: V): V => { const L = Math.hypot(b.x - a.x, b.y - a.y); return { x: b.x + ((b.x - a.x) / L) * 0.01, y: b.y + ((b.y - a.y) / L) * 0.01 }; };
+  const ramp = beam('ramp', LIP, { x: 0.85, y: 1.4 });
+  const bar = beam('bar', { x: BX - 0.03, y: TOP }, { x: BRACKET.x + 0.03, y: TOP });
+  const stop = beam('stop', { x: BX, y: 1.47 }, { x: BX, y: TOP + 0.01 }, 0.04, 0.3);
+  const c0 = pol(165), c1 = pol(177.5), c2 = pol(190);
+  const case1 = beam('case1', ext(c1, c0), ext(c0, c1), 0.03, 0.3), case2 = beam('case2', ext(c2, c1), ext(c1, c2), 0.03, 0.3);
+  const strut = beam('strut', ext(c0, POST), ext(POST, c0));
+  const parts = [ramp, bar, stop, ...(casing ? [strut, case1, case2] : [])];
+  const joints: JointGene[] = [
+    weldToMount('fix-ramp', 'chute-lip', LIP, ramp),
+    weldToMount('fix-bar', 'bracket', BRACKET, bar),
+    weldAt('w-stop', bar, stop, { x: BX, y: TOP }),
+    ...(casing ? [weldToMount('fix-strut', 'post', POST, strut), weldAt('w-case1', strut, case1, c0), weldAt('w-case2', case1, case2, c1)] : []),
+  ];
+  return machine(counter, casing ? 'counter-ref' : 'counter-no-casing', parts, joints, []);
+}
+
 describe('automation reference solutions (hand-built genomes)', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -240,5 +282,19 @@ describe('automation reference solutions (hand-built genomes)', () => {
     const once = evaluateGenome(realRuntimeDeps, feeder, feederOneShot(), { seed: 1 });
     expect(once.valid).toBe(true);
     expect(once.score.success).toBe(false);
+  }, 60_000);
+
+  it('auto-counter: a ramp, a stop and a casing make every token index the star wheel by one step (solved)', () => {
+    const r = run(counter, counterRef());
+    expect(r.score.metrics.counted).toBe(8);
+    expect(Math.abs(r.score.metrics.dial as number)).toBeCloseTo((8 * Math.PI) / 3, 1);
+    expect(r.fitness).toBeGreaterThan(0.8);
+  }, 60_000);
+
+  it('auto-counter: the ramp and stop without the casing do not count the tokens', () => {
+    const r = evaluateGenome(realRuntimeDeps, counter, counterRef(false), { seed: 1 });
+    expect(r.valid).toBe(true);
+    expect(r.score.success).toBe(false);
+    expect(r.score.metrics.error as number).toBeGreaterThan(1);
   }, 60_000);
 });
