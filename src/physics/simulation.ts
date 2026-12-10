@@ -1030,6 +1030,7 @@ export class PhysicsSimulation implements Simulation {
       if (j.b >= 0 && j.b < this.nParts) want[j.b] = 1;
     }
     for (const [p, q] of this.builtOverlaps) { this.exclude.add(pairKey(p, q)); want[p] = 1; want[q] = 1; }
+    for (const [p, q] of this.splitOverlaps) { this.exclude.add(pairKey(p, q)); want[p] = 1; want[q] = 1; }
     for (let p = 0; p < this.nParts; p++) {
       if (want[p] === this.hooked[p]) continue;
       const flag = want[p] ? this.R.ActiveHooks.FILTER_CONTACT_PAIRS : this.R.ActiveHooks.NONE;
@@ -1047,28 +1048,39 @@ export class PhysicsSimulation implements Simulation {
   private findBuiltOverlaps(): void {
     this.builtOverlaps = [];
     const seen = new Set<number>();
-    const layer = (p: number) => clamp(Math.floor(num(this.bodies[p].part?.layer, 0)), 0, GENOME_LIMITS.maxLayers - 1);
     for (const j of this.joints) {
       if (j.broken || j.internal || !j.handle || !this.hookJoint(j) || j.a < 0 || j.b < 0 || j.a >= this.nParts || j.b >= this.nParts) continue;
       const X = this.car[j.a], Y = this.car[j.b], key = pairKey(X, Y);
       if (seen.has(key)) continue;
       seen.add(key);
       for (const p of this.members[X] ?? [X]) for (const q of this.members[Y] ?? [Y]) {
-        if (layer(p) !== layer(q)) continue;
-        let deep = false;
-        for (const hp of this.bodies[p].colliders) {
-          const cp = this.world.getCollider(hp);
-          for (const hq of this.bodies[q].colliders) {
-            const sc = cp.contactCollider(this.world.getCollider(hq), 0);
-            if (sc && sc.distance < -K.BUILT_OVERLAP_TOL) { deep = true; break; }
-          }
-          if (deep) break;
-        }
-        if (deep) this.builtOverlaps.push([p, q]);
+        if (this.deepOverlap(p, q)) this.builtOverlaps.push([p, q]);
       }
     }
   }
   private builtOverlaps: [number, number][] = [];
+  /**
+   * Same-layer parts of a weld cluster that overlapped (deeper than BUILT_OVERLAP_TOL) when a weld break split the
+   * cluster and that ended up in different pieces. While welded the overlap was inside one rigid body; afterwards
+   * the contact solver would push them apart from deep inside each other (energy from nothing, and the penetration
+   * monitor invalidated the design). Like builtOverlaps they pass through each other from then on (permanently,
+   * consistent with "directly jointed parts never collide").
+   */
+  private splitOverlaps: [number, number][] = [];
+
+  /** Two machine parts on the same layer whose colliders currently overlap deeper than BUILT_OVERLAP_TOL. */
+  private deepOverlap(p: number, q: number): boolean {
+    const layer = (i: number) => clamp(Math.floor(num(this.bodies[i].part?.layer, 0)), 0, GENOME_LIMITS.maxLayers - 1);
+    if (layer(p) !== layer(q)) return false;
+    for (const hp of this.bodies[p].colliders) {
+      const cp = this.world.getCollider(hp);
+      for (const hq of this.bodies[q].colliders) {
+        const sc = cp.contactCollider(this.world.getCollider(hq), 0);
+        if (sc && sc.distance < -K.BUILT_OVERLAP_TOL) return true;
+      }
+    }
+    return false;
+  }
 
   /**
    * Rapier's rope constraint only enforces the MAXIMUM distance. A rigid rod must also push: it is carried
@@ -1323,6 +1335,12 @@ export class PhysicsSimulation implements Simulation {
     const comps = new Map<number, number[]>();
     mem.forEach((p, k) => { const r = find(k), l = comps.get(r); if (l) l.push(p); else comps.set(r, [p]); });
     if (comps.size === 1) return; // a redundant weld (loop) broke: still one rigid body
+    // Parts that end up in different pieces but overlap as built (they were rigidly inside each other) must not start
+    // colliding: checked now, while all colliders are still in their welded (= built) relative poses.
+    for (let k = 0; k < mem.length; k++) for (let l = k + 1; l < mem.length; l++) {
+      const p = mem[k], q = mem[l];
+      if (find(k) !== find(l) && this.deepOverlap(p, q)) this.splitOverlaps.push([p, q]);
+    }
     const oldRb = this.bodies[root].rb!;
     const vel = { vx: this.dvx[root], vy: this.dvy[root], w: this.w[root], cx: this.dcx[root], cy: this.dcy[root] };
     const affected: number[] = [];

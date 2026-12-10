@@ -244,6 +244,66 @@ describe('weld clusters', () => {
     s2.dispose();
   });
 
+  it('a broken weld between parts that overlap as built: they pass through each other (no penetration, no energy)', () => {
+    // damage repro: two same-layer plates resting on the floor, overlapping by 5 cm, joined by one weld; the weld is
+    // broken at t = 3 s. Welded, the overlap is inside one rigid body; after the split the two plates must not start
+    // colliding deep inside each other (penetration flag → invalid, and the contact solver would push them apart).
+    const g = genome([plate('a', 0, 0.04, 1, 0.08), plate('b', 0.95, 0.04, 1, 0.08)], [weld('w', 'a', 'b', 0.475, 0, -0.475, 0)]);
+    const spec = challenge({ events: [{ at: 3, type: 'breakJoint', joint: 0 }], simulation: { duration: 5, timestep: 1 / 120, settleTime: 0 } });
+    const sim = createSimulation(spec, g, { seed: 1 }) as PhysicsSimulation;
+    const I = internals(sim);
+    expect(I.members[0]).toEqual([0, 1]);
+    let keBefore = -1, keAfterMax = 0, split = -1;
+    while (!sim.done) {
+      sim.step();
+      if (sim.probe.measure('brokenJoints') === 0) keBefore = sim.probe.measure('kineticEnergy');
+      else { if (split < 0) split = sim.probe.time; keAfterMax = Math.max(keAfterMax, sim.probe.measure('kineticEnergy')); }
+    }
+    expect(split).toBeGreaterThan(2.9);
+    expect(I.members[0]).toBeNull();
+    expect(sim.integrity).toEqual([]);
+    expect(sim.probe.touching('part:a', 'part:b')).toBe(false);
+    expect(sim.probe.measure('maxPenetration')).toBeLessThan(0.01);
+    // resting before the break, still resting after it: the split did not push the plates apart
+    expect(keBefore).toBeLessThan(1e-3);
+    expect(keAfterMax).toBeLessThan(1e-3);
+    const a = kin(sim, 'a'), b = kin(sim, 'b');
+    expect(Math.abs(b.x - a.x - 0.95)).toBeLessThan(1e-3);
+    sim.dispose();
+
+    // zero-g, spinning: the weld between a plate and an overlapping same-layer plate overloads and breaks; the halves
+    // separate on their rigid velocity field and the deep overlap creates no contact (energy constant to f32).
+    const spin = challenge({
+      terrain: [], world: { bounds: { min: { x: -100, y: -100 }, max: { x: 100, y: 100 } }, gravity: { x: 0, y: 0 } },
+      events: [{ at: 0, type: 'impulse', target: 'part:#1', impulse: { x: 0, y: 200 } }], simulation: { duration: 1, timestep: 1 / 120, settleTime: 0 },
+    });
+    const g2 = genome([plate('a', 0, 2, 1, 0.2), plate('b', 0.9, 2, 1, 0.2, { density: 400 })], [weld('w', 'a', 'b', 0.45, 0, -0.45, 0, { breakForce: 150 })]);
+    const s2 = createSimulation(spin, g2, { seed: 1 }) as PhysicsSimulation;
+    s2.step();
+    const ke0 = s2.probe.measure('kineticEnergy');
+    let keMin = Infinity, keMax = 0, brokeAt = -1, touched = false;
+    let va: ReturnType<typeof kin> | null = null, vb: ReturnType<typeof kin> | null = null;
+    while (!s2.done) {
+      s2.step();
+      if (brokeAt < 0 && s2.probe.measure('brokenJoints') === 1) { brokeAt = s2.probe.time; va = { ...kin(s2, 'a') }; vb = { ...kin(s2, 'b') }; }
+      const ke = s2.probe.measure('kineticEnergy');
+      keMin = Math.min(keMin, ke); keMax = Math.max(keMax, ke);
+      if (s2.probe.touching('part:a', 'part:b')) touched = true;
+    }
+    expect(brokeAt).toBeGreaterThan(0);
+    expect(internals(s2).members[0]).toBeNull();
+    expect(touched).toBe(false);
+    expect(keMax / ke0).toBeCloseTo(1, 5);
+    expect(keMin / ke0).toBeCloseTo(1, 5);
+    // free flight after the split: neither half is pushed by the other (Rapier stores f32)
+    for (const [id, v0] of [['a', va!], ['b', vb!]] as const) {
+      const v = kin(s2, id);
+      expect(Math.hypot(v.vx - v0.vx, v.vy - v0.vy) + Math.abs(v.omega - v0.omega)).toBeLessThan(1e-5);
+    }
+    expect(s2.integrity).toEqual([]);
+    s2.dispose();
+  });
+
   it('is bit-for-bit deterministic with clusters, contact hooks and a split', () => {
     const spec = challenge({ events: [{ at: 0.8, type: 'breakJoint', joint: 5 }], simulation: { duration: 2, timestep: 1 / 120, settleTime: 0 } });
     const once = () => {

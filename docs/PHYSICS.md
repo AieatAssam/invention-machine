@@ -27,7 +27,7 @@ machine is in [EVOLUTION.md § Throughput](EVOLUTION.md#throughput) and
 | mass | **areal density** (kg/m²) × exact shape area — "unit depth". A 1 m × 0.1 m beam at 500 kg/m² weighs 50 kg |
 | inertia | exact for the same planar shapes (cams: exact union of two discs) |
 | out-of-plane | none: no torsion about the long axis, no lateral buckling, no wobble, no 3D contacts |
-| layers | 4 collision layers. Two machine parts collide only if they share a layer **and** are not directly jointed, so linkages may cross like real mechanisms built on offset planes. Parts welded into one rigid structure (weld cluster, §3) never collide with each other; same-layer parts of two directly jointed bodies, at least one a weld cluster, that already overlap by > 1 mm as built pass through each other |
+| layers | 4 collision layers. Two machine parts collide only if they share a layer **and** are not directly jointed, so linkages may cross like real mechanisms built on offset planes. Parts welded into one rigid structure (weld cluster, §3) never collide with each other; same-layer parts of two directly jointed bodies, at least one a weld cluster, that already overlap by > 1 mm as built pass through each other, and so do same-layer parts of a weld cluster that overlap by > 1 mm when a weld break splits them into separate bodies (permanently). The "directly jointed" rule also covers the ground: a part jointed directly to a ground mount (any joint type, a rope included) never collides with the terrain (all terrain pieces, on every layer), while the other parts of its weld cluster still do |
 
 Consequences of the planar assumption: walkers cannot fall sideways, wheels
 cannot steer or tip over laterally, bridges cannot buckle out of plane, and
@@ -108,7 +108,7 @@ still reconstructed per part (§6), so `peakJointForce`, `breakForce` and
 structural challenges work as before. When a breakable weld breaks (its
 `breakForce` or a `breakJoint` event) the body splits into its remaining welded
 components with the exact rigid velocity field (momentum and kinetic energy
-continuous). Redundant welds (loops) are harmless. A joint whose two ends lie in
+continuous). Parts that end up in different pieces but overlap by > 1 mm at the split (same layer, inside each other while welded) pass through each other from then on instead of colliding deep inside each other (which raised `penetration` and invalidated the design). Redundant welds (loops) are harmless. A joint whose two ends lie in
 the same cluster is inert; a motor on it is inactive and reported in
 `sim.warnings`, as are motors of joints that together lock two bodies
 (two pins between the same two clusters etc.). Welds to the ground or to
