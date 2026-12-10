@@ -10,12 +10,12 @@ const POWER_OFF = 6;
 /**
  * Store mechanical energy. Motors may run for the first 6 s on a 600 J budget,
  * then every motor is disabled. Whatever is still stored 6 s later (springs
- * kept wound by a latch, the 20 kg ballast held up by a pawl or toggle) is the
+ * kept wound, the 20 kg ballast held up by its guide's 230 N friction brake) is the
  * score — storing is easy, *keeping* it without power is the challenge.
  */
 export const energyStoreSpring = define({
   id: 'energy-store-spring',
-  title: 'Wind and Latch',
+  title: 'Wind and Hold',
   summary: 'Use a 6 s powered phase to store energy in springs or a raised weight — and keep it stored after the power is cut.',
   description:
     'Motors (up to 2, 600 J budget) may run for the first 6 s; at t = 6 s every motor is disabled and goes limp. Store ' +
@@ -27,7 +27,7 @@ export const energyStoreSpring = define({
     'efficiency (stored ÷ energy used), and on the peak stored during the powered phase (a stepping stone). Solved ' +
     'with at least 150 J held at t = 12 s.',
   category: 'energy',
-  tags: ['energy-storage', 'spring', 'latch', 'ratchet'],
+  tags: ['energy-storage', 'spring', 'friction', 'brake'],
   difficulty: 3,
   visual: { description: 'A workshop floor with a heavy ballast weight in a vertical guide and two anchor plates; a power indicator switches off half-way.', camera: { center: v(0.5, 1), width: 5 }, accent: '#5ad8c0' },
   world: { bounds: { min: v(-4, -1), max: v(4, 4) }, gravity: v(0, -9.81) },
