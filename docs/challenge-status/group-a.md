@@ -352,3 +352,14 @@ Findings:
 
 Note on the GA columns: only pick-place was run with `--json`. The other six runs printed the per-generation table
 instead, with the same tool, seed and settings.
+
+## Part 5: locomotion redesign of the unproven challenges (2026-12-10)
+
+Tests: `src/challenges/library/locomotion/reference.test.ts` (8 tests, all pass) and `locomotion.test.ts` (30 with the reference file, all pass). Both redesigns keep the same theme and layout; the GA numbers are 20 generations, pop 32, seed 1 (`scripts/challenge-lab.ts`).
+
+| challenge | proven | spec changes (old → new) | reference (hand-built) | naive baseline fails | GA first → last |
+|---|---|---|---|---|---|
+| loco-descent | yes (nominal, all 5 variations, 3 dp rounding) | peak COM acceleration limit 60 → 180 m/s²; landing-quality curve 30–400 → 60–300 m/s²; big-drops (1 m) difficulty removed (no cart reached the valley on 0.8–1.0 m ledges) | sprung cart on two 0.46 m-diameter wheels, 1112 N/m and 42 N·s/m prismatic suspension, 0.54 m travel, 21.6 N·m drive: fitness 0.861, peak 116 m/s² nominal, 144 worst variation | rigid cart of the same class: peak 271 m/s², fails; unpowered cart: no descent | 0.102 → 0.490, not solved |
+| loco-slippery | yes (nominal + variations 1–4) | bed slope 6° → 3° (rollers, count and friction unchanged); distance best 13 → 18 m (the old scale saturated) | light wheel cart from the existing set (0.35 m wheels, 50 N·m): 15.1 m progress, fitness 0.853, success in all variations | 0.25 m-wheel cart stalls at 4.2 m; unpowered block does not move | 0.115 → 0.342, not solved |
+
+Notes: at 6° a driven cart stalled 2.5 m into the bed for every roller count from 11 up, so the bed had to be gentler, not shorter. A level bed let a plain cart coast across, so the slope stays.

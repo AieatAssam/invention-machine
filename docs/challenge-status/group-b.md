@@ -190,3 +190,15 @@ Reference tests: `src/challenges/library/energy/references.test.ts` (1 test, pas
 
 Open: energy-store-spring needs a motor and joint-limit arrangement that stops the lever without bouncing (for example a
 slower drive into the stop, or a latch that does not rely on a joint limit), and a check on the power cap at mid-stroke.
+
+## Part 5: robotics redesign of the unproven challenges (2026-12-10)
+
+Tests: `src/challenges/library/robotics/reference.test.ts` (6 tests, all pass; `robotics.test.ts` 22 pass; 28 total). GA: 20 generations, pop 32, seed 1.
+
+| challenge | proven | spec changes (old → new) | reference (hand-built) | naive baseline fails | GA first → last |
+|---|---|---|---|---|---|
+| robo-hopper | yes (nominal, variations 1–4, one-motor level, 3 dp rounding) | success 10 m → 2.5 m (8 hops and 25 % flight unchanged); normalisation 14 → 12 m, 15 → 25 hops, 0.45 → 0.6 air (a 6 m scale saturated) | spring-leg pump hopper: 4.9 kg body, 16 cm-travel prismatic leg (586 N/m, 32 N·s/m), 147 N·m velocity pump on a 2.3 Hz sine, leg tilted 45° back: 22 hops, 44 % airborne, 3.2 m, fitness 0.577; variations 2.8–3.3 m | passive leg (pump off): no hop | 0.131 → 0.573, not solved |
+| robo-passive-walker | no | success 8 m → 1.5 m (steps, upright, speed gates unchanged); distance / walked / posture scales rescaled to 4 / 3 / 1.5 m; envelope floor 0.02 → −0.3 m (the 4° slope lies below y = 0, so no walker with feet on it could be valid) | none hand-built; GA champion succeeds at nominal (2.13 m, 10 steps) but fails all 4 variations and 3-dp rounding, so no reference test was added | not run (no robust reference) | 0.194 → 0.714 nominal (success reached, fragile); robust mode 0.234 → 0.994, not successful |
+| robo-balance-platform | no | balanced height 70 → 50 cm COM above the deck (the 70 cm threshold was not reached by any tested machine) | none hand-built: ankle inverted pendulum (0.7 m beam, neuron gain 4) stays on the deck 18 s but its COM is 47 cm up and it slides or tips in the variations; taller beams fall in 1–2 s | not run | 0.038 → 0.776: 14.8 s balanced, on deck for all 18 s, not solved (final-step balance missing) |
+
+Note: `robo-passive-walker` redesign includes an envelope fix (see table). robo-balance-platform's spec change is only the height threshold.

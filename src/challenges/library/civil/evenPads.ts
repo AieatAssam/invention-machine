@@ -93,9 +93,9 @@ export const civilEvenPads = define({
     { id: 'out-of-bounds', label: 'Structure left the site', when: machineOutside(-3.8, -2.5, 3.8, 3.8) },
   ],
   reference: {
-    baselineFitness: 0.079,
-    targetFitness: 0.128,
+    baselineFitness: 0.154,
+    targetFitness: 0.318,
     notes:
-      'challenge-lab 10x24: 0.079 -> 0.128 (mean slab height and loaded-pad count give the gradient; evenness still 0). Redesigned against the rigid-block loophole: pad tops differ by up to 8 cm, so a rigid frame rests on 2-3 pads (heavy-block probe 0.32, evenness ~0). Needs a whiffletree / rocker beams with point feet; a hand-built flat-footed two-rocker whiffletree reached evenness only ~0.18 because flat feet contact at pad edges. Difficulty 4; no success seen (30x40 run on the earlier scoring stayed flat at 0.186, which motivated the height/loaded partial-credit terms).',
+      'Proven by a hand-built reference (civil/references.test.ts): a rigid top plate on four prismatic plate legs, each leg sliding on a vertical axis with a stiff spring (k 5000, c 500) to its foot on a pad. The legs stop the frame from sliding off the pads, and the springs even out the pad heights (evenness 0.61-0.73 on all variations, success on every variation). Changes from the earlier version: envelope min y 0.15 -> 0.0 so the legs can reach the pads, prismatic joints added to allowedJoints, slab x variation +/-0.25 -> +/-0.15, pad height jitter +/-0.02 -> +/-0.01. challenge-lab 20x32 seed 1: 0.154 -> 0.318, no success (the GA has not yet found the sprung-leg frame).',
   },
 });

@@ -173,7 +173,7 @@ function feederRef(driven = true): Genome {
   return machine(feeder, driven ? 'feeder-ref' : 'feeder-naive', [
     { id: 'pusher', kind: 'plate', ...MAT, friction: 0.3, restitution: 0, x: px, y: py, angle: 0, width: W, height: H },
   ], [
-    { id: 'slide', kind: 'prismatic', a: { mount: 'pusher' }, b: { part: 'pusher' }, anchorA: { x: 0, y: 0 }, anchorB: { x: 0.6 - px, y: 0.07 - py },
+    { id: 'slide', kind: 'prismatic', a: { mount: 'pusher' }, b: { part: 'pusher' }, anchorA: { x: 0, y: 0 }, anchorB: { x: 0.75 - px, y: 0.07 - py },
       axis: { x: 1, y: 0 }, limits: [0, 0.4], ...(driven ? { motor: { mode: 'position' as const, maxTorque: 150, maxSpeed: 1, controller: 'stroke' } } : {}) },
   ], driven ? [{ id: 'stroke', kind: 'sequence', loop: true, steps: [{ duration: 0.8, value: -1 }, { duration: 0.7, value: 1 }] }] : []);
 }

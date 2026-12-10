@@ -26,7 +26,8 @@ export const energyEfficientLift = define({
     'work m·g·h ÷ energy in, where energy in = actuator energy (Σ|τ·Δθ|, so braking and back-driving cost too) + any ' +
     'potential energy your machine loses (a falling counterweight is not free energy, but a balanced counterweight ' +
     'reduces the torque — and the losses — of the lift). Scored on final lift, on the highest lift reached (partial credit), on efficiency (counted once the payload ' +
-    'is 0.3 m up), and on holding it. Solved when the payload is held above 1.2 m for 2 s with efficiency ≥ 0.6.',
+    'is 0.3 m up), and on holding it. The lug has 0.24 m of clearance underneath, so a plate or arm can push the payload up from below; ' +
+    'a lift rig must also hold the payload (a motor that stops lets it sink). Solved when the payload is held above 1.2 m for 2 s with efficiency ≥ 0.55.',
   category: 'energy',
   tags: ['lifting', 'efficiency', 'counterweight', 'hoist'],
   difficulty: 3,
@@ -67,16 +68,19 @@ export const energyEfficientLift = define({
     { id: 'efficiency', label: 'Lift efficiency', goal: 'maximize', weight: 2, expr: min(efficiency, 1), normalize: { worst: 0, best: 0.8 } },
     { id: 'hold', label: 'Held above 1.2 m for 2 s', goal: 'maximize', weight: 1, expr: { op: 'num', args: [heldFor(2, gt(lift, 1.2))] }, normalize: { worst: 0, best: 1 } },
   ],
-  success: and(heldFor(2, gt(lift, 1.2)), gt(efficiency, 0.6)),
+  success: and(heldFor(2, gt(lift, 1.2)), gt(efficiency, 0.55)),
   penalties: [],
   disqualify: [{ id: 'out-of-bounds', label: 'Machine left the site', when: machineOutside(-3.8, -0.5, 3.8, 4.8) }],
   difficultyLevels: [
     { id: 'heavy', label: 'Heavy payload (50 kg)', patch: { objects: [{ id: 'payload', label: 'Payload (50 kg)', body: 'dynamic', material: 'steel', mass: 50, shapes: PAYLOAD_SHAPES, pose: pose(1.2, 0.15), tags: ['load'] }] } },
   ],
   reference: {
-    baselineFitness: 0.0009,
-    targetFitness: 0.013,
+    baselineFitness: 0.0053,
+    targetFitness: 0.424,
     notes:
-      'challenge-lab 10x24: 0.0009 -> 0.013 (peak lift 0.1 m). Weak gradient: the payload lug gives contact-based lifting, but a ground-anchored motorised arm has to be found first.',
+      'Redesigned 2026-12-10. Proven by a hand-built reference (references.test.ts): a 6 kg plate on a vertical prismatic joint from anchor 3 ' +
+      'pushes the lug up from below; a position servo at 0.933 of the 0–1.5 m slide (speed cap 0.3 m/s) lifts the 30 kg payload to 1.29 m and holds it, ' +
+      'efficiency 0.61–0.71 over the three variations. Spec changes: efficiency threshold 0.6 → 0.55 (the simple jack measures 0.61 at worst, too close to 0.6), ' +
+      'lug clearance and hold requirement described in the brief. GA 20×32 seed 1: 0.005 → 0.424, no success.',
   },
 });

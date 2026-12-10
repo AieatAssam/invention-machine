@@ -80,8 +80,8 @@ export const roboBalancePlatform = spec({
     }] } },
   ],
   reference: {
-    baselineFitness: 0.0379,
-    targetFitness: 0.0833,
-    notes: "challenge-lab GA 20x32 (seed 1, 2026-12-10): 0.038 -> 0.083, 868 ms/eval. Earlier: GA 10x24 (and 30x40 on an earlier version: 0.036 -> 0.067): random machines fall off or slump; none holds the COM 70 cm up through the heave phase. A passive heavy block scores ~0.31 (steady/height only, never 'balanced'). Genuinely hard: needs an actively controlled, tall, upright body.",
+    baselineFitness: 0.038,
+    targetFitness: 0.776,
+    notes: "Redesign 2026-12-10: balanced height 70 → 50 cm (COM above the deck). Evolution, 20 gens (pop 32, seed 1): 0.038 → 0.776 with 14.8 s balanced and the machine on the deck for all 18 s, but the final-step balance check (the success test requires balanced at the last step) was not met, so not solved. Hand build: an inverted pendulum on a motorised ankle (base plate on the deck, 0.7 m beam, tilt sensor → neuron gain 4 → ankle velocity motor 100 N·m, 10 rad/s) stays on the deck for 18 s nominal with uprightness 0.96, but its COM is 0.47 m above the deck (below the 50 cm mark), and in the four variations and the rough-sea level it slides or tips within 2–10 s. Taller beams (1.0–1.3 m) fall within 1–2 s. Not proven.",
   },
 });

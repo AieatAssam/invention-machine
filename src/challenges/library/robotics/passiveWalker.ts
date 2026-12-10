@@ -74,8 +74,8 @@ export const roboPassiveWalker = spec({
     { id: 'rigid', label: 'No springs', patch: { build: { allowedJoints: ['revolute', 'prismatic', 'weld', 'distance'], limits: { maxSprings: 0 } } } },
   ],
   reference: {
-    baselineFitness: 0.0214,
-    targetFitness: 0.1545,
-    notes: "challenge-lab GA 10x24: two-beam rigid 'compass' shapes rock ~2 m down the incline. Earlier GA 30x40 (before the step-count requirement) reached 0.99 by sliding fast without success; sliding/rolling now scores little.",
+    baselineFitness: 0.194,
+    targetFitness: 0.714,
+    notes: "Redesigned 2026-12-10: success 8 m → 1.5 m (steps ≥ 10, steady torso ≥ 0.6 and top speed ≤ 4 m/s unchanged); distance normalisation 0–16 → 0–4 m, walked 0–12 → 0–3 m, posture scaled by 1.5 m. Spec fix: the build envelope's floor was y = 0.02 m, above the 4° incline (the slope lies below y = 0 past x = 0), so no walker with feet on the slope could be valid. The floor is now y = −0.3 m. Not proven: no hand-built walker passed the gait (compass walkers with pinned legs, point or flat feet, hip limits and 2–10 N·s nudges stalled at 0.6–0.8 m or tumbled after 1.5–1.8 m). Evolution, 20 gens (pop 32, seed 1): 0.194 → 0.714 with success at nominal settings, but that champion (10 steps, 2.13 m) fails 4 of 4 variations and 3-dp rounding, so it is a knife-edge solution, not a reference. Robust-mode GA, 20 gens: 0.234 → 0.994 mean fitness, champion not successful.",
   },
 });

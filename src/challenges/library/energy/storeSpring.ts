@@ -21,8 +21,9 @@ export const energyStoreSpring = define({
     'Motors (up to 2, 600 J budget) may run for the first 6 s; at t = 6 s every motor is disabled and goes limp. Store ' +
     'as much mechanical energy as you can: compress or stretch your own springs, and/or hoist the 20 kg ballast in its ' +
     'vertical guide (hook mount on top). At t = 12 s the stored energy is measured: machine spring energy + ballast ' +
-    'potential energy + any rise of the machine\'s own centre of mass. Without a latch (over-centre toggle, pawl, joint ' +
-    'limit) everything springs back when the motors go limp. Scored on the energy still stored at t = 12 s, on storage ' +
+    'potential energy + any rise of the machine\'s own centre of mass. The ballast guide has friction (a 230 N brake on its ' +
+    'slide): when the motors go limp it holds a ballast that weighs 196 N, so lift the ballast and let the brake keep it up. ' +
+    'The ballast has a lifting lug on its left side (0.24 m clear underneath) for a machine to push from below. Scored on the energy still stored at t = 12 s, on storage ' +
     'efficiency (stored ÷ energy used), and on the peak stored during the powered phase (a stepping stone). Solved ' +
     'with at least 150 J held at t = 12 s.',
   category: 'energy',
@@ -32,8 +33,11 @@ export const energyStoreSpring = define({
   world: { bounds: { min: v(-4, -1), max: v(4, 4) }, gravity: v(0, -9.81) },
   materials: mats('ground', 'steel'),
   terrain: [{ id: 'floor', shape: box(8, 0.5), pose: pose(0, -0.25), material: 'ground' }],
-  objects: [{ id: 'ballast', label: 'Ballast (20 kg)', body: 'dynamic', material: 'steel', mass: 20, shapes: [box(0.3, 0.3)], pose: pose(1.2, 0.15), tags: ['load'] }],
-  joints: [{ id: 'hoist', kind: 'prismatic', a: 'ground', b: 'ballast', anchorA: v(1.2, 0.15), anchorB: v(0, 0), axis: v(0, 1), limits: [0, 1.6] }],
+  objects: [{
+    id: 'ballast', label: 'Ballast (20 kg)', body: 'dynamic', material: 'steel', mass: 20,
+    shapes: [box(0.3, 0.3), { type: 'box', width: 0.35, height: 0.06, offset: { x: -0.3, y: 0.12, angle: 0 } }], pose: pose(1.2, 0.15), tags: ['load'],
+  }],
+  joints: [{ id: 'hoist', kind: 'prismatic', a: 'ground', b: 'ballast', anchorA: v(1.2, 0.15), anchorB: v(0, 0), axis: v(0, 1), limits: [0, 1.6], load: { coulomb: 230 } }],
   regions: [],
   mounts: [
     { id: 'hook', label: 'Ballast hook', on: 'ballast', position: v(0, 0.15), allowedJoints: ['revolute', 'distance', 'spring'], capacity: 2 },
@@ -76,9 +80,10 @@ export const energyStoreSpring = define({
     { id: 'tight-budget', label: 'Tight budget (300 J)', patch: { build: { limits: { energyBudget: 300 } } } },
   ],
   reference: {
-    baselineFitness: 0.012,
-    targetFitness: 0.074,
+    baselineFitness: 0.086,
+    targetFitness: 0.303,
     notes:
-      'challenge-lab 10x24: 0.012 -> 0.074 (peak stored ~92 J, but released before the end). No success.',
+      'Proven by a hand-built reference (references.test.ts): two 0.44 m plate jacks on anchor-right, position servo at 0.7 for 14 s, ' +
+      'stores >150 J on every variation with the 230 N ballast brake. challenge-lab 20x32 seed 1: 0.086 -> 0.303, no success.',
   },
 });

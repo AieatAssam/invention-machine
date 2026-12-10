@@ -1,7 +1,7 @@
 import type { ChallengeSpec, Expr, ObjectSpec, TerrainSpec } from '../../../core';
 import {
   ALL_JOINTS, AUTHOR, MAT, OPEN_LOOP, add, and, between, broken, clamp, div, ge, iff, inRegion, lt, machineOutside, num, outside, posX, speed,
-  sub, tagAny, tagCount, tagMean, firstTime,
+  maxOver, sub, tagAny, tagCount, tagMax, tagMean, firstTime,
 } from './kit';
 
 const N = 6;
@@ -39,6 +39,8 @@ const inBin = and(inRegion('$item', 'bin'), lt(speed('$item'), 0.25));
 const FED: Expr = tagCount('part', inBin);
 /** Mean advance of the parts out of the magazine towards the table edge (fed parts count fully): a gradient for the first push. */
 const PROGRESS: Expr = tagMean('part', iff(inRegion('$item', 'bin'), 1, clamp(div(sub(posX('$item'), MAG_X), 0.25), 0, 1)));
+/** Furthest any part has been pushed out of the magazine (0–1, 1 = at the table edge): a gradient for the stroke itself. */
+const PUSH: Expr = maxOver(tagMax('part', clamp(div(sub(posX('$item'), MAG_X), 0.25), 0, 1)));
 const BROKEN: Expr = tagCount('part', broken('$item'));
 
 /**
@@ -62,8 +64,8 @@ export const feeder: ChallengeSpec = {
     'then drops one place. Build the feeder — a pusher on a slider, a cam, a kicker arm — from the mount left of the magazine. The line ' +
     'runs at a 1.5 s takt, one part per cycle: consecutive parts must reach the bin between 1.0 and 2.0 s apart (a double feed or a ' +
     'missed cycle breaks the takt). Parts are fragile: an impact impulse above 9 N·s breaks one (penalty). Scoring: parts resting in the ' +
-    'bin at the end (main), the number of consecutive pairs fed one takt apart, and the mean advance of the parts out of the magazine ' +
-    '(gradient for the first push). Solved when all six rest in the bin intact and all five gaps are on takt. Throwing a part or the ' +
+    'bin at the end (main), the number of consecutive pairs fed one takt apart, the mean advance of the parts out of the magazine ' +
+    'and the furthest any part has been pushed (gradients for the first push). Solved when all six rest in the bin intact and all five gaps are on takt. Throwing a part or the ' +
     'machine out of the cell disqualifies.',
   category: 'automation',
   tags: ['feeder', 'escapement', 'magazine', 'takt', 'cargo'],
@@ -84,7 +86,7 @@ export const feeder: ChallengeSpec = {
     { id: 'magazine', label: 'Magazine', role: 'start', shape: { type: 'box', width: 0.24, height: 1.5 }, pose: { x: MAG_X, y: 0.75, angle: 0 } },
   ],
   mounts: [
-    { id: 'pusher', label: 'Mount left of the magazine (table level)', on: 'ground', position: { x: 0.6, y: 0.07 }, capacity: 2 },
+    { id: 'pusher', label: 'Mount left of the magazine (table level)', on: 'ground', position: { x: 0.75, y: 0.07 }, capacity: 2 },
   ],
   build: {
     spawn: { x: 0.55, y: 0.3, angle: 0 },
@@ -112,6 +114,7 @@ export const feeder: ChallengeSpec = {
     inBin: { label: 'Parts resting in the bin', expr: FED },
     metered: { label: 'Consecutive pairs fed one takt apart', expr: METERED },
     progress: { label: 'Mean advance out of the magazine (0–1)', expr: PROGRESS },
+    push: { label: 'Best push out of the magazine (0–1)', expr: PUSH },
     firstFeed: { label: 'First part reached the bin', unit: 's', expr: T(0) },
     lastFeed: { label: 'Last part reached the bin', unit: 's', expr: T(N - 1) },
     broken: { label: 'Broken parts', expr: BROKEN },
@@ -120,6 +123,7 @@ export const feeder: ChallengeSpec = {
     { id: 'fed', label: 'Parts resting in the bin', goal: 'maximize', weight: 3, expr: FED, normalize: { worst: 0, best: N } },
     { id: 'metered', label: 'Consecutive pairs fed one takt apart', goal: 'maximize', weight: 1, expr: METERED, normalize: { worst: 0, best: N - 1 } },
     { id: 'progress', label: 'Mean advance of the parts out of the magazine', goal: 'maximize', weight: 1, expr: PROGRESS, normalize: { worst: 0, best: 1 } },
+    { id: 'push', label: 'Furthest a part has been pushed out of the magazine', goal: 'maximize', weight: 0.5, expr: PUSH, normalize: { worst: 0, best: 1 } },
   ],
   success: and(ge(FED, N), ge(METERED, N - 1), lt(BROKEN, 0.5)),
   penalties: [

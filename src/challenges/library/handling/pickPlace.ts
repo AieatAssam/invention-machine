@@ -1,18 +1,28 @@
 import type { ChallengeSpec, Expr } from '../../../core';
-import { ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, and, distTo, inRegion, machineOutside, num, obj, outside, pick, slow, touching } from './shared';
+import { ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, and, distTo, inRegion, machineOutside, not, num, or, obj, outside, pick, slow, touching } from './shared';
 
 /** Weight of the box (follows the mass variation). */
 const weight: Expr = { op: 'mul', args: [{ op: 'mass', ref: obj('box') }, 9.81] };
 
+/** |angle| wrapped to [0, π]: how far the box is tipped from upright. */
+const tilt: Expr = { op: 'abs', args: [{ op: 'sub', args: [{ op: 'mod', args: [{ op: 'add', args: [{ op: 'angle', ref: obj('box') }, { op: 'const', name: 'pi' }] }, { op: 'mul', args: [2, { op: 'const', name: 'pi' }] }] }, { op: 'const', name: 'pi' }] }] };
+
 /**
- * Box set down in the tray: inside the tray zone, nearly still, and the drop-off table carries at least 80 % of its
+ * Box set down upright in the tray: inside the tray zone, nearly still, and the drop-off table carries at least 80 % of its
  * weight (so a box still hanging from the arm, or merely brushing the table, does not count).
  */
 const placed = and(
   inRegion('box', 'tray'),
   { op: 'ge', args: [{ op: 'contactForce', a: obj('box'), b: obj('dropoff') }, { op: 'mul', args: [0.8, weight] }] },
   slow('box', 0.1),
+  { op: 'lt', args: [tilt, 0.15] },
 );
+
+/** Limits of a deliberate carry: the box never moves faster than 2.5 m/s and never tips more than 0.8 rad. */
+const MAX_SPEED = 2.5, MAX_TILT = 0.8;
+const peakSpeed: Expr = { op: 'maxOver', args: [{ op: 'speed', ref: obj('box') }] };
+const peakTilt: Expr = { op: 'maxOver', args: [tilt] };
+const rough: Expr = or({ op: 'gt', args: [peakSpeed, MAX_SPEED] }, { op: 'gt', args: [peakTilt, MAX_TILT] });
 
 /**
  * Pick-and-place with a fixed-base arm. The machine may anchor on a pedestal
@@ -34,11 +44,13 @@ export const pickPlace: ChallengeSpec = {
     'the left of the pedestal is the destination. The box sits flush on its table, so nothing can slide under it; instead ' +
     'it has a lifting eye on top that accepts a pin or a link. Build a manipulator (it may anchor to the pedestal mount ' +
     'with pins, welds or sliders, and hook onto the eye) that lifts the box over the pedestal and sets it down in the tray. ' +
-    'The box counts as placed while it is inside the tray zone, nearly still (< 0.1 m/s) and the drop-off table carries at ' +
-    'least 80 % of its weight — a box still hanging from the arm does not count. Scored on the final distance of the box ' +
-    'from the tray (weight 2), the time it spends placed (weight 3), and two small shaping terms: how far the arm reaches ' +
-    'toward the pick-up table and how high the box is lifted. Dropping the box on the floor costs a penalty; flinging it ' +
-    'out of the cell disqualifies. Solved when the box stays placed for 2 continuous seconds.',
+    'The box counts as placed while it is inside the tray zone, upright (tilt < 0.15 rad), nearly still (< 0.1 m/s) and ' +
+    'the drop-off table carries at least 80 % of its weight — a box still hanging from the arm does not count. The carry ' +
+    'must be deliberate: a box that ever moves faster than 2.5 m/s or tips more than 0.8 rad was flung or tumbled, which ' +
+    'costs a penalty, voids the distance and placement scores and rules out success. Scored on the final distance of ' +
+    'the box from the tray (weight 2), the time it spends placed after a gentle carry (weight 3), and two small shaping terms: how far the arm reaches toward the pick-up table and how ' +
+    'high the box is lifted. Dropping the box on the floor costs a penalty; flinging it out of the cell disqualifies. ' +
+    'Solved when the box stays placed for 2 continuous seconds and was never flung or tumbled.',
   category: 'handling',
   tags: ['pick-and-place', 'manipulator', 'arm', 'anchored'],
   difficulty: 4,
@@ -108,16 +120,21 @@ export const pickPlace: ChallengeSpec = {
     gap: { label: 'Final distance to tray', unit: 'm', expr: distTo('box', 'tray') },
     placedTime: { label: 'Time placed', unit: 's', expr: { op: 'timeWhere', args: [placed] } },
     peakY: { label: 'Peak box height', unit: 'm', expr: { op: 'maxOver', args: [{ op: 'posY', ref: obj('box') }] } },
+    peakSpeed: { label: 'Peak box speed', unit: 'm/s', expr: peakSpeed },
+    peakTilt: { label: 'Peak box tilt', unit: 'rad', expr: peakTilt },
   },
   objectives: [
-    { id: 'proximity', label: 'Box ends near the tray', unit: 'm', goal: 'minimize', weight: 2, expr: distTo('box', 'tray'), normalize: { worst: 2.1, best: 0 } },
-    { id: 'placed', label: 'Time placed and released', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [placed] }, normalize: { worst: 0, best: 8 } },
+    { id: 'proximity', label: 'Box ends near the tray', unit: 'm', goal: 'minimize', weight: 2, expr: { op: 'if', args: [rough, 2.1, distTo('box', 'tray')] }, normalize: { worst: 2.1, best: 0 } },
+    // Only placements by a carry that has stayed gentle so far count (a flung box earns no placement time).
+    { id: 'placed', label: 'Time placed after a gentle carry', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [and(placed, not(rough))] }, normalize: { worst: 0, best: 8 } },
     { id: 'reach', label: 'Arm reaches the pick-up table (shaping)', unit: 'm', goal: 'maximize', weight: 0.25, expr: { op: 'maxOver', args: [{ op: 'min', args: [{ op: 'measure', name: 'maxX' }, 1.0] }] }, normalize: { worst: 0.5, best: 1.0 } },
     { id: 'lift', label: 'Peak box height (shaping)', unit: 'm', goal: 'maximize', weight: 0.5, expr: { op: 'maxOver', args: [{ op: 'min', args: [{ op: 'posY', ref: obj('box') }, 1.3] }] }, normalize: { worst: 0.65, best: 1.3 } },
   ],
-  success: { op: 'heldFor', seconds: 2, args: [placed] },
+  // A flung or tumbled box (random gen-0 arms can catapult it into the tray at 8 m/s) does not count as a placement.
+  success: and({ op: 'heldFor', seconds: 2, args: [placed] }, not(rough)),
   penalties: [
     { id: 'dropped', label: 'Box dropped on the floor', expr: num({ op: 'ever', args: [touching(obj('box'), 'terrain')] }), weight: 0.15 },
+    { id: 'rough', label: 'Box flung (> 2.5 m/s) or tumbled (> 0.8 rad)', expr: num(rough), weight: 0.25 },
   ],
   disqualify: [
     { id: 'box-lost', label: 'Box thrown out of the cell', when: outside('box', -3.5, 3.5, -0.5, 4) },
