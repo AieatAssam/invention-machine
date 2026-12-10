@@ -1,9 +1,6 @@
 /** Tunables of the physics module. Documented in PHYSICS_INFO (info.ts). */
 
-/** Rapier solver iterations (TGS substeps) per step (Rapier default is 4). 12 rather than 6: welded / jointed
- *  structures are solved as soft constraints, and on hard impacts their transient constraint error stores energy
- *  that the next steps hand back (a spurious post-impact rebound); 12 iterations halve that hidden compliance
- *  (median worst single-step gain of random machines 3.8 J → 0.85 J) for ≈ +25 % evaluation time. */
+/** Rapier solver iterations per step (Rapier default is 4). */
 export const SOLVER_ITERATIONS = 6;
 /** Speculative-contact (prediction) distance per step: SAFETY × the two largest body surface sweeps
  *  (|v| + |ω|·r)·dt, clamped to [MIN, MAX] m (Rapier's default is a fixed 0.02 m). */
