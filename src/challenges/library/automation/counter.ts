@@ -16,6 +16,9 @@ const balls: ObjectSpec[] = Array.from({ length: N }, (_, i) => ({
   id: `ball${i + 1}`, label: `Token ${i + 1}`, body: 'static', material: 'token', mass: 1,
   shapes: [{ type: 'circle', radius: 0.08 }], pose: { x: -0.9 + 0.003 * (i % 3), y: 2.05 + i * 0.19, angle: 0 }, tags: ['token'], color: '#d4a017',
 }));
+/** Hood over the wheel (terrain): left edge, roof height at its centre, bottom of the lip that closes the window top. */
+const HOOD = { left: 0.8, right: 1.75, y: 1.54, lip: 1.38 };
+const POST = { x: 0.75, y: 0.85 };
 const SPOKE = 0.12; // spoke length beyond the hexagon corners
 /**
  * Star wheel: a hexagonal core (a flat on top for the detent) with six spokes on its corners, 60° apart. A token
@@ -47,7 +50,7 @@ const PAWL_S = Math.tan(Math.PI / 6);
 const TIP = R + SPOKE; // spoke tip radius
 const PAWL_Y = DIAL.y + TIP * Math.sin(STEP) - TIP * Math.cos(STEP) * PAWL_S + 0.002;
 const DETENT: ObjectSpec = {
-  id: 'detent', label: 'Detent pawl (weighted, on a vertical guide)', body: 'dynamic', material: 'pawl', mass: 0.25,
+  id: 'detent', label: 'Detent pawl (weighted, on a vertical guide)', body: 'dynamic', material: 'pawl', mass: 0.42,
   shapes: [{ type: 'polygon', vertices: [{ x: 0, y: 0 }, { x: PAWL_W, y: PAWL_W * PAWL_S }, { x: -PAWL_W, y: PAWL_W * PAWL_S }] }], pose: { x: DIAL.x, y: PAWL_Y, angle: 0 },
 };
 const GUIDE = { id: 'detent-guide', kind: 'prismatic' as const, a: 'ground', b: 'detent', anchorA: { x: DIAL.x, y: PAWL_Y }, anchorB: { x: 0, y: 0 }, axis: { x: 0, y: 1 }, limits: [-0.01, 0.2] as [number, number] };
@@ -108,6 +111,10 @@ export const counter: ChallengeSpec = {
     { id: 'hopper-front', shape: { type: 'box', width: 0.06, height: 1.45 }, pose: { x: -0.75, y: 2.85, angle: 0 }, material: 'wood' },
     { id: 'pit-left', shape: { type: 'box', width: 0.1, height: 0.6 }, pose: { x: -0.45, y: 0.3, angle: 0 }, material: 'wood' },
     { id: 'pit-right', shape: { type: 'box', width: 0.1, height: 0.6 }, pose: { x: 2.35, y: 0.3, angle: 0 }, material: 'wood' },
+    // Hood over the counter: tokens falling from above roll off it to the right; the only way in is the side window
+    // on the left, below the lip (y < 1.38 m).
+    { id: 'hood', label: 'Counter hood', shape: { type: 'box', width: HOOD.right - HOOD.left, height: 0.06 }, pose: { x: (HOOD.left + HOOD.right) / 2, y: HOOD.y, angle: -0.1 }, material: 'wood' },
+    { id: 'hood-lip', shape: { type: 'box', width: 0.04, height: 0.16 }, pose: { x: HOOD.left, y: HOOD.lip + 0.08, angle: 0 }, material: 'wood' },
   ],
   objects: [
     ...balls,
@@ -123,8 +130,7 @@ export const counter: ChallengeSpec = {
   ],
   mounts: [
     { id: 'chute-lip', label: 'Pivot below the chute lip', on: 'ground', position: { x: 0.12, y: 1.55 }, capacity: 2 },
-    { id: 'post', label: 'Post left of the wheel', on: 'ground', position: { x: 0.8, y: 1.2 }, capacity: 2 },
-    { id: 'bracket', label: 'Bracket above the wheel', on: 'ground', position: { x: 1.2, y: 1.8 }, capacity: 2 },
+    { id: 'post', label: 'Post below the hood window', on: 'ground', position: { x: POST.x, y: POST.y }, capacity: 2 },
   ],
   build: {
     spawn: { x: 0.6, y: 1.3, angle: 0 },

@@ -1,4 +1,4 @@
-import { ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, M, always, and, ge, gt, inRegion, launched, leftWorld, meanOver, mul, num, posY, slab, spec, sub, time, timeWhere } from '../locomotion/kit';
+import { ALL_CONTROLLERS, ALL_JOINTS, ALL_PARTS, M, always, and, clamp, div, ge, gt, inRegion, launched, leftWorld, meanOver, mul, num, posY, slab, spec, sub, time, timeWhere } from '../locomotion/kit';
 
 /** Deck plate with a 12 cm coaming (lip) on each side: a foot as wide as the deck can brace against the lips. */
 const DECK_SHAPES = [{ type: 'box' as const, width: 1.0, height: 0.12 }, { type: 'box' as const, width: 0.06, height: 0.12, offset: { x: -0.47, y: 0.12, angle: 0 } }, { type: 'box' as const, width: 0.06, height: 0.12, offset: { x: 0.47, y: 0.12, angle: 0 } }];
@@ -8,6 +8,8 @@ const height = sub(M('comY'), posY('object:platform'));
 const balanced = and(onDeck, gt(height, 0.5), gt(M('uprightness'), 0.85));
 /** Stepping stone: on deck and roughly upright with the COM at least 35 cm up. */
 const steady = and(onDeck, gt(height, 0.35), gt(M('uprightness'), 0.7));
+/** COM height above the deck while on it, scaled from 0 (uprightness ≤ 0.5) to full (uprightness ≥ 0.85): a smooth stepping stone. */
+const uprightHeight = meanOver(mul(height, num(onDeck), clamp(div(sub(M('uprightness'), 0.5), 0.35), 0, 1)));
 /** Seconds balanced during the last (diagonal) phase, t ≥ 12 s. */
 const lastPhase = timeWhere(and(balanced, ge(time, 12)));
 
@@ -71,11 +73,12 @@ export const roboBalancePlatform = spec({
     lastPhaseTime: { label: 'Time balanced in the last phase (t ≥ 12 s)', unit: 's', expr: lastPhase },
     height: { label: 'Mean COM height above the deck (on deck)', unit: 'm', expr: meanOver(mul(height, num(onDeck))) },
     upright: { label: 'Mean uprightness', expr: meanOver(M('uprightness')) },
+    uprightHeight: { label: 'Mean upright COM height on deck', unit: 'm', expr: uprightHeight },
   },
   objectives: [
     { id: 'balanced', label: 'Time balanced', unit: 's', goal: 'maximize', weight: 3, expr: timeWhere(balanced), normalize: { worst: 0, best: 18 } },
     { id: 'steady', label: 'Time steady (COM ≥ 35 cm, uprightness ≥ 0.7)', unit: 's', goal: 'maximize', weight: 1, expr: timeWhere(steady), normalize: { worst: 0, best: 18 } },
-    { id: 'height', label: 'Mean COM height on deck', unit: 'm', goal: 'maximize', weight: 1, expr: meanOver(mul(height, num(onDeck))), normalize: { worst: 0, best: 1.0 } },
+    { id: 'height', label: 'Mean upright COM height on deck', unit: 'm', goal: 'maximize', weight: 1, expr: uprightHeight, normalize: { worst: 0, best: 0.8 } },
   ],
   success: and(always(onDeck), ge(timeWhere(balanced), 14), ge(lastPhase, 5)),
   disqualify: [leftWorld(-3.5), launched(4)],
@@ -87,8 +90,8 @@ export const roboBalancePlatform = spec({
     }] } },
   ],
   reference: {
-    baselineFitness: 0.038,
-    targetFitness: 0.776,
-    notes: "Redesign 2026-12-10: balanced height 70 → 50 cm (COM above the deck). Evolution, 20 gens (pop 32, seed 1): 0.038 → 0.776 with 14.8 s balanced and the machine on the deck for all 18 s, but the final-step balance check (the success test requires balanced at the last step) was not met, so not solved. Hand build: an inverted pendulum on a motorised ankle (base plate on the deck, 0.7 m beam, tilt sensor → neuron gain 4 → ankle velocity motor 100 N·m, 10 rad/s) stays on the deck for 18 s nominal with uprightness 0.96, but its COM is 0.47 m above the deck (below the 50 cm mark), and in the four variations and the rough-sea level it slides or tips within 2–10 s. Taller beams (1.0–1.3 m) fall within 1–2 s. Not proven.",
+    baselineFitness: 0.048,
+    targetFitness: 0.964,
+    notes: "Proven 2026-12-10 (robotics Part 6) by a hand-built braced tower (robotics/reference.test.ts): a 0.86 m × 6 cm foot plate (2 kg) filling the 0.88 m gap between the deck lips, a 1 m mast and a 3 kg top plate, all welded, parameters rounded to 3 decimals, no motors. Nominal and variations 1-4: balanced 18 of 18 s, 6 s of the last phase, mean COM 0.66 m above the deck centre line, fitness 0.964-0.965, all succeed. Rough-sea level not met (falls after 2 s). Rejected: the same tower on a 30 cm or 70 cm foot (tips within 2 s), and a squat 0.4 m version (COM 0.32 m). Spec changes in this pass: deck friction 0.7 → 0.9 (variation 0.45-0.9 → 0.7-1.1); lips 8 → 12 cm high, so a foot braced on both sides cannot slide out or hop over them; last phase ±0.35 m at 0.85 Hz (~1 g, effective gravity tilted 65°, which no upright machine survives) → ±0.25 m at 0.72 Hz (~0.5 g; variation 0.21-0.29 m); first-phase variation 0.22-0.4 → 0.24-0.36 m; success 'balanced at the final step' → 'balanced ≥ 5 of the 6 s of the last phase' (plus ≥ 14 s balanced in all and never off the deck, as before); the height objective now counts COM height only while upright (scaled from uprightness 0.5 to 0.85) and is normalised to 0.8 m. Balanced threshold stays at 50 cm (60 cm was tried: passive towers still pass at 0.66 m, but evolution went flat). Not tested: an active (sensor-driven) balancer. A position-servo ankle on a light foot was too soft to hold a 1.2 m mast. Evolution, 20 gens (pop 32, seed 1): 0.048 → 0.317, not solved (seed 2 before the height-objective change: 0.056 → 0.375).",
   },
 });

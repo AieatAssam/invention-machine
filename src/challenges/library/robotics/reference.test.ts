@@ -7,8 +7,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Genome, PartGene, JointGene, MotorGene } from '../../../core';
 import { evaluateGenome } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
+import { roboBalancePlatform } from './balancePlatform';
 import { roboHopper } from './hopper';
 import { roboObstacleCourse } from './obstacleCourse';
+import { roboPassiveWalker } from './passiveWalker';
 import { roboSensorDocking } from './sensorDocking';
 import { roboShapeShifter } from './shapeShifter';
 import { roboWalker } from './walker';
@@ -161,6 +163,95 @@ function walkerBiped(p: typeof WALKER_PARAMS): Genome {
   return { formatVersion: 1, id: 'ref-biped', parts, joints, gears: [], sensors: [], controllers, lineage: { parents: [], generation: 0, operator: 'manual' } };
 }
 
+/** Every number of a genome rounded to 3 decimals (the references must not depend on more precision than that). */
+function round3(g: Genome): Genome {
+  return JSON.parse(JSON.stringify(g, (_k, v: unknown) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v))) as Genome;
+}
+
+interface RimlessParams {
+  /** Spokes (legs), spoke length (m), thickness (m) and density; hub plate size and density. */
+  n: number; len: number; thick: number; spokeDens: number; hub: number; hubDens: number;
+  /** Hanging torso plate: width, height, density (its top edge is pinned at the hub). */
+  tw: number; th: number; td: number;
+  /** Clearance of the lowest spoke tip above the slope at build (m). */
+  clr: number;
+}
+
+/**
+ * Rimless wheel with a hanging torso (the classic passive walker model of McGeer and Coleman): a hub plate with n spoke legs welded at
+ * equal angles, and a heavy torso plate pinned at the hub that hangs below it inside the spokes, on its own collision layer. The wheel
+ * vaults from spoke to spoke down the slope (each landing is a double → single support change, so it counts steps), the impact at each
+ * landing bleeds off the energy that the slope adds, so it settles at a steady pace, and the pendulum torso (the heaviest part) stays upright.
+ */
+function rimlessWalker(p: RimlessParams, withTorso = true, id = 'ref-rimless-walker'): Genome {
+  const slope = (4 * Math.PI) / 180;
+  const sx = 1.4, sy = 0.7;                          // spawn point
+  const hx = sx, hy = -sx * Math.tan(slope) + p.len + p.clr;
+  const parts: PartGene[] = [part({ id: 'hub', kind: 'plate', x: hx, y: hy, angle: 0, width: p.hub, height: p.hub, density: p.hubDens, layer: 0 })];
+  const joints: JointGene[] = [];
+  for (let k = 0; k < p.n; k++) {
+    const a = -Math.PI / 2 + (k * 2 * Math.PI) / p.n;
+    parts.push(part({ id: `s${k}`, kind: 'beam', x: hx + (Math.cos(a) * p.len) / 2, y: hy + (Math.sin(a) * p.len) / 2, angle: a, length: p.len, thickness: p.thick, density: p.spokeDens, friction: 0.9, layer: 0 }));
+    joints.push({ id: `w${k}`, kind: 'weld', a: { part: 'hub' }, b: { part: `s${k}` }, anchorA: { x: 0, y: 0 }, anchorB: { x: -p.len / 2, y: 0 } } as JointGene);
+  }
+  if (withTorso) {
+    parts.push(part({ id: 'torso', kind: 'plate', x: hx, y: hy - p.th / 2, angle: 0, width: p.tw, height: p.th, density: p.td, layer: 1 }));
+    joints.push({ id: 'hip', kind: 'revolute', a: { part: 'hub' }, b: { part: 'torso' }, anchorA: { x: 0, y: 0 }, anchorB: { x: 0, y: p.th / 2 } } as JointGene);
+  }
+  for (const q of parts) { q.x -= sx; q.y -= sy; }
+  return round3({ formatVersion: 1, id, parts, joints, gears: [], sensors: [], controllers: [], lineage: { parents: [], generation: 0, operator: 'manual' } });
+}
+
+/** 10 spokes of 40 cm around a 1 kg hub, a 9 kg torso hanging 30 cm: 19.6 kg in all. */
+const RIMLESS_PARAMS: RimlessParams = { n: 10, len: 0.4, thick: 0.04, spokeDens: 60, hub: 0.1, hubDens: 100, tw: 0.1, th: 0.3, td: 300, clr: 0.05 };
+
+/** A single convex octagon "wheel" (the most a polygon part allows) with the same hanging torso: a plain wheel, no legs. */
+function polygonWheel(id = 'naive-octagon-wheel'): Genome {
+  const slope = (4 * Math.PI) / 180, r = 0.4, sx = 1.4, sy = 0.7;
+  const hx = sx, hy = -sx * Math.tan(slope) + r + 0.05;
+  const vertices = Array.from({ length: 8 }, (_, k) => {
+    const a = -Math.PI / 2 + Math.PI / 8 + (k * 2 * Math.PI) / 8;
+    return { x: r * Math.cos(a), y: r * Math.sin(a) };
+  });
+  const parts: PartGene[] = [
+    part({ id: 'wheel', kind: 'polygon', x: hx, y: hy, angle: 0, vertices, density: 20, layer: 0 }),
+    part({ id: 'torso', kind: 'plate', x: hx, y: hy - 0.15, angle: 0, width: 0.1, height: 0.3, density: 300, layer: 1 }),
+  ];
+  const joints: JointGene[] = [{ id: 'hip', kind: 'revolute', a: { part: 'wheel' }, b: { part: 'torso' }, anchorA: { x: 0, y: 0 }, anchorB: { x: 0, y: 0.15 } } as JointGene];
+  for (const q of parts) { q.x -= sx; q.y -= sy; }
+  return round3({ formatVersion: 1, id, parts, joints, gears: [], sensors: [], controllers: [], lineage: { parents: [], generation: 0, operator: 'manual' } });
+}
+
+interface DeckTowerParams {
+  /** Foot plate: width, height, density. The deck's lips are 0.88 m apart, so a 0.86 m foot is braced on both sides. */
+  bw: number; bh: number; bd: number;
+  /** Mast length (m) and density; top plate width, height, density. */
+  len: number; md: number; tw: number; th: number; td: number;
+}
+
+/**
+ * Braced deck tower: a wide light foot plate that fills the gap between the deck's lips, a 1 m vertical mast welded to it and a
+ * 3 kg plate at its top. The lips stop the foot sliding and the rubber deck holds it, and the light, tall mast keeps the COM about 0.66 m
+ * above the deck plate's centre line, low enough that it never tips in any phase. No motors, no sensors.
+ */
+function deckTower(p: DeckTowerParams, id = 'ref-braced-tower'): Genome {
+  const sy = 1.5;                                  // spawn point (0, 1.5); the deck top is at y = 1.0
+  const by = 1.0 + 0.02 + p.bh / 2;
+  const parts: PartGene[] = [
+    part({ id: 'foot', kind: 'plate', x: 0, y: by, angle: 0, width: p.bw, height: p.bh, density: p.bd, friction: 1.0, layer: 0 }),
+    part({ id: 'mast', kind: 'beam', x: 0, y: by + p.bh / 2 + p.len / 2, angle: Math.PI / 2, length: p.len, thickness: 0.05, density: p.md, layer: 1 }),
+    part({ id: 'top', kind: 'plate', x: 0, y: by + p.bh / 2 + p.len - p.th / 2, angle: 0, width: p.tw, height: p.th, density: p.td, layer: 2 }),
+  ];
+  const joints: JointGene[] = [
+    { id: 'w1', kind: 'weld', a: { part: 'foot' }, b: { part: 'mast' }, anchorA: { x: 0, y: p.bh / 2 }, anchorB: { x: -p.len / 2, y: 0 } } as JointGene,
+    { id: 'w2', kind: 'weld', a: { part: 'mast' }, b: { part: 'top' }, anchorA: { x: p.len / 2 - p.th / 2, y: 0 }, anchorB: { x: 0, y: 0 } } as JointGene,
+  ];
+  for (const q of parts) q.y -= sy;
+  return round3({ formatVersion: 1, id, parts, joints, gears: [], sensors: [], controllers: [], lineage: { parents: [], generation: 0, operator: 'manual' } });
+}
+
+const DECK_TOWER_PARAMS: DeckTowerParams = { bw: 0.86, bh: 0.06, bd: 40, len: 1.0, md: 40, tw: 0.3, th: 0.1, td: 100 };
+
 describe('robotics reference solutions', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -226,5 +317,69 @@ describe('robotics reference solutions', () => {
     expect(passive.score.success).toBe(false);
     expect(passive.score.metrics.hops as number).toBeLessThan(8);
     expect(passive.score.metrics.distance as number).toBeLessThan(2.5);
+  }, 240_000);
+  it('robo-passive-walker: a rimless wheel with a hanging torso walks 4 m with 12+ steps, nominal, every variation and the easier levels', () => {
+    const g = rimlessWalker(RIMLESS_PARAMS);
+    const nominal = evaluateGenome(realRuntimeDeps, roboPassiveWalker, g, { seed: 1 });
+    expect(nominal.valid, JSON.stringify(nominal.integrity)).toBe(true);
+    expect(nominal.score.success).toBe(true);
+    expect(nominal.score.metrics.distance as number).toBeGreaterThan(4);
+    expect(nominal.score.metrics.steps as number).toBeGreaterThanOrEqual(12);
+    expect(nominal.score.metrics.upright as number).toBeGreaterThan(0.9);
+    expect(nominal.score.metrics.maxSpeed as number).toBeLessThan(4);
+    expect(nominal.fitness).toBeGreaterThan(0.9);
+    for (const v of [1, 2, 3, 4]) {
+      const r = evaluateGenome(realRuntimeDeps, roboPassiveWalker, g, { seed: 1, variation: v });
+      expect(r.score.success, `variation ${v}: ${JSON.stringify(r.score.metrics)}`).toBe(true);
+    }
+    const robust = evaluateGenome(realRuntimeDeps, roboPassiveWalker, g, { seed: 1, variation: 'all' });
+    expect(robust.score.success).toBe(true);
+    expect(robust.fitnessWorst).toBeGreaterThan(0.85);
+    for (const difficulty of ['shallow', 'rigid']) expect(evaluateGenome(realRuntimeDeps, roboPassiveWalker, g, { seed: 1, difficulty }).score.success).toBe(true);
+  }, 240_000);
+
+  it('robo-passive-walker: a plain wheel and a rimless wheel without a steady torso both fail', () => {
+    // A single octagon cannot change its ground support (no steps) and stalls on its flats.
+    const wheel = evaluateGenome(realRuntimeDeps, roboPassiveWalker, polygonWheel(), { seed: 1 });
+    expect(wheel.valid, JSON.stringify(wheel.integrity)).toBe(true);
+    expect(wheel.score.success).toBe(false);
+    expect(wheel.score.metrics.steps as number).toBeLessThan(12);
+    // The same spokes without the hanging torso roll just as well, but the main body (the hub) tumbles.
+    const bare = evaluateGenome(realRuntimeDeps, roboPassiveWalker, rimlessWalker({ ...RIMLESS_PARAMS, hubDens: 400 }, false, 'naive-bare-rimless'), { seed: 1 });
+    expect(bare.valid, JSON.stringify(bare.integrity)).toBe(true);
+    expect(bare.score.success).toBe(false);
+    expect(bare.score.metrics.upright as number).toBeLessThan(0.6);
+  }, 240_000);
+
+  it('robo-balance-platform: a braced light tower rides out all three phases, nominal and in every variation', () => {
+    const g = deckTower(DECK_TOWER_PARAMS);
+    const nominal = evaluateGenome(realRuntimeDeps, roboBalancePlatform, g, { seed: 1 });
+    expect(nominal.valid, JSON.stringify(nominal.integrity)).toBe(true);
+    expect(nominal.score.success).toBe(true);
+    expect(nominal.score.metrics.balancedTime as number).toBeGreaterThan(17);
+    expect(nominal.score.metrics.height as number).toBeGreaterThan(0.6);
+    expect(nominal.fitness).toBeGreaterThan(0.85);
+    for (const v of [1, 2, 3, 4]) {
+      const r = evaluateGenome(realRuntimeDeps, roboBalancePlatform, g, { seed: 1, variation: v });
+      expect(r.score.success, `variation ${v}: ${JSON.stringify(r.score.metrics)}`).toBe(true);
+    }
+    const robust = evaluateGenome(realRuntimeDeps, roboBalancePlatform, g, { seed: 1, variation: 'all' });
+    expect(robust.score.success).toBe(true);
+    expect(robust.fitnessWorst).toBeGreaterThan(0.85);
+  }, 240_000);
+
+  it('robo-balance-platform: a squat block, a narrow pole and an unbraced tower all fail', () => {
+    // Squat: stable but its COM stays below 50 cm.
+    const squat = evaluateGenome(realRuntimeDeps, roboBalancePlatform, deckTower({ ...DECK_TOWER_PARAMS, len: 0.4 }, 'naive-squat'), { seed: 1 });
+    expect(squat.valid, JSON.stringify(squat.integrity)).toBe(true);
+    expect(squat.score.success).toBe(false);
+    expect(squat.score.metrics.balancedTime as number).toBeLessThan(1);
+    // The same tower on a narrow (30 cm) or unbraced (70 cm) foot tips over in the first phase.
+    for (const bw of [0.3, 0.7]) {
+      const r = evaluateGenome(realRuntimeDeps, roboBalancePlatform, deckTower({ ...DECK_TOWER_PARAMS, bw }, `naive-foot-${bw}`), { seed: 1 });
+      expect(r.valid, JSON.stringify(r.integrity)).toBe(true);
+      expect(r.score.success).toBe(false);
+      expect(r.score.metrics.onDeckTime as number).toBeLessThan(6);
+    }
   }, 240_000);
 });

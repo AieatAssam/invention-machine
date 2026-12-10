@@ -217,3 +217,30 @@ Reference tests: `src/challenges/library/energy/references.test.ts`, 5 tests acr
 Open for energy-regenerative: the 3:1 mass ratio needs the riser to rise at least 1.8 times the dropper fall, and the
 mounts and pin positions do not allow that with a rigid lever. Either the fulcrum mounts or the pin positions need moving
 (an architect or spec decision), or the threshold needs lowering to what a reference achieves.
+
+## Part 6: robotics passive-walker and balance-platform proofs (2026-12-10)
+
+Both challenges are now proven by hand-built references in `src/challenges/library/robotics/reference.test.ts`. The genomes are
+rounded to 3 decimals and run through the real `evaluateGenome`. Each challenge also has a test that a naive machine fails. Tests:
+`npx vitest run src/challenges/library/robotics --maxWorkers=1`: 2 files, **32 passed** (10 reference + 22 category).
+`npx tsc --noEmit -p .`: no errors. GA: `challenge-lab --gens 20 --pop 32 --seed 1`.
+
+| challenge | proven | spec changes (old → new) | reference (nominal / variations 1–4) | naive machines (fail) | GA first → last |
+|---|---|---|---|---|---|
+| robo-passive-walker | yes: nominal, all 4 variations, robust (worst 0.998), `shallow` and `rigid` levels | success 1.5 m / ≥ 10 steps → 4 m / ≥ 12 steps (upright ≥ 0.6 and ≤ 4 m/s unchanged); distance norm 0–4 → 0–8 m, walked 0–3 → 0–6 m (steps scaled by 12), posture scaled by 4 m; description names the rimless wheel | rimless wheel: 10 × 40 cm welded spoke legs on a hub, 9 kg torso hanging from the hub on a pin (19.6 kg). 15.9 m, 64 steps, upright 0.998, top speed 1.96 m/s, fitness 0.999 / 16.2–16.8 m, 65–68 steps, all succeed; shallow 10.9 m | single octagon polygon wheel + torso: 0.3 m, no steps. Bare rimless wheel (no torso): the hub tumbles, upright < 0.6 | 0.080 → 0.336, not solved |
+| robo-balance-platform | yes: nominal, all 4 variations, robust (worst 0.964). `rough-sea` level not met | deck friction 0.7 → 0.9 (var 0.45–0.9 → 0.7–1.1); lips 8 → 12 cm; last phase ±0.35 m / 0.85 Hz (~1 g, g_eff tilted 65°) → ±0.25 m / 0.72 Hz (~0.5 g; var 0.3–0.45 → 0.21–0.29); first-phase var 0.22–0.4 → 0.24–0.36; success "balanced at the final step" → "balanced ≥ 5 of the 6 s of the last phase" (≥ 14 s balanced and always on deck kept); height objective counts height only while upright, normalised to 0.8 m. Threshold stays 50 cm | braced tower: 0.86 m foot (fills the 0.88 m gap between the lips), 1 m mast, 3 kg top, welded, no motors. Balanced 18/18 s, last phase 6 s, COM 0.66 m, fitness 0.964 / same in all 4 | 0.4 m squat tower: COM 0.32 m, never balanced. Same tower on a 0.3 m or 0.7 m foot: tips over in under 6 s | 0.048 → 0.317, not solved (seed 2, before the height-objective change: 0.056 → 0.375) |
+
+Findings:
+
+- **Rimless wheel.** With 8 spokes the vault-over margin on 4° is knife-edge: 4.4 m unrounded, stalls at 2.8 m once rounded. With
+  10–12 spokes it walks robustly at about 0.9 m/s. Steps count because each spoke is its own part (double → single support on every
+  landing). A single polygon never changes support. Polygons are capped at 8 vertices, and an octagon stalls.
+- **Deck.** The old last phase tilted effective gravity up to 65° from vertical. No machine whose main body stays within 32° of
+  vertical can keep its COM over the foot under that. The foot also slid at deck friction 0.45. With the lips and the softer last phase,
+  a passive braced tower solves the challenge. A wider foot is the key design choice: 0.70 m fails and 0.86 m succeeds.
+  Passive towers stay robust only up to a COM of about 0.66–0.70 m. Heavier tops start rocking against the lips in phase 1.
+- **Active balancing is not proven.** A position-servo ankle between a light foot and a heavy mast is too soft and falls within 1 s,
+  even with a zero command. The servo gain uses the lower-bound effective inertia, which the light foot dominates. With a 20 kg foot
+  it holds, but the COM drops to 0.46 m. A 60 cm threshold was tried: the passive reference still passed, but evolution went flat
+  (0.052 → 0.152), so the threshold went back to 50 cm.
+- Unverified: GA runs are luck-dependent here (seed 1 vs seed 2 differ by 2×). The rough-sea level has no reference.
