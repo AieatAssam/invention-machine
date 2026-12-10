@@ -126,6 +126,7 @@ export const transfer: ChallengeSpec = {
     baselineFitness: 0.214,
     targetFitness: 0.357,
     notes:
-      'Lab (nominal): 10 gens x 24 reached 0.250; 30 gens x 40 reached 0.357 with a motorised pusher (revolute arm plus sprung slider) that shoves the tote 3.07 m along, just short of platform B. Riding across intact needs the push to be timed to the moment the two platforms line up.',
+      'Lab (nominal): 10 gens x 24 reached 0.250; 30 gens x 40 reached 0.357 with a motorised pusher (revolute arm plus sprung slider) that shoves the tote 3.07 m along, just short of platform B. Riding across intact needs the push to be timed to the moment the two platforms line up. ' +
+      'Re-check (GA pop 32, seed 1, 40 gens): success from gen 17, champion 0.96 (tote rides 7.6 s, delivered intact).',
   },
 };

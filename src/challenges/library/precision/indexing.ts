@@ -112,6 +112,7 @@ export const indexing: ChallengeSpec = {
     baselineFitness: 0.061,
     targetFitness: 0.586,
     notes:
-      'Lab (nominal): 10 gens x 24 reached 0.153; 30 gens x 40 reached 0.586 (RMS lag 0.52 stations, all 8 stations, but locked on station only 15 % of the time) with a motorised arm that kicks one peg per turn (a crude star-wheel drive). Dwelling exactly on station needs a well-timed single-peg engagement or a sensed stop.',
+      'Lab (nominal): 10 gens x 24 reached 0.153; 30 gens x 40 reached 0.586 (RMS lag 0.52 stations, all 8 stations, but locked on station only 15 % of the time) with a motorised arm that kicks one peg per turn (a crude star-wheel drive). Dwelling exactly on station needs a well-timed single-peg engagement or a sensed stop. ' +
+      'Hand-built reference (precision/reference.test.ts, fitness 0.91, 7 of 8 variations solved): a crank on the upper bracket kicks one peg ~50° per turn and a damped, gravity-loaded frictionless detent pad pressing on the two left pegs snaps the turret onto the next station.',
   },
 };

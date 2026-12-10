@@ -3,7 +3,7 @@
   "id": "gap-bridge",
   "title": "Gap Bridge",
   "summary": "Span a 7 m gap — wider than any single part — with a pinned structure that carries a rolling 60 kg wheel and a dropped 150 kg block.",
-  "description": "Two cliffs are separated by a 7 m gap, wider than any part you may use can reach. Build a bridge from beams and plates joined only by pins and struts/cables (no welds, no motors), anchored to the four mounts on the two cliff edges (deck level and 2 m lower on the cliff faces). A chain of pinned parts is a mechanism: triangulate it into a truss, prop it from the lower anchors, or hang it. At t = 0.3 s a 60 kg wheel is released down a ramp and must cross to the far side; at t = 9 s a 150 kg block is dropped onto the span and must come to rest on the deck. A load that reaches the floor of the gap fails the design (penalty, no success). Scored on how far the wheel rolls near deck level, how high the block ends, how little the deck sags under the wheel, the peak joint force and the bridge mass (the last three only count once the wheel has crossed), plus small credit for a structure that is held up and reaches across the gap. Solved when the wheel ends on the far side, the block rests on the deck, no load touched the gap floor and no joint carried more than 20 kN.",
+  "description": "Two cliffs are separated by a 7 m gap, wider than any part you may use can reach. Build a bridge from beams and plates joined only by pins and struts/cables (no welds, no motors), anchored to the four mounts on the two cliff edges (deck level and 2 m lower on the cliff faces). A chain of pinned parts is a mechanism: triangulate it into a truss, prop it from the lower anchors, or hang it. At t = 0.3 s a 60 kg wheel is released down a ramp and must cross to the far side; at t = 9 s a 150 kg block is dropped onto the span and must come to rest on the deck. A load that reaches the floor of the gap fails the design (penalty, no success). Scored on how far the wheel rolls near deck level, how high the block ends, how little the deck sags under the wheel, the peak joint force and the bridge mass (the last three only count once the wheel has crossed), plus small credit for a structure that is held up and reaches across the gap. Solved when the wheel ends on the far side, the block rests on the deck, no load touched the gap floor, no joint carried more than 20 kN and the bridge weighs at most 30 kg.",
   "category": "civil",
   "tags": [
     "bridge",
@@ -706,7 +706,7 @@
       "label": "Bridge mass",
       "unit": "kg",
       "goal": "minimize",
-      "weight": 0.5,
+      "weight": 1,
       "expr": {
         "op": "if",
         "args": [
@@ -728,8 +728,8 @@
         ]
       },
       "normalize": {
-        "worst": 150,
-        "best": 15
+        "worst": 80,
+        "best": 20
       }
     }
   ],
@@ -779,6 +779,16 @@
             "name": "peakJointForce"
           },
           20000
+        ]
+      },
+      {
+        "op": "le",
+        "args": [
+          {
+            "op": "measure",
+            "name": "mass"
+          },
+          30
         ]
       }
     ]

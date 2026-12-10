@@ -3,7 +3,7 @@
   "id": "sprint",
   "title": "Sprint",
   "summary": "Travel as far to the right as possible across flat ground in 20 seconds.",
-  "description": "Build a self-propelled machine that crosses flat, firm ground. Score: how far the WHOLE machine advances — the smaller of the forward motion of its rearmost point and of its centre of mass — so throwing a part ahead or falling over forwards does not count. A small bonus rewards staying upright. Leaving the world or launching the machine into the air disqualifies it. Solved when the machine advances at least 10 m.",
+  "description": "Build a self-propelled machine that crosses flat, firm ground. Score: how far the WHOLE machine advances — the smaller of the forward motion of its rearmost point and of its centre of mass — so throwing a part ahead or falling over forwards does not count. A small bonus rewards staying upright. Leaving the world or launching the machine into the air disqualifies it. Solved when the machine advances at least 20 m (1 m/s on average).",
   "category": "locomotion",
   "tags": [
     "walking",
@@ -94,6 +94,21 @@
       },
       "pose": {
         "x": 12.5,
+        "y": 3,
+        "angle": 0
+      }
+    },
+    {
+      "id": "finish",
+      "label": "20 m (solved)",
+      "role": "checkpoint",
+      "shape": {
+        "type": "box",
+        "width": 0.5,
+        "height": 6
+      },
+      "pose": {
+        "x": 22.5,
         "y": 3,
         "angle": 0
       }
@@ -386,7 +401,7 @@
           }
         ]
       },
-      10
+      20
     ]
   },
   "penalties": [],
