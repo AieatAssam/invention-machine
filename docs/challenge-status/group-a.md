@@ -16,8 +16,8 @@ ms/eval is about 2-3x the unloaded figure. Columns:
   challenge in this group, so none is solved by doing nothing.
 - **ref**: a hand-built reference genome kept in a test (`references.test.ts` in the category directory) that proves
   the brief is solvable under the real physics stack.
-- Only seed 1 was run (no second seed): time ran out with the machine shared. Locomotion and part of handling got
-  quick 10-12 generation runs only; five locomotion and four handling challenges were not run (time).
+- Only seed 1 was run, except gap-bridge (seed 2, 50 gens): time ran out with the machine shared. Locomotion and
+  part of handling got quick 8-12 generation runs only; two handling challenges were not run (time).
 
 ## Results
 
@@ -26,7 +26,7 @@ ms/eval is about 2-3x the unloaded figure. Columns:
 | **seed** | | | | | | | |
 | sprint | SOLVED | 0.185 → 0.704 (592) | yes (4) | 91% | 229 | – | no change |
 | crate-lift | CLIMBING (weak) | 0.138 → 0.203 (592) | no | 81% | 284 | – | **unchanged** (see open issues). Champion touches the crate and raises it to 0.47 m; carry 0.09 |
-| gap-bridge | BROKEN → see note | before: 0.943 → 0.984, success at gen 0 | before: yes (0) | 88% | 215-334 | yes | Mount-aware generation builds a 40-45 kg pinned truss between the deck anchors at gen 0 that already carries both loads. **Changed:** success now also needs a ≤ 30 kg bridge, and the economy term is normalised over 80 → 20 kg with weight 1 (with 150 → 15 kg and weight 0.5, cutting 44 → 30 kg was worth < 0.01 fitness). With the 30 kg target and the old economy term: 0.943 → 0.984, no success in 20 gens. Rerun with the new economy term: see addendum. Ref: 26 kg king-post truss 0.964 (success, every variation); the same truss at 39 kg scores 0.93 but fails |
+| gap-bridge | CLIMBING (was BROKEN; ref) | before: 0.943 → 0.984, success at gen 0 | before: yes (0) | 88% | 215-334 | yes | Mount-aware generation builds a 40-45 kg pinned truss between the deck anchors at gen 0 that already carries both loads. **Changed:** success now also needs a ≤ 30 kg bridge, and the economy term is normalised over 80 → 20 kg with weight 1 (with 150 → 15 kg and weight 0.5, cutting 44 → 30 kg was worth < 0.01 fitness). With the 30 kg target and the old economy term: 0.943 → 0.984, no success in 20 gens. Rerun with the new economy term: seed 1, 20 gens 0.881 → 0.896 (champion 74 kg); seed 2, 50 gens (1432 evals) 0.521 → 0.885 (champion 141 kg). Neither succeeds: evolution keeps adding members rather than cutting them, so the 30 kg target is reference-proven only. Ref: 26 kg king-post truss 0.964 (success, every variation); the same truss at 39 kg scores 0.93 but fails |
 | **transmission** | | | | | | | |
 | trans-crank-lift | SOLVED | 0.074 → 0.938 (592) | yes (10) | 100% | 269 | yes | **Changed:** added an overhead beam pivot (0.45, 1.5) and raised the envelope top 1.7 → 2.0 m. Before: 0.002 → 0.805, no success. A direct crank → platform rod jams (the platform pin is 0.75 m to the side of the shaft), and the low frame pivot cannot raise the platform 0.6 m. Ref: crank + coupler + walking beam, 3 strokes, 0.73. The evolved champion turns the input only 2.9 rad: the platform load back-drives the torque-limited input, which re-lifts it. That is legal (the drive does the work) but degenerate |
 | trans-reciprocator | SOLVED | 0.831 → 1.000 (592) | yes (1) | 91% | 128 | – | The generator's crank + rod between two mounts nearly solves it at gen 0. Easy, but not maxed at gen 0. No change |
@@ -57,9 +57,9 @@ ms/eval is about 2-3x the unloaded figure. Columns:
 | handling-retrieve-alcove | CLIMBING (weak) | 0.065 → 0.092 (368, 12 gens) | no | 91% | 512 | – | no change (time) |
 | handling-sort-mass | not run | – | – | – | – | – | time |
 | handling-sort-size | not run | – | – | – | – | – | time |
-| handling-stack | not run | – | – | – | – | – | time |
-| handling-steady-hold | not run | – | – | – | – | – | time |
-| **locomotion** (10-gen quick runs) | | | | | | | |
+| handling-stack | CLIMBING | 0.016 → 0.059 (256, 8 gens) | no | 97% | 303 | – | no change; 8-gen quick run |
+| handling-steady-hold | CLIMBING | 0.014 → 0.055 (256, 8 gens) | no | 97% | 305 | – | no change; 8-gen quick run |
+| **locomotion** (8-10 gen quick runs) | | | | | | | |
 | loco-descent | CLIMBING | 0.102 → 0.215 (312) | no | 94% | 321 | – | no change |
 | loco-gaps | FLAT (short run) | 0.200 → 0.213 (312) | no | 94% | 275 | – | no change; 10 gens is too short to judge |
 | loco-limbo | CLIMBING | 0.321 → 0.466 (312) | no | 94% | 250 | – | no change |
@@ -69,7 +69,7 @@ ms/eval is about 2-3x the unloaded figure. Columns:
 | loco-slope | SOLVED | 0.645 → 1.000 (8 gens) | yes (2) | 91% | 283 | – | no change |
 | loco-stairs | CLIMBING | 0.061 → 0.132 (8 gens) | no | 94% | 237 | – | no change |
 | loco-stepping-stones | FLAT (short run) | 0.197 → 0.226 (8 gens) | no | 94% | 268 | – | no change; 8 gens is too short to judge |
-| loco-tunnel | not run | – | – | – | – | – | time |
+| loco-tunnel | CLIMBING | 0.076 → 0.194 (256, 8 gens) | no | 91% | 299 | – | no change; 8-gen quick run |
 
 ## Open issues
 
@@ -86,7 +86,38 @@ ms/eval is about 2-3x the unloaded figure. Columns:
    `tests/experiments/improvement.test.ts` pins GA-vs-random behaviour on this exact spec. Options for its owner:
    - a lifting eye or pallet on the crate (as done for irregular-lift);
    - moving the crate against the envelope and the platform closer, with the current brief kept as a level.
-3. **gap-bridge** needs the addendum rerun to confirm evolution now lightens the generation-0 truss below 30 kg.
-4. Not run (time): loco-slope, loco-stairs, loco-stepping-stones, loco-tunnel, handling-sort-mass,
-   handling-sort-size, handling-stack, handling-steady-hold. Locomotion and handling were only partly checked, with
-   10-12 generation runs and no second seed.
+3. **gap-bridge** is no longer trivially solved, but evolution does not reach the 30 kg target in 20 gens (seed 1) or
+   50 gens (seed 2): its champions get heavier (74 kg, 141 kg), because every extra member makes the deck stiffer. The
+   target stays at 30 kg (the reference king-post is 26 kg); a mass-aware mutation operator (drop a member / thin a
+   member) in src/genome would be the right fix, not a looser target. A 40 kg target would only just sit below the
+   generation-0 truss (43.6 kg).
+4. Not run (time): handling-sort-mass, handling-sort-size. Locomotion and part of handling were only checked with 8-12
+   generation runs.
+
+## Re-verification after the physics change
+
+After this table was first written, physics changed: welded parts are now one rigid compound body, and the
+speculative-contact sweep was fixed. All category and reference tests were rerun (all green, see below), and the
+tuned challenges were rerun (GA, 20 gens, pop 32, seed 1):
+
+| id | before | after the physics change |
+|---|---|---|
+| trans-crank-lift | 0.074 → 0.938, success gen 10 | 0.074 → 0.938, success gen 10 (identical) |
+| civil-off-centre-load | 0.163 → 0.973, success gen 4 | 0.163 → 0.937, success gen 13 |
+| trans-speed-up | 0.035 → 0.092 | 0.035 → **0.235** (champion: a linkage, ratio 1.25, not steady) |
+| trans-reduction | 0.154 → 0.325 | 0.154 → **0.640** (champion: linkage + wheel, ratio 0.213, accuracy 0.85, not steady) |
+| civil-impact-barrier | 0.281 → 0.786 | 0.281 → 0.786 (identical) |
+| civil-light-tower | 0.119 → 0.413 | 0.119 → 0.420 |
+| civil-deployable-bridge | 0.012 → 0.088 | 0.011 → 0.050 (still ≥ 2x gen 0; slowest eval in the group, 959 ms under load) |
+| handling-irregular-lift | 0.239 → 0.483 | 0.239 → 0.483 (identical) |
+| trans-linear-to-rotary | 0.036 → 0.975, success gen 8 | 0.036 → 1.000, success gen 17 |
+
+Classes are unchanged. trans-speed-up and trans-reduction climb further under the new physics, but by linkages, not
+friction wheels; the connectivity issue above still blocks the generator's own wheel-pair topology. Not rerun (time):
+trans-around-obstacle, sprint, crate-lift, civil-uneven-gap, gap-bridge. Their reference
+tests (where they have one) pass under the new physics.
+
+**Tests after the physics change:**
+- `npx vitest run src/challenges/library/locomotion src/challenges/library/handling src/challenges/library/civil
+  src/challenges/library/transmission src/challenges/seed`: 8 files, 134 tests passed.
+- The four `references.test.ts` files (transmission, civil, handling, seed): 11 tests passed.

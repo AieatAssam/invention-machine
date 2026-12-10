@@ -8,6 +8,7 @@ import type { Genome, PartGene, JointGene, MotorGene } from '../../../core';
 import { evaluateGenome } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
 import { roboObstacleCourse } from './obstacleCourse';
+import { roboSensorDocking } from './sensorDocking';
 import { roboShapeShifter } from './shapeShifter';
 
 const part = (p: Omit<PartGene, 'friction' | 'restitution' | 'density' | 'layer'> & Partial<PartGene>): PartGene =>
@@ -58,6 +59,27 @@ const BIG_WHEEL_CART: Genome = {
   lineage: { parents: [], generation: 0, operator: 'manual' },
 };
 
+/**
+ * Closed-loop docker: a small two-wheel cart with a forward distance ray (3 m range) on the front of its deck and a
+ * Schmitt trigger that drives while the ray reads > 0.1 (30 cm) and brakes to zero below it. It stops ~27 cm from
+ * the wall wherever the wall is, so it also passes the robust (all-variation) evaluation an open-loop timer cannot.
+ */
+const DOCKER: Genome = {
+  formatVersion: 1, id: 'ref-docker', gears: [],
+  parts: [
+    part({ id: 'ch', kind: 'plate', x: 0, y: 0, angle: 0, width: 1.0, height: 0.08, friction: 0.6 }),
+    part({ id: 'w0', kind: 'wheel', x: -0.35, y: 0, angle: 0, radius: 0.15, friction: 1.0, layer: 1 }),
+    part({ id: 'w1', kind: 'wheel', x: 0.35, y: 0, angle: 0, radius: 0.15, friction: 1.0, layer: 1 }),
+  ],
+  joints: [
+    { id: 'a0', kind: 'revolute', a: { part: 'ch' }, b: { part: 'w0' }, anchorA: { x: -0.35, y: 0 }, anchorB: { x: 0, y: 0 }, motor: motor('c', 40, 6) },
+    { id: 'a1', kind: 'revolute', a: { part: 'ch' }, b: { part: 'w1' }, anchorA: { x: 0.35, y: 0 }, anchorB: { x: 0, y: 0 }, motor: motor('c', 40, 6) },
+  ] as JointGene[],
+  sensors: [{ id: 'eye', kind: 'distance', part: 'ch', origin: { x: 0.5, y: 0 }, direction: 0, range: 3 }],
+  controllers: [{ id: 'c', kind: 'threshold', sensor: 'eye', threshold: 0.1, hysteresis: 0.005, low: 0, high: -1 }],
+  lineage: { parents: [], generation: 0, operator: 'manual' },
+};
+
 describe('robotics reference solutions', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -79,5 +101,17 @@ describe('robotics reference solutions', () => {
     const robust = evaluateGenome(realRuntimeDeps, roboObstacleCourse, BIG_WHEEL_CART, { seed: 1, variation: 'all' });
     expect(robust.score.success).toBe(true);
     expect(robust.fitnessWorst).toBeGreaterThan(0.85);
+  }, 120_000);
+
+  it('robo-sensor-docking: a distance ray + Schmitt trigger docks at ~27 cm wherever the wall stands', () => {
+    const nominal = evaluateGenome(realRuntimeDeps, roboSensorDocking, DOCKER, { seed: 1 });
+    expect(nominal.valid, JSON.stringify(nominal.integrity)).toBe(true);
+    expect(nominal.score.success).toBe(true);
+    expect(nominal.fitness).toBeGreaterThan(0.95);
+    const robust = evaluateGenome(realRuntimeDeps, roboSensorDocking, DOCKER, { seed: 1, variation: 'all' });
+    expect(robust.score.success).toBe(true);
+    expect(robust.fitnessWorst).toBeGreaterThan(0.95);
+    const tight = evaluateGenome(realRuntimeDeps, roboSensorDocking, DOCKER, { seed: 1, variation: 'all', difficulty: 'tight' });
+    expect(tight.score.success).toBe(true);
   }, 120_000);
 });

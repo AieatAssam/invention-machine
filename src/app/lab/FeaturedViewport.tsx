@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Frame, Individual, Replay, SceneDescription } from '@/core';
 import { sceneFromChallenge } from '@/viz';
+import { create } from 'zustand';
 import { Icon } from '../components/Icon';
 import { Segmented } from '../components/controls';
 import { fmtFit, fmtTime, shortId } from '../format';
@@ -58,6 +59,39 @@ interface Companion {
 
 const SEEK_INTERVAL_MS = 50;
 
+/**
+ * Playback clock readouts (time, energy) at ~10 Hz. Kept in a tiny store so only the readouts re-render
+ * while a replay plays — not the whole viewport with its toolbar (review M12).
+ */
+const useClock = create<{ time: number; energy: Float32Array | null }>(() => ({ time: 0, energy: null }));
+const setTime = (time: number) => useClock.setState({ time });
+const setEnergy = (energy: Float32Array | null) => useClock.setState({ energy });
+
+/** `t` in the title block ("settling" for the live pre-roll). */
+function ClockFact({ live }: { live: boolean }) {
+  const time = useClock((s) => s.time);
+  return <dd>{live && time < 0 ? 'settling' : fmtTime(time)}</dd>;
+}
+
+function Scrubber({ duration, disabled, onScrub }: { duration: number; disabled: boolean; onScrub: (t: number) => void }) {
+  const time = useClock((s) => s.time);
+  return (
+    <input className="range" type="range" min={0} max={duration || 1} step={0.01} value={Math.max(0, Math.min(time, duration || 1))} aria-label="Replay position (seconds)"
+      aria-valuetext={`${time.toFixed(2)} of ${duration.toFixed(1)} seconds`} disabled={disabled}
+      style={{ ['--pct' as string]: `${(Math.max(0, time) / (duration || 1)) * 100}%` }} onChange={(e) => onScrub(Number(e.target.value))} />
+  );
+}
+
+function ClockText({ live, duration }: { live: boolean; duration: number }) {
+  const time = useClock((s) => s.time);
+  const settling = live && time < 0;
+  return (
+    <span className="transport__time" title={settling ? 'The machine settles onto the ground before scored time starts at t = 0' : undefined}>
+      {settling ? `settling ${time.toFixed(2)}` : time.toFixed(2)} / {duration.toFixed(1)} s
+    </span>
+  );
+}
+
 export function FeaturedViewport() {
   const services = useServices();
   const featured = useLab(selectFeatured);
@@ -84,9 +118,8 @@ export function FeaturedViewport() {
   const userPlayed = useRef(false);
   const setPlaying = useCallback((v: boolean | ((p: boolean) => boolean)) => { userPlayed.current = true; setPlayingState(v); }, []);
   const [speed, setSpeed] = useState(1);
-  const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [energy, setEnergy] = useState<Float32Array | null>(null);
+  const hasEnergy = useClock((s) => s.energy !== null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [physicsNote, setPhysicsNote] = useState<string | null>(null);
@@ -241,7 +274,12 @@ export function FeaturedViewport() {
   }, [services, genomeId, challengeId, mode, viewing]);
 
   // Replay mode + Forces / Velocity / Contacts: re-simulate the candidate alongside the replay.
-  const physicsWanted = mode === 'replay' && !viewing && !!featured && PHYSICS_OVERLAYS.some((k) => overlays[k]);
+  // While evolution runs and the replay plays, the extra simulation would compete with the evaluation
+  // workers for the CPU (review M12): re-simulate when the replay is paused / scrubbed or the run is idle.
+  // (Velocities come from the recorded motion and joint forces from the recording meanwhile.)
+  const evolving = status === 'running' || status === 'starting';
+  const physicsDeferred = evolving && playing;
+  const physicsWanted = mode === 'replay' && !viewing && !!featured && !physicsDeferred && PHYSICS_OVERLAYS.some((k) => overlays[k]);
   useEffect(() => {
     if (!physicsWanted || !services || !featured || !challengeId) return;
     let cancelled = false;
@@ -358,8 +396,8 @@ export function FeaturedViewport() {
     ? `Viewport: ${name} with ${shown.genome.parts.length} parts and ${shown.genome.joints.length} joints, fitness ${fmtFit(res?.fitness)}, on ${challenge?.title ?? 'the challenge'}. Click parts to inspect them.`
     : challenge ? `Viewport: the ${challenge.title} challenge with no machine yet. Start an experiment to evolve one.` : 'Viewport: no challenge selected';
   const canSwitchView = !!rendererReady?.setViewMode && hasWebGL();
-  const showEnergy = subject && !!energy && (mobile ? energyOpenMobile : overlays.energy);
-  const settling = mode === 'live' && !viewing && time < 0;
+  const showEnergy = subject && hasEnergy && (mobile ? energyOpenMobile : overlays.energy);
+  const liveClock = mode === 'live' && !viewing;
   const effMode: Mode = viewing ? 'replay' : mode;
   const engineError = status === 'error';
 
@@ -372,7 +410,7 @@ export function FeaturedViewport() {
             <div><dt>Replay file</dt><dd>{file.name}</dd></div>
             <div className="hide-sm"><dt>Frames</dt><dd>{file.replay.frameCount}</dd></div>
             <div className="hide-sm"><dt>Seed</dt><dd>{file.replay.seed}</dd></div>
-            <div><dt>t</dt><dd>{fmtTime(time)}</dd></div>
+            <div><dt>t</dt><ClockFact live={false} /></div>
           </dl>
         ) : shown ? (
           <dl className="vp-head__facts">
@@ -380,7 +418,7 @@ export function FeaturedViewport() {
             <div><dt>Fitness</dt><dd>{fmtFit(res?.fitness)}</dd></div>
             <div className="hide-sm"><dt>Gen</dt><dd>{generation ?? '—'}</dd></div>
             <div className="hide-sm"><dt>Parts / joints</dt><dd>{shown.genome.parts.length} / {shown.genome.joints.length}</dd></div>
-            <div><dt>t</dt><dd>{settling ? 'settling' : fmtTime(time)}</dd></div>
+            <div><dt>t</dt><ClockFact live={liveClock} /></div>
             <div className="hide-sm"><dt>Source</dt><dd>{mode === 'live' ? 'live sim' : 'replay'}</dd></div>
           </dl>
         ) : (
@@ -471,7 +509,7 @@ export function FeaturedViewport() {
           </div>
         )}
       </div>
-      {showEnergy && energy && <EnergyStrip energy={energy} onClose={() => (mobile ? setEnergyOpenMobile(false) : setOverlay('energy', false))} />}
+      {showEnergy && <EnergyStrip onClose={() => (mobile ? setEnergyOpenMobile(false) : setOverlay('energy', false))} />}
       <div className="transport" role="toolbar" aria-label="Playback">
         <button type="button" className="btn btn--icon" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause playback (Space)' : 'Play (Space)'} disabled={!subject}>
           <Icon name={playing ? 'pause' : 'play'} />
@@ -479,12 +517,8 @@ export function FeaturedViewport() {
         <button type="button" className="btn btn--icon" onClick={() => void step()} aria-label="Step one frame (.)" disabled={!subject}><Icon name="step" /></button>
         <button type="button" className="btn btn--icon" onClick={restart} aria-label="Restart from t = 0" disabled={!subject}><Icon name="reset" /></button>
         <div className="transport__scrub">
-          <input className="range" type="range" min={0} max={duration || 1} step={0.01} value={Math.max(0, Math.min(time, duration || 1))} aria-label="Replay position (seconds)"
-            aria-valuetext={`${time.toFixed(2)} of ${duration.toFixed(1)} seconds`} disabled={effMode !== 'replay' || !subject}
-            style={{ ['--pct' as string]: `${(Math.max(0, time) / (duration || 1)) * 100}%` }} onChange={(e) => { setPlaying(false); scrub(Number(e.target.value)); }} />
-          <span className="transport__time" title={settling ? 'The machine settles onto the ground before scored time starts at t = 0' : undefined}>
-            {settling ? `settling ${time.toFixed(2)}` : time.toFixed(2)} / {duration.toFixed(1)} s
-          </span>
+          <Scrubber duration={duration} disabled={effMode !== 'replay' || !subject} onScrub={(t) => { setPlaying(false); scrub(t); }} />
+          <ClockText live={liveClock} duration={duration} />
         </div>
         <div className="transport__extras">
         <label className="transport__speed">
@@ -500,7 +534,7 @@ export function FeaturedViewport() {
         <div className="overlay-toggles" role="group" aria-label="Overlays">
           {OVERLAY_DEFS.map((o) => (
             <button key={o.key} type="button" className="btn btn--sm" aria-pressed={overlays[o.key]} onClick={() => setOverlay(o.key, !overlays[o.key])}
-              title={viewing && o.replayHint ? 'Not stored in replay files.' : effMode === 'replay' && o.replayHint ? (physicsNote ?? o.replayHint) : undefined}>
+              title={viewing && o.replayHint ? 'Not stored in replay files.' : effMode === 'replay' && o.replayHint ? (physicsNote ?? `${o.replayHint}${physicsDeferred ? ' While evolving, the re-simulation runs when you pause or scrub the replay.' : ''}`) : undefined}>
               <span className="dot" style={{ background: o.color }} aria-hidden="true" />{o.label}
             </button>
           ))}
@@ -512,7 +546,8 @@ export function FeaturedViewport() {
 }
 
 /** Compact energy instrument row docked below the drawing (never over it). */
-function EnergyStrip({ energy, onClose }: { energy: Float32Array; onClose: () => void }) {
+function EnergyStrip({ onClose }: { onClose: () => void }) {
+  const energy = useClock((s) => s.energy) ?? new Float32Array(5);
   const rows: [string, number, string, string][] = [
     ['Kinetic', energy[0] ?? 0, 'var(--cyan)', 'J'], ['Potential', energy[1] ?? 0, 'var(--ink-2)', 'J'], ['Elastic', energy[2] ?? 0, 'var(--magenta)', 'J'],
     ['Actuator work', energy[3] ?? 0, 'var(--amber)', 'J'], ['Power', energy[4] ?? 0, 'var(--amber)', 'W'],

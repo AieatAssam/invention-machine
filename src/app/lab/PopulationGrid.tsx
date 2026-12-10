@@ -38,8 +38,10 @@ function loadPreview(services: LabServices, ind: Individual, challengeId: string
 type Tile = { draw(phase: number): void };
 const tiles = new Set<Tile>();
 let tickerRaf = 0, tickerLast = 0, phase = 0;
+/** ~8 fps; ~4 fps while evolution runs, so decorative previews leave the main thread to the run (M12). */
+let tickerMs = 125;
 function tickerLoop(now: number) {
-  if (now - tickerLast > 125) { tickerLast = now; phase += 1; tiles.forEach((t) => t.draw(phase)); }
+  if (now - tickerLast > tickerMs) { tickerLast = now; phase += 1; tiles.forEach((t) => t.draw(phase)); }
   tickerRaf = tiles.size ? requestAnimationFrame(tickerLoop) : 0;
 }
 function addTile(t: Tile) { tiles.add(t); if (!tickerRaf) tickerRaf = requestAnimationFrame(tickerLoop); return () => { tiles.delete(t); }; }
@@ -56,6 +58,8 @@ export function PopulationGrid({ compact }: { compact?: boolean }) {
   const followBest = useLab((s) => s.followBest);
   const setFollowBest = useLab((s) => s.setFollowBest);
   const [filter, setFilter] = useState<'all' | 'valid' | 'pinned'>('all');
+  const evolving = useLab((s) => s.status === 'running');
+  useEffect(() => { tickerMs = evolving ? 250 : 125; }, [evolving]);
   const [limit, setLimit] = useState(compact ? 36 : 72);
 
   const list = useMemo(() => {
