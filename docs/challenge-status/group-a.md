@@ -244,3 +244,27 @@ tests (where they have one) pass under the new physics.
 - `npx vitest run src/challenges/library/locomotion src/challenges/library/handling src/challenges/library/civil
   src/challenges/library/transmission src/challenges/seed`: 8 files, 134 tests passed.
 - The four `references.test.ts` files (transmission, civil, handling, seed): 11 tests passed.
+
+## Part 3: handling and transmission reference solutions (2026-12-10)
+
+Hand-built references for the unproven transmission challenges, with real `evaluateGenome()` results:
+
+| id | reference | result (variation `'all'`, seed 1) |
+|---|---|---|
+| trans-twin-pistons | Crank-driven rigid lever (pivot on the beam-pivot mount), a 0.15 m crank welded to the input hub at −45° and a coupler, with two fixed-length rods from the lever ends (±0.48 m) to the piston pins. Anti-phase by construction. | success, fitness 1.0, strokes 7.33, amplitude 0.13 m per piston, phase error 0.021, 0 failed variations |
+| trans-reverser | Two equal friction wheels (r 0.355 m, 0.01 m interference), one welded to each hub, through `frictionDrive`. | success, fitness 0.99999, ratio −0.999992, mismatch 1.5e-5, 0 failed variations |
+
+Both are in `src/challenges/library/transmission/references.test.ts`. The category suite is green: 38 tests.
+
+The handling challenges are still unproven. `handling-irregular-lift` keeps its existing reference. Notes from the
+attempts this round (no spec change was made to any handling challenge):
+
+- **handling-sort-mass** (0.54): a passive gate must send heavy parcels into the near bin and carry light ones over
+  the reject zone. The reject zone is about 1.8 m wide and light parcels leave the chute at about 2–4 m/s, so a
+  flight alone cannot reach the light bin (needs about 4.6 m/s). A continuation ramp or a bridge plank is needed.
+  Not designed or tested.
+- **handling-steady-hold** (0.11), **handling-stack** (0.09), **handling-pick-place** (0.11),
+  **handling-retrieve-alcove** (0.10): each needs a grip or cradle on a position-servo arm. Not built.
+- **handling-platform-transfer** (0.13), **handling-pit-extract** (0.06): mobile machines. Not built.
+- **handling-steady-hold** and **handling-pick-place** have no free space under the item at the start (the item sits
+  flush on its support, bottom edge at the support's top), so the lift has to be a grip or a pinch, not a scoop.

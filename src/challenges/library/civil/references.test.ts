@@ -8,7 +8,8 @@ import { validateChallenge } from '../../../challenge';
 import { evaluateGenome, genomeContextFor } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
 import { beam, genome, member, pin, plate, weld } from '../transmission/refkit';
-import { civilDeployableBridge, civilLightTower, civilOffCentreLoad, civilUnevenGap } from './index';
+import type { JointGene } from '../../../core';
+import { civilDeployableBridge, civilImpactBarrier, civilLightTower, civilOffCentreLoad, civilUnevenGap } from './index';
 
 function check(spec: ChallengeSpec, g: Genome, variation: number | 'all' = 0, difficulty?: string) {
   const v = validateChallenge(spec);
@@ -76,6 +77,29 @@ function unevenBridge(): Genome {
   ]);
 }
 
+/**
+ * Crash cushion: a 0.9 m stroke ram (7 kg, polished face) slides on a short rail that is welded to a post on anchor C.
+ * The rail starts behind the ram face, so the boulder meets only the ram. A damped slide (c = 900 N·s/m, k = 200 N/m)
+ * takes the boulder's energy over the stroke, and the barrier stays anchored (the ram moves about 5 cm of COM shift).
+ */
+function cushionBarrier(): Genome {
+  const spawn = { x: 0.5, y: 0.7 }, D = 20, RY = 0.12, RT = 0.08, RW = 0.4, RH = 0.4, RAMX = -0.2, PX = 1.2, STROKE = 0.9;
+  const b = (x: number, y: number) => ({ x: x - spawn.x, y: y - spawn.y });
+  const rearX = RAMX + RW / 2 - 0.02, railLen = PX - rearX, railCX = (PX + rearX) / 2;
+  const post = beam('post', b(PX, 0.62).x, b(PX, 0.62).y, 1.0, 0.1, { angle: Math.PI / 2, density: D });
+  const rail = beam('rail', b(railCX, RY).x, b(railCX, RY).y, railLen, RT, { density: D });
+  const ram = plate('ram', b(RAMX, RY + RT / 2 + RH / 2).x, b(RAMX, RY + RT / 2 + RH / 2).y, RW, RH, { density: D, friction: 0.05, restitution: 0 });
+  const slide: JointGene = {
+    id: 'slide', kind: 'prismatic', a: { part: 'rail' }, b: { part: 'ram' }, anchorA: { x: rearX - railCX, y: RT / 2 }, anchorB: { x: RW / 2 - 0.02, y: -RH / 2 },
+    axis: { x: 1, y: 0 }, limits: [0, STROKE], stiffness: 200, damping: 900, restPosition: 0,
+  } as JointGene;
+  return genome([post, rail, ram], [
+    weld('post-base', 'mount:anchor-c', 'post', { x: 0, y: 0 }, { x: -0.5, y: 0 }),
+    weld('rail-post', 'post', 'rail', { x: -0.5, y: 0 }, { x: railLen / 2, y: 0 }),
+    slide,
+  ]);
+}
+
 describe('civil reference solutions', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -111,5 +135,11 @@ describe('civil reference solutions', () => {
     const r = check(civilUnevenGap, unevenBridge(), 'all');
     expect(r.score.success).toBe(true);
     expect(r.fitness).toBeGreaterThan(0.8);
+  }, 120_000);
+
+  it('civil-impact-barrier: a damped sliding ram on an anchored rail stops the 80 kg boulder before the vase on every variation', () => {
+    const r = check(civilImpactBarrier, cushionBarrier(), 'all');
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.85);
   }, 120_000);
 });

@@ -130,3 +130,19 @@ unchanged challenges got only 4 generations (144 evals) and FLAT/obstacle/balanc
 gen-0 behaviour, not final classes. Gen-0 bests are unchanged for most challenges; slow-release (0.321 → 0.168),
 self-righting (0.828 → 0.563), vibration (0.250 → 0.418) and store-spring (0.048 → 0.087) moved with the physics.
 Changed specs got a full 20-generation re-check.
+
+## Part 3: dexterity reference solutions (2026-12-10)
+
+- **dexterity-sliding-latch: proven by reference, spec changed.** The return spring (15 N/m, rest 0) is removed
+  (`stiffness: 0`), and the variation on `joints[slide].stiffness` is replaced by `joints[slide].load.viscous`
+  (1–3). Reason: the engine clamps joint coulomb load to `0.9·|v|/(inv·dt)`, which is zero at rest, so the claimed
+  9 N detent never held a stopped bolt. A spring returned every released bolt to 0, and nothing a machine can do
+  holds it at 0.4 m without touching it. Without the spring, a bolt that stops in the window stays there. The
+  do-nothing machine still fails. Reference: a position-servo pusher (prismatic on a rail from the floor mount,
+  signal 0.633 maps to 0.49 m of plate travel, then back to 0). `src/challenges/library/dexterity/reference.test.ts`
+  passes on all 4 variations: success, fitness above 0.9, bolt at 0.41 m, about 8 s latched and released.
+- **dexterity-turn-handle: unproven.** Two contact-only attempts failed. A single arm on the floor mount swept at
+  1–5 rad/s moved the crank only about 0.02 rad. A two-tip paddle centred on the mount never reached the knob. The
+  knob is about 0.61 m from the mount, and a tangential push at the knob's bottom gives clockwise torque, so the
+  contact has to be radial or on a passing wheel. Not solved.
+- Tests: `npx vitest run src/challenges/library/dexterity` — 2 files, **45 passed**.
