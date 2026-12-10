@@ -14,16 +14,18 @@ const lastPhase = timeWhere(and(balanced, ge(time, 12)));
 export const roboBalancePlatform = spec({
   id: 'robo-balance-platform',
   title: 'Ship Deck Balance',
-  summary: 'Stay standing — tall and upright — on a small platform that sways, heaves and then does both, faster.',
+  summary: 'Stay standing — tall and upright — on a small deck that sways, heaves and then swings diagonally.',
   description:
-    'A narrow 1.0 m kinematic platform hangs over a pit. It sways sideways (±0.3 m, 0.6 Hz, peak ~0.45 g), at t = 6 s switches to ' +
-    'heaving up and down (±0.12 m, 1.2 Hz), and at t = 12 s to a violent diagonal sway (±0.35 m, 0.85 Hz, ~1 g). The machine must stay on the deck with its ' +
-    'centre of mass held high (≥ 50 cm above the deck) and its main body upright. A flat pancake would be stable but scores ' +
-    'nothing, and a passive tall block on this narrow deck tips over at about 0.6 g, so it survives the first phase but not the last: the machine has to actively ' +
-    'balance — swinging a counter-mass, leaning into the motion or bracing against the deck lips. ' +
-    'Score: seconds balanced (on deck, COM ≥ 50 cm above it, uprightness ≥ 0.85), seconds steady (on deck, uprightness ≥ 0.7, COM ' +
-    'only ≥ 35 cm up — a stepping stone) and mean COM height while on deck. Solved when the machine is never off the deck and stays balanced for at least 14 of the 18 s, including at the very end. ' +
-    'Variations change the motion amplitudes and deck grip. Falling off the deck into the pit ends the run with fitness for ' +
+    'A narrow 1.0 m kinematic deck hangs over a pit. It has a rubber-coated surface and a 12 cm coaming (lip) on each side. It sways sideways ' +
+    '(±0.3 m, 0.6 Hz, peak ~0.45 g), at t = 6 s switches to heaving up and down (±0.12 m, 1.2 Hz, ~0.7 g), and at t = 12 s to a diagonal ' +
+    'sway (±0.25 m, 0.72 Hz, ~0.5 g). The machine must stay on the deck with its centre of mass held high (≥ 60 cm above the deck plate\'s centre ' +
+    'line) and its main (heaviest) body upright. A flat pancake is stable but scores nothing. A tall, narrow machine slides and tips over within seconds. ' +
+    'Ways to survive: brace a foot against both lips, carry the height on a light mast rather than a heavy top, or balance actively ' +
+    '(tilt, speed and joint-angle sensors feed neurons and servos). ' +
+    'Score: seconds balanced (on deck, COM ≥ 60 cm up, uprightness ≥ 0.85), seconds steady (on deck, uprightness ≥ 0.7, COM ' +
+    'only ≥ 40 cm up — a stepping stone) and mean COM height while on deck. Solved when the machine never leaves the deck, is balanced for at ' +
+    'least 14 of the 18 s, and is balanced for at least 5 of the 6 s of the last (diagonal) phase. ' +
+    'Variations change the three motion amplitudes and the deck grip. Falling off the deck into the pit ends the run with fitness for ' +
     'the time balanced so far; leaving the world disqualifies.',
   category: 'robotics',
   tags: ['balance', 'moving-platform', 'stabilisation', 'disturbance'],
