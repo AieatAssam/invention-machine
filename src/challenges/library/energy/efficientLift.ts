@@ -42,7 +42,7 @@ export const energyEfficientLift = define({
     { id: 'anchor-3', label: 'Anchor 3', on: 'ground', position: v(0.6, 0.06), allowedJoints: ['revolute', 'weld', 'prismatic'], capacity: 3 },
   ],
   build: {
-    spawn: pose(0.2, 1), envelope: { min: v(-1.4, 0), max: v(1.5, 2.2) },
+    spawn: pose(0.2, 1), envelope: { min: v(-1.4, 0.03), max: v(1.5, 2.2) },
     allowedParts: ['beam', 'plate', 'wheel', 'polygon', 'weight', 'cam'], allowedJoints: ['revolute', 'prismatic', 'weld', 'spring', 'distance'],
     allowedControllers: ['constant', 'oscillator', 'sequence'],
     allowMotors: true, allowSensors: false, allowGears: false,

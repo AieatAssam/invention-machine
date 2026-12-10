@@ -7,7 +7,7 @@
  *
  *   npx tsx scripts/experiments/aggregate.ts docs/experiments/main.runs.jsonl docs/experiments/main.json
  */
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { mannWhitneyU, mean, median, std } from '../../src/evolution';
 import { bestAt, operatorClass, readCells, type CellResult } from './lib';
@@ -50,7 +50,8 @@ export function summarize(cells: CellResult[]) {
         const cl = (classes[(k.crossover ? 'crossover+' : '') + k.cls] ??= { births: 0, improved: 0, topoChanged: 0, valid: 0 });
         for (const t of [o, cl]) { t.births += s.births; t.improved += s.improved; t.topoChanged += s.topoChanged; t.valid += s.valid; }
       }
-      const nG = Math.max(...rs.map((r) => r.gens.length));
+      // trajectories only over generations reached by every seed (no small-n tail)
+      const nG = Math.min(...rs.map((r) => r.gens.length));
       const traj = (f: (g: CellResult['gens'][number]) => number) => Array.from({ length: nG }, (_, i) => r4(mean(rs.filter((r) => r.gens[i]).map((r) => f(r.gens[i])))));
       const champs = rs.map((r) => r.champion).filter((c): c is NonNullable<typeof c> => !!c);
       algs[al] = {
@@ -125,6 +126,9 @@ export function aggregate(cells: CellResult[], outPath: string, command: string)
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const [jsonl, outPath] = process.argv.slice(2);
   const cells = [...readCells(jsonl).values()];
-  aggregate(cells, outPath, `npx tsx scripts/experiments/aggregate.ts ${jsonl} ${outPath}`);
+  // keep the original experiment command when re-aggregating an existing summary
+  let command = `npx tsx scripts/experiments/aggregate.ts ${jsonl} ${outPath}`;
+  if (existsSync(outPath)) { try { command = JSON.parse(readFileSync(outPath, 'utf8')).command ?? command; } catch { /* keep default */ } }
+  aggregate(cells, outPath, command);
   console.log(`wrote ${outPath} (${cells.length} cells)`);
 }

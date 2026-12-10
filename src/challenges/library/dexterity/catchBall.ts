@@ -23,9 +23,9 @@ export const catchBall: ChallengeSpec = {
   description:
     'At t = 0.5 s a launcher on the right lobs a 0.6 kg rubber ball toward the machine; the launch speed and angle vary ' +
     'between evaluation conditions. Build a catcher — a basket, a net, a damped arm — that stops the ball and holds it ' +
-    'inside the catch zone, off the floor. The ball is delicate: an impact delivering more than 2.5 N·s breaks it ' +
-    '(penalty, and a broken ball never counts as caught). Scored on the time the ball rests caught (weight 3), its final ' +
-    'distance from the catch zone (weight 1) and a shaping term for touching the ball at all (weight 0.5). Solved when ' +
+    'inside the catch zone, off the floor. The ball is delicate: an impact delivering more than 3.5 N·s breaks it ' +
+    '(penalty if the machine touched it, and a broken ball never counts as caught). Scored on the time the ball rests caught (weight 3), its final ' +
+    'distance from the catch zone (weight 0.5) and a shaping term for touching the ball at all (weight 0.5). Solved when ' +
     'the unbroken ball rests caught for 2 continuous seconds.',
   category: 'dexterity',
   tags: ['catching', 'moving-target', 'damping', 'fragile', 'events'],
@@ -41,14 +41,15 @@ export const catchBall: ChallengeSpec = {
   materials: pick(['concrete', 'steel', 'rubber']),
   terrain: [
     { id: 'floor', shape: { type: 'box', width: 11, height: 1 }, pose: { x: 0.5, y: -0.5, angle: 0 }, material: 'concrete' },
+    { id: 'backstop', label: 'Back wall', shape: { type: 'box', width: 0.3, height: 2.5 }, pose: { x: -3.2, y: 1.25, angle: 0 }, material: 'concrete' },
     { id: 'launcher', label: 'Launcher', shape: { type: 'box', width: 0.4, height: 0.48 }, pose: { x: 3.6, y: 0.24, angle: 0 }, material: 'steel' },
   ],
   objects: [
-    { id: 'ball', label: 'Ball (0.6 kg, delicate)', body: 'static', material: 'rubber', mass: 0.6, shapes: [{ type: 'circle', radius: 0.12 }], pose: { x: 3.6, y: 0.6, angle: 0 }, tags: ['ball'], fragile: { maxImpulse: 2.5 }, color: '#d04848' },
+    { id: 'ball', label: 'Ball (0.6 kg, delicate)', body: 'static', material: 'rubber', mass: 0.6, shapes: [{ type: 'circle', radius: 0.12 }], pose: { x: 3.6, y: 0.6, angle: 0 }, tags: ['ball'], fragile: { maxImpulse: 3.5 }, color: '#d04848' },
   ],
   joints: [],
   regions: [
-    { id: 'catch', label: 'Catch zone', role: 'target', shape: { type: 'box', width: 1.2, height: 0.8 }, pose: { x: 0.2, y: 1.0, angle: 0 } },
+    { id: 'catch', label: 'Catch zone', role: 'target', shape: { type: 'box', width: 1.2, height: 0.7 }, pose: { x: 0.4, y: 0.75, angle: 0 } },
   ],
   mounts: [
     { id: 'base', label: 'Floor mount', on: 'ground', position: { x: -0.3, y: 0.03 }, allowedJoints: ['revolute', 'weld', 'prismatic', 'spring'], capacity: 3 },
@@ -67,13 +68,13 @@ export const catchBall: ChallengeSpec = {
   simulation: { duration: 10, timestep: 1 / 120, settleTime: 0.5 },
   events: [
     { at: 0.5, type: 'releaseObject', object: 'ball' },
-    { at: 0.5, type: 'impulse', target: 'ball', impulse: { x: -2.4, y: 3.0 } },
+    { at: 0.5, type: 'impulse', target: 'ball', impulse: { x: -2.4, y: 1.9 } },
   ],
   variations: {
     count: 5,
     params: [
       { path: 'events[1].impulse.x', distribution: { type: 'uniform', min: -2.8, max: -2.0 } },
-      { path: 'events[1].impulse.y', distribution: { type: 'uniform', min: 2.6, max: 3.4 } },
+      { path: 'events[1].impulse.y', distribution: { type: 'uniform', min: 1.6, max: 2.3 } },
       { path: 'materials.rubber.restitution', distribution: { type: 'uniform', min: 0.3, max: 0.7 } },
     ],
   },
@@ -85,12 +86,12 @@ export const catchBall: ChallengeSpec = {
   },
   objectives: [
     { id: 'caught', label: 'Time caught', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [caught] }, normalize: { worst: 0, best: 7 } },
-    { id: 'gap', label: 'Final distance to catch zone', unit: 'm', goal: 'minimize', weight: 1, expr: { op: 'if', args: [inRegion('ball', 'catch'), 0, distTo('ball', 'catch')] }, normalize: { worst: 1.5, best: 0 } },
+    { id: 'gap', label: 'Final distance to catch zone', unit: 'm', goal: 'minimize', weight: 0.5, expr: { op: 'if', args: [inRegion('ball', 'catch'), 0, distTo('ball', 'catch')] }, normalize: { worst: 1.5, best: 0 } },
     { id: 'touch', label: 'Touched the ball (shaping)', goal: 'maximize', weight: 0.5, expr: num({ op: 'ever', args: [touching(obj('ball'), 'machine')] }), normalize: { worst: 0, best: 1 } },
   ],
   success: { op: 'heldFor', seconds: 2, args: [caught] },
   penalties: [
-    { id: 'broken', label: 'Ball broken', expr: num(broken('ball')), weight: 0.3 },
+    { id: 'broken', label: 'Ball broken after the machine touched it', expr: num(and(broken('ball'), { op: 'ever', args: [touching(obj('ball'), 'machine')] })), weight: 0.08 },
   ],
   disqualify: [
     { id: 'ball-lost', label: 'Ball left the world', when: { op: 'or', args: [{ op: 'lt', args: [{ op: 'posY', ref: obj('ball') }, -1] }, { op: 'lt', args: [{ op: 'posX', ref: obj('ball') }, -4.8] }, { op: 'gt', args: [{ op: 'posX', ref: obj('ball') }, 5.8] }] } },

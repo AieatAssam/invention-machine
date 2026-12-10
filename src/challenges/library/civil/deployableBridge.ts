@@ -19,7 +19,7 @@ export const civilDeployableBridge = define({
     'Motors (up to 3, energy budget 4 kJ) and springs are allowed. During the first 8 s it must unfold across the ' +
     '3 m gap to the right bank. At t = 8 s a 15 kg wheel is pushed from the far left and must roll over the bridge to ' +
     'the right bank. Scored on the wheel\'s progress (nothing if it ever drops into the gap), on how far the bridge ' +
-    'has reached at t = 7.5 s (a stepping stone), and on energy used. Solved when the wheel ends on the right bank.',
+    'has reached at t = 7.5 s while staying near deck level (a stepping stone; hanging into the gap does not count), and on energy used. Solved when the wheel ends on the right bank.',
   category: 'civil',
   tags: ['deployable', 'folding', 'bridge', 'mechanism'],
   difficulty: 4,
@@ -45,7 +45,7 @@ export const civilDeployableBridge = define({
     { id: 'hinge-back', label: 'Back anchor', on: 'ground', position: v(-1.15, 0.06), allowedJoints: ['revolute', 'weld', 'spring', 'prismatic'], capacity: 3 },
   ],
   build: {
-    spawn: pose(-0.6, 0.6), envelope: { min: v(-1.2, 0.0), max: v(0.05, 1.2) },
+    spawn: pose(-0.6, 0.6), envelope: { min: v(-1.2, 0.03), max: v(0.05, 1.2) },
     allowedParts: ['beam', 'plate', 'polygon', 'wheel', 'weight'], allowedJoints: ['revolute', 'prismatic', 'weld', 'spring', 'distance'],
     allowedControllers: ['constant', 'oscillator', 'sequence'],
     allowMotors: true, allowSensors: false, allowGears: false,
@@ -70,7 +70,7 @@ export const civilDeployableBridge = define({
   },
   objectives: [
     { id: 'crossing', label: 'Wheel progress', unit: 'm', goal: 'maximize', weight: 3, expr: min(progress, 10), normalize: { worst: 4.5, best: 9.5 } },
-    { id: 'deploy', label: 'Bridge reach at t = 7.5 s', unit: 'm', goal: 'maximize', weight: 1, expr: min(valueAt(7.5, m('maxX')), 3.5), normalize: { worst: 0, best: 3.2 } },
+    { id: 'deploy', label: 'Bridge reach at t = 7.5 s', unit: 'm', goal: 'maximize', weight: 1, expr: iff(gt(valueAt(7.5, m('minY')), -0.8), min(valueAt(7.5, m('maxX')), 3.5), 0), normalize: { worst: 0, best: 3.2 } },
     { id: 'energy', label: 'Actuator energy', unit: 'J', goal: 'minimize', weight: 0.3, expr: m('energyUsed'), normalize: { worst: 4000, best: 200 } },
   ],
   success: and(inRegion('object:roller', 'far-bank'), gt(posY('object:roller'), 0)),

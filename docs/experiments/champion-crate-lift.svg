@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="297mm" viewBox="0 0 420 297" font-family="'DejaVu Sans Mono', Menlo, Consolas, monospace" data-theme="light">
+<title>crate-lift — GA seed 1 champion (fitness 0.268) — mechanical diagram</title>
+<desc>Simulated planar invention - NOT a validated real-world design. Gears, springs, links, motors, sensors and controllers are idealised. See docs/FABRICATION.md.</desc>
+<defs>
+<marker id="im-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,1.5 L10,5 L0,8.5 z" fill="#1f5fa8"/></marker>
+<marker id="im-arrow-ideal" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,1.5 L10,5 L0,8.5 z" fill="#7b3fa0"/></marker>
+<pattern id="im-hatch" width="1.6" height="1.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="1.6" stroke="#1b1f24" stroke-width="0.25"/></pattern>
+</defs>
+<rect x="0" y="0" width="420" height="297" fill="#ffffff"/>
+<rect x="10" y="10" width="400" height="277" fill="none" stroke="#1b1f24" stroke-width="0.5"/>
+<g id="parts" stroke-linejoin="round">
+<path d="M225.77,148.859 L277.093,148.859 L277.093,140.854 L225.77,140.854 Z" fill="#dde6ef" fill-opacity="0.75" stroke="#1b1f24" stroke-width="0.35" data-part-id="p-a773639e" data-kind="beam" data-layer="0"/>
+<path d="M142.982,161.531 L248.361,79.262 L243.387,72.891 L138.008,155.159 Z" fill="#dde6ef" fill-opacity="0.75" stroke="#1b1f24" stroke-width="0.35" data-part-id="p-436516b5" data-kind="beam" data-layer="0"/>
+<path d="M148.459,149.931 L125.47,138.529 L121.913,145.7 L144.902,157.102 Z" fill="#dde6ef" fill-opacity="0.75" stroke="#1b1f24" stroke-width="0.35" data-part-id="p-54c9e8c0" data-kind="beam" data-layer="0"/>
+<path d="M258.471,150.182 L200.62,29.658 L193.333,33.155 L251.183,153.68 Z" fill="#efe5d4" fill-opacity="0.75" stroke="#1b1f24" stroke-width="0.35" stroke-dasharray="3 1.2" data-part-id="p-f4f11d6e" data-kind="beam" data-layer="1"/>
+<path d="M269.536,182.575 L273.146,180.619 L276.547,178.319 L279.706,175.696 L282.592,172.776 L285.179,169.587 L287.44,166.16 L289.355,162.528 L290.904,158.726 L292.074,154.79 L292.852,150.759 L293.231,146.67 L293.207,142.565 L292.781,138.481 L291.957,134.459 L290.743,130.537 L289.15,126.752 L287.194,123.142 L284.893,119.742 L282.271,116.583 L279.351,113.696 L276.162,111.11 L272.735,108.848 L269.103,106.934 L265.301,105.384 L250.544,100.387 L248.091,99.658 L245.577,99.173 L243.029,98.937 L240.469,98.951 L237.923,99.217 L235.416,99.73 L232.971,100.487 L230.612,101.48 L228.361,102.7 L226.241,104.134 L224.272,105.769 L222.472,107.59 L220.86,109.577 L219.45,111.714 L218.256,113.978 L217.29,116.348 L211.959,130.988 L210.789,134.923 L210.012,138.955 L209.632,143.043 L209.656,147.149 L210.082,151.232 L210.906,155.255 L212.12,159.177 L213.713,162.961 L215.669,166.571 L217.97,169.972 L220.593,173.131 L223.512,176.017 L226.701,178.604 L230.128,180.865 L233.76,182.78 L237.562,184.33 L241.498,185.499 L245.53,186.277 L249.618,186.656 L253.724,186.632 L257.807,186.207 L261.83,185.383 L265.752,184.168 Z" fill="#efe5d4" fill-opacity="0.75" stroke="#1b1f24" stroke-width="0.35" stroke-dasharray="3 1.2" data-part-id="p-18ea8ed0" data-kind="cam" data-layer="1"/>
+<path d="M188.085,127.345 L242.487,84.874 L236.518,77.228 L182.116,119.699 Z" fill="#efe5d4" fill-opacity="0.75" stroke="#1b1f24" stroke-width="0.35" stroke-dasharray="3 1.2" data-part-id="p-0876dfb7" data-kind="beam" data-layer="1"/>
+<path d="M113.702,179.263 L116.384,182.371 L119.358,185.202 L122.595,187.727 L126.065,189.923 L129.732,191.769 L133.563,193.246 L137.521,194.34 L141.566,195.041 L145.661,195.342 L149.765,195.241 L153.84,194.738 L157.846,193.837 L161.745,192.549 L165.498,190.884 L169.07,188.86 L172.426,186.495 L175.535,183.813 L178.365,180.839 L180.891,177.601 L183.087,174.132 L184.932,170.464 L186.409,166.633 L187.504,162.676 L188.205,158.631 L189.933,143.147 L190.121,140.594 L190.058,138.035 L189.744,135.495 L189.183,132.998 L188.379,130.567 L187.342,128.228 L186.08,126.001 L184.606,123.908 L182.933,121.971 L181.079,120.206 L179.061,118.632 L176.898,117.263 L174.612,116.112 L172.224,115.191 L169.757,114.509 L167.235,114.072 L151.794,111.992 L147.7,111.69 L143.595,111.792 L139.52,112.295 L135.514,113.196 L131.616,114.484 L127.862,116.149 L124.29,118.173 L120.934,120.538 L117.825,123.22 L114.995,126.194 L112.469,129.432 L110.273,132.901 L108.428,136.569 L106.951,140.4 L105.857,144.357 L105.155,148.402 L104.854,152.497 L104.956,156.602 L105.459,160.677 L106.359,164.682 L107.648,168.581 L109.312,172.334 L111.337,175.906 Z" fill="#efe5d4" fill-opacity="0.75" stroke="#1b1f24" stroke-width="0.35" stroke-dasharray="3 1.2" data-part-id="p-9ed91777" data-kind="cam" data-layer="1"/>
+<path d="M285.918,150.378 L173.549,113.421 L171.012,121.136 L283.38,158.093 Z" fill="#dfeedd" fill-opacity="0.75" stroke="#1b1f24" stroke-width="0.35" stroke-dasharray="5 1 1 1" data-part-id="p-e94359f4" data-kind="beam" data-layer="2"/>
+<path d="M292.392,153.205 L292.341,152.158 L292.187,151.12 L291.932,150.103 L291.579,149.116 L291.131,148.168 L290.592,147.269 L289.967,146.427 L289.263,145.65 L288.486,144.946 L287.644,144.321 L286.744,143.782 L285.797,143.334 L284.809,142.98 L283.792,142.726 L282.755,142.572 L281.708,142.52 L280.66,142.572 L279.623,142.726 L278.606,142.98 L277.619,143.334 L276.671,143.782 L275.772,144.321 L274.93,144.946 L274.153,145.65 L273.449,146.427 L272.824,147.269 L272.285,148.168 L271.837,149.116 L271.483,150.103 L271.229,151.12 L271.075,152.158 L271.023,153.205 L271.075,154.252 L271.229,155.289 L271.483,156.306 L271.837,157.294 L272.285,158.241 L272.824,159.141 L273.449,159.983 L274.153,160.76 L274.93,161.464 L275.772,162.089 L276.671,162.628 L277.619,163.076 L278.606,163.429 L279.623,163.684 L280.66,163.838 L281.708,163.889 L282.755,163.838 L283.792,163.684 L284.809,163.429 L285.797,163.076 L286.744,162.628 L287.644,162.089 L288.486,161.464 L289.263,160.76 L289.967,159.983 L290.592,159.141 L291.131,158.241 L291.579,157.294 L291.932,156.306 L292.187,155.289 L292.341,154.252 Z" fill="#dfeedd" fill-opacity="0.75" stroke="#1b1f24" stroke-width="0.35" stroke-dasharray="5 1 1 1" data-part-id="p-609250f4" data-kind="weight" data-layer="2"/>
+<path d="M234.712,98.816 L204.847,36.595 L196.102,40.792 L225.968,103.013 Z" fill="#dfeedd" fill-opacity="0.75" stroke="#1b1f24" stroke-width="0.35" stroke-dasharray="5 1 1 1" data-part-id="p-213d5107" data-kind="beam" data-layer="2"/>
+<path d="M299.146,145.929 L299.145,143.762 L298.931,141.606 L298.507,139.481 L297.877,137.408 L297.047,135.406 L296.025,133.496 L294.82,131.695 L293.445,130.021 L291.912,128.49 L290.236,127.116 L288.434,125.913 L286.522,124.893 L284.52,124.064 L282.446,123.437 L280.321,123.015 L278.165,122.804 L275.998,122.805 L273.842,123.018 L271.717,123.442 L269.644,124.072 L267.642,124.903 L265.732,125.925 L263.931,127.13 L262.257,128.505 L260.726,130.038 L259.352,131.714 L258.149,133.516 L257.129,135.427 L256.301,137.429 L255.673,139.503 L255.251,141.629 L255.04,143.785 L255.041,145.952 L255.255,148.108 L255.678,150.233 L256.308,152.306 L257.139,154.307 L258.161,156.218 L259.366,158.019 L260.741,159.693 L262.274,161.224 L263.95,162.598 L265.752,163.801 L267.663,164.821 L269.666,165.649 L271.739,166.277 L273.865,166.699 L276.021,166.91 L278.188,166.909 L280.344,166.695 L282.469,166.271 L284.542,165.641 L286.543,164.811 L288.454,163.789 L290.255,162.584 L291.929,161.208 L293.46,159.676 L294.834,158 L296.037,156.198 L297.057,154.286 L297.885,152.284 L298.513,150.21 L298.935,148.085 Z" fill="#eedfe9" fill-opacity="0.75" stroke="#1b1f24" stroke-width="0.35" stroke-dasharray="0.6 0.9" data-part-id="p-6731134c" data-kind="wheel" data-layer="3"/>
+</g>
+<g id="centre-marks" stroke="#b83232" stroke-width="0.18">
+<line x1="247.432" y1="144.857" x2="255.432" y2="144.857" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<line x1="251.432" y1="140.857" x2="251.432" y2="148.857" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<text x="252.632" y="148.057" font-size="2" fill="#6b7280" stroke="none" text-anchor="start" data-label-for="p-a773639e">p-a773639e</text>
+<line x1="273.098" y1="144.663" x2="281.088" y2="145.051" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<line x1="277.287" y1="140.861" x2="276.899" y2="148.852" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<text x="278.293" y="148.057" font-size="2" fill="#6b7280" stroke="none" text-anchor="start" data-label-for="p-6731134c">p-6731134c</text>
+<line x1="232.264" y1="137.007" x2="224.665" y2="134.508" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<line x1="227.215" y1="139.557" x2="229.714" y2="131.958" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<text x="229.665" y="138.957" font-size="2" fill="#6b7280" stroke="none" text-anchor="start" data-label-for="p-e94359f4">p-e94359f4</text>
+<line x1="279.037" y1="153.205" x2="284.379" y2="153.205" stroke-dasharray="1.603 0.5 0.4 0.5"/>
+<line x1="281.708" y1="150.534" x2="281.708" y2="155.876" stroke-dasharray="1.603 0.5 0.4 0.5"/>
+<text x="282.908" y="156.405" font-size="2" fill="#6b7280" stroke="none" text-anchor="start" data-label-for="p-609250f4">p-609250f4</text>
+<line x1="227.633" y1="95.275" x2="224.171" y2="88.062" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<line x1="222.296" y1="93.399" x2="229.508" y2="89.938" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<text x="227.102" y="94.869" font-size="2" fill="#6b7280" stroke="none" text-anchor="start" data-label-for="p-f4f11d6e">p-f4f11d6e</text>
+<line x1="253.162" y1="148.463" x2="249.701" y2="141.251" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<line x1="247.825" y1="146.588" x2="255.038" y2="143.126" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<text x="252.632" y="148.057" font-size="2" fill="#6b7280" stroke="none" text-anchor="start" data-label-for="p-18ea8ed0">p-18ea8ed0</text>
+<line x1="217.138" y1="73.41" x2="213.676" y2="66.198" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<line x1="211.801" y1="71.535" x2="219.013" y2="68.073" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<text x="216.607" y="73.004" font-size="2" fill="#6b7280" stroke="none" text-anchor="start" data-label-for="p-213d5107">p-213d5107</text>
+<line x1="209.148" y1="104.748" x2="215.454" y2="99.825" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<line x1="209.84" y1="99.133" x2="214.763" y2="105.439" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<text x="213.501" y="105.486" font-size="2" fill="#6b7280" stroke="none" text-anchor="start" data-label-for="p-0876dfb7">p-0876dfb7</text>
+<line x1="190.032" y1="119.672" x2="196.337" y2="114.749" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<line x1="190.723" y1="114.058" x2="195.646" y2="120.364" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<text x="194.384" y="120.411" font-size="2" fill="#6b7280" stroke="none" text-anchor="start" data-label-for="p-436516b5">p-436516b5</text>
+<line x1="143.527" y1="155.978" x2="149.833" y2="151.055" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<line x1="144.219" y1="150.364" x2="149.142" y2="156.669" stroke-dasharray="2.4 0.5 0.4 0.5"/>
+<text x="147.88" y="156.716" font-size="2" fill="#6b7280" stroke="none" text-anchor="start" data-label-for="p-9ed91777">p-9ed91777</text>
+<line x1="138.059" y1="149.241" x2="132.312" y2="146.39" stroke-dasharray="1.925 0.5 0.4 0.5"/>
+<line x1="133.76" y1="150.689" x2="136.611" y2="144.942" stroke-dasharray="1.925 0.5 0.4 0.5"/>
+<text x="136.386" y="151.015" font-size="2" fill="#6b7280" stroke="none" text-anchor="start" data-label-for="p-54c9e8c0">p-54c9e8c0</text>
+</g>
+<g id="joints">
+<g class="joint revolute" data-joint-id="j-5d70a6ba" data-kind="revolute"><circle cx="277.093" cy="144.857" r="1.5" fill="#ffffff" stroke="#1b1f24" stroke-width="0.35"/><circle cx="277.093" cy="144.857" r="0.45" fill="#1b1f24"/></g>
+<g class="motor idealised">
+<line x1="278.093" y1="143.857" x2="279.593" y2="142.357" stroke="#7b3fa0" stroke-width="0.2"/>
+<circle cx="281.293" cy="140.657" r="2.2" fill="#ffffff" stroke="#7b3fa0" stroke-width="0.35"/>
+<path d="M278.393,141.857 A3.1,3.1 0 0 1 282.493,137.757" fill="none" stroke="#7b3fa0" stroke-width="0.25" marker-end="url(#im-arrow-ideal)"/>
+<text x="281.293" y="141.557" font-size="2.6" text-anchor="middle" fill="#7b3fa0" font-weight="bold">M</text>
+<text x="284.293" y="140.157" font-size="1.7" fill="#7b3fa0" stroke="none" text-anchor="start">220 N·m / 8 rad/s</text>
+</g>
+<g class="joint revolute" data-joint-id="j-1287920b" data-kind="revolute"><circle cx="256.132" cy="144.857" r="1.5" fill="#ffffff" stroke="#1b1f24" stroke-width="0.35"/><circle cx="256.132" cy="144.857" r="0.45" fill="#1b1f24"/></g>
+<g class="joint weld" data-joint-id="j-02a9651d" data-kind="weld"><path d="M283.049,155.436 L286.249,155.436 L284.649,152.636 Z" fill="#1b1f24" stroke="none"/></g>
+<g class="joint weld" data-joint-id="j-f3cd8eea" data-kind="weld"><path d="M249.832,146.057 L253.032,146.057 L251.432,143.257 Z" fill="#1b1f24" stroke="none"/></g>
+<g class="joint revolute" data-joint-id="j-e79b4657" data-kind="revolute"><circle cx="251.432" cy="144.857" r="1.5" fill="#ffffff" stroke="#1b1f24" stroke-width="0.35"/><circle cx="251.432" cy="144.857" r="0.45" fill="#1b1f24"/></g>
+<g class="motor idealised">
+<line x1="252.432" y1="143.857" x2="253.932" y2="142.357" stroke="#7b3fa0" stroke-width="0.2"/>
+<circle cx="255.632" cy="140.657" r="2.2" fill="#ffffff" stroke="#7b3fa0" stroke-width="0.35"/>
+<path d="M252.732,141.857 A3.1,3.1 0 0 1 256.832,137.757" fill="none" stroke="#7b3fa0" stroke-width="0.25" marker-end="url(#im-arrow-ideal)"/>
+<text x="255.632" y="141.557" font-size="2.6" text-anchor="middle" fill="#7b3fa0" font-weight="bold">M</text>
+<text x="258.632" y="140.157" font-size="1.7" fill="#7b3fa0" stroke="none" text-anchor="start">206.7 N·m / 6 rad/s</text>
+</g>
+<g class="joint prismatic" data-joint-id="j-5d243bf4" data-kind="prismatic"><line x1="221.518" y1="82.536" x2="201.416" y2="40.656" stroke="#1b1f24" stroke-width="0.2" stroke-dasharray="2 0.6 0.4 0.6"/><line x1="222.6" y1="82.017" x2="220.437" y2="83.055" stroke="#1b1f24" stroke-width="0.3"/><line x1="202.498" y1="40.136" x2="200.335" y2="41.175" stroke="#1b1f24" stroke-width="0.3"/><rect x="212.807" y="68.504" width="5.2" height="2.6" fill="#ffffff" stroke="#1b1f24" stroke-width="0.35" transform="rotate(-115.64 215.407 69.804)"/></g>
+<g class="motor idealised">
+<line x1="216.407" y1="68.804" x2="217.907" y2="67.304" stroke="#7b3fa0" stroke-width="0.2"/>
+<rect x="217.407" y="63.404" width="4.4" height="4.4" fill="#ffffff" stroke="#7b3fa0" stroke-width="0.35"/>
+<line x1="217.007" y1="62.604" x2="222.207" y2="62.604" stroke="#7b3fa0" stroke-width="0.25" marker-start="url(#im-arrow-ideal)" marker-end="url(#im-arrow-ideal)"/>
+<text x="219.607" y="66.504" font-size="2.6" text-anchor="middle" fill="#7b3fa0" font-weight="bold">M</text>
+<text x="222.607" y="65.104" font-size="1.7" fill="#7b3fa0" stroke="none" text-anchor="start">239.6 N / 7.8 m/s</text>
+</g>
+<g class="joint weld" data-joint-id="j-06bf8f47" data-kind="weld"><path d="M145.08,154.716 L148.28,154.716 L146.68,151.916 Z" fill="#1b1f24" stroke="none"/></g>
+<g class="joint revolute" data-joint-id="j-66ad8c8e" data-kind="revolute"><circle cx="146.68" cy="153.516" r="1.5" fill="#ffffff" stroke="#1b1f24" stroke-width="0.35"/><circle cx="146.68" cy="153.516" r="0.45" fill="#1b1f24"/></g>
+<g class="motor idealised">
+<line x1="147.68" y1="152.516" x2="149.18" y2="151.016" stroke="#7b3fa0" stroke-width="0.2"/>
+<circle cx="150.88" cy="149.316" r="2.2" fill="#ffffff" stroke="#7b3fa0" stroke-width="0.35"/>
+<path d="M147.98,150.516 A3.1,3.1 0 0 1 152.08,146.416" fill="none" stroke="#7b3fa0" stroke-width="0.25" marker-end="url(#im-arrow-ideal)"/>
+<text x="150.88" y="150.216" font-size="2.6" text-anchor="middle" fill="#7b3fa0" font-weight="bold">M</text>
+<text x="153.88" y="148.816" font-size="1.7" fill="#7b3fa0" stroke="none" text-anchor="start">206.7 N·m / 6 rad/s</text>
+</g>
+<g class="joint prismatic" data-joint-id="j-db8bb2ff" data-kind="prismatic"><line x1="201.17" y1="110.977" x2="237.787" y2="82.39" stroke="#1b1f24" stroke-width="0.2" stroke-dasharray="2 0.6 0.4 0.6"/><line x1="201.908" y1="111.923" x2="200.431" y2="110.031" stroke="#1b1f24" stroke-width="0.3"/><line x1="238.525" y1="83.336" x2="237.048" y2="81.444" stroke="#1b1f24" stroke-width="0.3"/><rect x="209.701" y="100.986" width="5.2" height="2.6" fill="#ffffff" stroke="#1b1f24" stroke-width="0.35" transform="rotate(-37.979 212.301 102.286)"/></g>
+<g class="joint revolute" data-joint-id="j-6815f6f6" data-kind="revolute"><circle cx="225.902" cy="91.669" r="1.5" fill="#ffffff" stroke="#1b1f24" stroke-width="0.35"/><circle cx="225.902" cy="91.669" r="0.45" fill="#1b1f24"/></g>
+</g>
+<g id="gear-couplings">
+</g>
+<g id="sensors">
+</g>
+<g id="dimensions" stroke="#1f5fa8" fill="#1f5fa8">
+<line x1="299.146" y1="196.342" x2="299.146" y2="204.842" stroke-width="0.15"/>
+<line x1="104.854" y1="196.342" x2="104.854" y2="204.842" stroke-width="0.15"/>
+<line x1="299.146" y1="203.342" x2="104.854" y2="203.342" stroke-width="0.2" marker-start="url(#im-arrow)" marker-end="url(#im-arrow)" class="dimension"/>
+<text x="202" y="204.542" font-size="2.4" text-anchor="middle" dominant-baseline="middle" stroke="none" fill="#1f5fa8" transform="rotate(360 202 204.542)">1238</text>
+<line x1="300.146" y1="29.658" x2="308.646" y2="29.658" stroke-width="0.15"/>
+<line x1="300.146" y1="195.342" x2="308.646" y2="195.342" stroke-width="0.15"/>
+<line x1="307.146" y1="29.658" x2="307.146" y2="195.342" stroke-width="0.2" marker-start="url(#im-arrow)" marker-end="url(#im-arrow)" class="dimension"/>
+<text x="308.346" y="112.5" font-size="2.4" text-anchor="middle" dominant-baseline="middle" stroke="none" fill="#1f5fa8" transform="rotate(90 308.346 112.5)">1056</text>
+<line x1="250.282" y1="154.112" x2="246.676" y2="155.843" stroke-width="0.15"/>
+<line x1="192.432" y1="33.588" x2="188.826" y2="35.319" stroke-width="0.15"/>
+<line x1="248.028" y1="155.194" x2="190.178" y2="34.67" stroke-width="0.2" marker-start="url(#im-arrow)" marker-end="url(#im-arrow)" class="dimension"/>
+<text x="218.021" y="95.451" font-size="2.4" text-anchor="middle" dominant-baseline="middle" stroke="none" fill="#1f5fa8" transform="rotate(64.36 218.021 95.451)">L 852</text>
+<line x1="137.393" y1="154.371" x2="134.931" y2="151.218" stroke-width="0.15"/>
+<line x1="242.771" y1="72.103" x2="240.31" y2="68.95" stroke-width="0.15"/>
+<line x1="135.854" y1="152.401" x2="241.233" y2="70.132" stroke-width="0.2" marker-start="url(#im-arrow)" marker-end="url(#im-arrow)" class="dimension"/>
+<text x="187.805" y="110.32" font-size="2.4" text-anchor="middle" dominant-baseline="middle" stroke="none" fill="#1f5fa8" transform="rotate(-37.979 187.805 110.32)">L 852</text>
+<line x1="221.847" y1="174.441" x2="281.016" y2="115.273" stroke-width="0.18" marker-start="url(#im-arrow)" marker-end="url(#im-arrow)" class="dimension"/>
+<line x1="281.016" y1="115.273" x2="285.016" y2="111.273" stroke-width="0.15"/>
+<text x="285.516" y="111.073" font-size="2.2" fill="#1f5fa8" stroke="none" text-anchor="start">base Ø533 e=140 lobe R166</text>
+<line x1="117.096" y1="183.101" x2="176.264" y2="123.932" stroke-width="0.18" marker-start="url(#im-arrow)" marker-end="url(#im-arrow)" class="dimension"/>
+<line x1="176.264" y1="123.932" x2="180.264" y2="119.932" stroke-width="0.15"/>
+<text x="180.764" y="119.732" font-size="2.2" fill="#1f5fa8" stroke="none" text-anchor="start">base Ø533 e=140 lobe R166</text>
+<line x1="283.068" y1="159.043" x2="281.818" y2="162.843" stroke-width="0.15"/>
+<line x1="170.699" y1="122.086" x2="169.449" y2="125.886" stroke-width="0.15"/>
+<line x1="282.287" y1="161.418" x2="169.918" y2="124.461" stroke-width="0.2" marker-start="url(#im-arrow)" marker-end="url(#im-arrow)" class="dimension"/>
+<text x="225.728" y="144.08" font-size="2.4" text-anchor="middle" dominant-baseline="middle" stroke="none" fill="#1f5fa8" transform="rotate(18.205 225.728 144.08)">L 754</text>
+<line x1="225.066" y1="103.446" x2="221.46" y2="105.177" stroke-width="0.15"/>
+<line x1="195.201" y1="41.225" x2="191.595" y2="42.956" stroke-width="0.15"/>
+<line x1="222.812" y1="104.528" x2="192.947" y2="42.307" stroke-width="0.2" marker-start="url(#im-arrow)" marker-end="url(#im-arrow)" class="dimension"/>
+<text x="206.798" y="73.936" font-size="2.4" text-anchor="middle" dominant-baseline="middle" stroke="none" fill="#1f5fa8" transform="rotate(64.36 206.798 73.936)">L 440</text>
+<line x1="181.501" y1="118.911" x2="179.039" y2="115.758" stroke-width="0.15"/>
+<line x1="235.903" y1="76.44" x2="233.441" y2="73.287" stroke-width="0.15"/>
+<line x1="179.962" y1="116.94" x2="234.364" y2="74.469" stroke-width="0.2" marker-start="url(#im-arrow)" marker-end="url(#im-arrow)" class="dimension"/>
+<text x="206.425" y="94.759" font-size="2.4" text-anchor="middle" dominant-baseline="middle" stroke="none" fill="#1f5fa8" transform="rotate(-37.979 206.425 94.759)">L 440</text>
+<line x1="225.77" y1="139.854" x2="225.77" y2="135.854" stroke-width="0.15"/>
+<line x1="277.093" y1="139.854" x2="277.093" y2="135.854" stroke-width="0.15"/>
+<line x1="225.77" y1="137.354" x2="277.093" y2="137.354" stroke-width="0.2" marker-start="url(#im-arrow)" marker-end="url(#im-arrow)" class="dimension"/>
+<text x="251.432" y="136.154" font-size="2.4" text-anchor="middle" dominant-baseline="middle" stroke="none" fill="#1f5fa8" transform="rotate(0 251.432 136.154)">L 327</text>
+<line x1="261.481" y1="160.469" x2="292.705" y2="129.245" stroke-width="0.18" marker-start="url(#im-arrow)" marker-end="url(#im-arrow)" class="dimension"/>
+<line x1="292.705" y1="129.245" x2="296.705" y2="125.245" stroke-width="0.15"/>
+<text x="297.205" y="125.045" font-size="2.2" fill="#1f5fa8" stroke="none" text-anchor="start">Ø281</text>
+<line x1="144.457" y1="157.998" x2="142.68" y2="161.582" stroke-width="0.15"/>
+<line x1="121.468" y1="146.596" x2="119.691" y2="150.179" stroke-width="0.15"/>
+<line x1="143.346" y1="160.238" x2="120.358" y2="148.836" stroke-width="0.2" marker-start="url(#im-arrow)" marker-end="url(#im-arrow)" class="dimension"/>
+<text x="131.319" y="155.612" font-size="2.4" text-anchor="middle" dominant-baseline="middle" stroke="none" fill="#1f5fa8" transform="rotate(26.381 131.319 155.612)">L 164</text>
+<line x1="274.153" y1="160.76" x2="289.263" y2="145.65" stroke-width="0.18" marker-start="url(#im-arrow)" marker-end="url(#im-arrow)" class="dimension"/>
+<line x1="289.263" y1="145.65" x2="293.263" y2="141.65" stroke-width="0.15"/>
+<text x="293.763" y="141.45" font-size="2.2" fill="#1f5fa8" stroke="none" text-anchor="start">Ø136</text>
+</g>
+<g id="scale-bar">
+<rect x="20" y="18" width="7.847" height="1.6" fill="#1b1f24" stroke="#1b1f24" stroke-width="0.2"/>
+<rect x="27.847" y="18" width="7.847" height="1.6" fill="#ffffff" stroke="#1b1f24" stroke-width="0.2"/>
+<rect x="35.693" y="18" width="7.847" height="1.6" fill="#1b1f24" stroke="#1b1f24" stroke-width="0.2"/>
+<rect x="43.54" y="18" width="7.847" height="1.6" fill="#ffffff" stroke="#1b1f24" stroke-width="0.2"/>
+<text x="20" y="22.4" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="middle">0</text>
+<text x="35.693" y="22.4" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="middle">100</text>
+<text x="51.387" y="22.4" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="middle">200 mm</text>
+</g>
+<g id="legend">
+<rect x="10" y="229" width="218" height="58" fill="#f4f5f7" stroke="#1b1f24" stroke-width="0.35"/>
+<text x="13" y="234" font-size="2.8" fill="#1b1f24" stroke="none" text-anchor="start" font-weight="bold">LEGEND</text>
+<line x1="13" y1="238.2" x2="25" y2="238.2" stroke="#1b1f24" stroke-width="0.35"/>
+<text x="27" y="239" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">Layer 0 outline (solid)</text>
+<line x1="13" y1="243.8" x2="25" y2="243.8" stroke="#1b1f24" stroke-width="0.35" stroke-dasharray="3 1.2"/>
+<text x="27" y="244.6" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">Layer 1 outline (dashed)</text>
+<line x1="13" y1="249.4" x2="25" y2="249.4" stroke="#1b1f24" stroke-width="0.35" stroke-dasharray="5 1 1 1"/>
+<text x="27" y="250.2" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">Layer 2 outline (dash-dot)</text>
+<line x1="13" y1="255" x2="25" y2="255" stroke="#1b1f24" stroke-width="0.35" stroke-dasharray="0.6 0.9"/>
+<text x="27" y="255.8" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">Layer 3 outline (dotted)</text>
+<line x1="13" y1="260.6" x2="25" y2="260.6" stroke="#b83232" stroke-width="0.18" stroke-dasharray="2 0.5 0.4 0.5"/>
+<text x="27" y="261.4" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">Centre mark / centroid</text>
+<line x1="13" y1="266.2" x2="25" y2="266.2" stroke="#1f5fa8" stroke-width="0.2" marker-start="url(#im-arrow)" marker-end="url(#im-arrow)"/>
+<text x="27" y="267" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">Dimension (mm)</text>
+<line x1="13" y1="271.8" x2="25" y2="271.8" stroke="#1b1f24" stroke-width="0.45"/>
+<text x="27" y="272.6" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">PHYSICAL: rigid parts, pins, sliders, welds</text>
+<line x1="13" y1="277.4" x2="25" y2="277.4" stroke="#7b3fa0" stroke-width="0.45" stroke-dasharray="1.5 1"/>
+<text x="27" y="278.2" font-size="2.2" fill="#7b3fa0" stroke="none" text-anchor="start">IDEALISED: gear mesh, springs, links, motors, sensors</text>
+<circle cx="125" cy="238.2" r="1.5" fill="#ffffff" stroke="#1b1f24" stroke-width="0.35"/><circle cx="125" cy="238.2" r="0.45" fill="#1b1f24"/>
+<text x="130" y="239" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">Revolute pin</text>
+<rect x="122.4" y="243.8" width="5.2" height="2.6" transform="translate(0 -1.3)" fill="#ffffff" stroke="#1b1f24" stroke-width="0.35"/>
+<text x="130" y="244.6" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">Prismatic slider (axis + limits)</text>
+<path d="M123.4,249.4 l3.2,0 l-1.6,-2.8 z" transform="translate(0 1.2)" fill="#1b1f24"/>
+<text x="130" y="250.2" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">Weld</text>
+<polyline points="121,255 122,255" stroke="#7b3fa0" stroke-width="0.3"/><path d="M122,255 l1,-1.2 l1,2.4 l1,-2.4 l1,2.4 l1,-2.4 l1,1.2" transform="translate(0 0)" fill="none" stroke="#7b3fa0" stroke-width="0.3"/>
+<text x="130" y="255.8" font-size="2.2" fill="#7b3fa0" stroke="none" text-anchor="start">Spring-damper (massless)</text>
+<line x1="121" y1="260.6" x2="129" y2="260.6" stroke="#7b3fa0" stroke-width="0.3" stroke-dasharray="0.6 0.6"/>
+<text x="130" y="261.4" font-size="2.2" fill="#7b3fa0" stroke="none" text-anchor="start">Rope / massless link</text>
+<circle cx="125" cy="266.2" r="2" fill="#ffffff" stroke="#7b3fa0" stroke-width="0.35"/><text x="125" y="266.2" dy="0.9" font-size="2.4" text-anchor="middle" fill="#7b3fa0">M</text>
+<text x="130" y="267" font-size="2.2" fill="#7b3fa0" stroke="none" text-anchor="start">Motor (ideal torque/force source)</text>
+<path d="M125,271.8 m0,-1.6 l1.6,1.6 l-1.6,1.6 l-1.6,-1.6 z" fill="#ffffff" stroke="#7b3fa0" stroke-width="0.3"/>
+<text x="130" y="272.6" font-size="2.2" fill="#7b3fa0" stroke="none" text-anchor="start">Sensor C/D/A/T/V (noise-free)</text>
+<circle cx="125" cy="277.4" r="2.2" fill="none" stroke="#b07d10" stroke-width="0.3" stroke-dasharray="2 0.6 0.4 0.6"/>
+<text x="130" y="278.2" font-size="2.2" fill="#b07d10" stroke="none" text-anchor="start">Gear pitch circle (teeth not modelled)</text>
+</g>
+<g id="title-block">
+<rect x="232" y="229" width="178" height="58" fill="#f4f5f7" stroke="#1b1f24" stroke-width="0.5"/>
+<line x1="232" y1="237.8" x2="410" y2="237.8" stroke="#6b7280" stroke-width="0.15"/>
+<text x="234" y="236.4" font-size="1.9" fill="#6b7280" stroke="none" text-anchor="start">TITLE</text>
+<text x="262" y="236.4" font-size="2.8" fill="#1b1f24" stroke="none" text-anchor="start" font-weight="bold" class="title">crate-lift — GA seed 1 champion (fitness 0.268)</text>
+<line x1="232" y1="243.2" x2="410" y2="243.2" stroke="#6b7280" stroke-width="0.15"/>
+<text x="234" y="241.8" font-size="1.9" fill="#6b7280" stroke="none" text-anchor="start">GENOME ID</text>
+<text x="262" y="241.8" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">g1-4y</text>
+<line x1="232" y1="248.6" x2="410" y2="248.6" stroke="#6b7280" stroke-width="0.15"/>
+<text x="234" y="247.2" font-size="1.9" fill="#6b7280" stroke="none" text-anchor="start">MASS</text>
+<text x="262" y="247.2" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">145.5 kg (planar areal-density model)</text>
+<line x1="232" y1="254" x2="410" y2="254" stroke="#6b7280" stroke-width="0.15"/>
+<text x="234" y="252.6" font-size="1.9" fill="#6b7280" stroke="none" text-anchor="start">COMPONENTS</text>
+<text x="262" y="252.6" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">11 parts · 10 joints · 4 motors · 0 gears · 0 sensors</text>
+<line x1="232" y1="259.4" x2="410" y2="259.4" stroke="#6b7280" stroke-width="0.15"/>
+<text x="234" y="258" font-size="1.9" fill="#6b7280" stroke="none" text-anchor="start">LINEAGE</text>
+<text x="262" y="258" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">gen 14 · mutate:perturbController</text>
+<line x1="232" y1="264.8" x2="410" y2="264.8" stroke="#6b7280" stroke-width="0.15"/>
+<text x="234" y="263.4" font-size="1.9" fill="#6b7280" stroke="none" text-anchor="start">SCALE / UNITS</text>
+<text x="262" y="263.4" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">1:6.37 on paper · dimensions in mm</text>
+<line x1="232" y1="270.2" x2="410" y2="270.2" stroke="#6b7280" stroke-width="0.15"/>
+<text x="234" y="268.8" font-size="1.9" fill="#6b7280" stroke="none" text-anchor="start">DATE</text>
+<text x="262" y="268.8" font-size="2.2" fill="#1b1f24" stroke="none" text-anchor="start">2026-12-10</text>
+<text x="234" y="275.2" font-size="1.9" fill="#b83232" stroke="none" text-anchor="start" class="disclaimer">NOTE: Simulated planar invention - NOT a validated real-world design. Gears, springs, links,</text>
+<text x="234" y="277.8" font-size="1.9" fill="#b83232" stroke="none" text-anchor="start" class="disclaimer">motors, sensors and controllers are idealised. See docs/FABRICATION.md.</text>
+</g>
+</svg>

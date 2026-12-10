@@ -41,7 +41,7 @@ export const energyStoreSpring = define({
     { id: 'anchor-right', label: 'Right anchor', on: 'ground', position: v(0.5, 0.06), allowedJoints: ['revolute', 'weld', 'spring', 'prismatic'], capacity: 3 },
   ],
   build: {
-    spawn: pose(0.3, 0.8), envelope: { min: v(-1.2, 0), max: v(1.4, 1.8) },
+    spawn: pose(0.3, 0.8), envelope: { min: v(-1.2, 0.03), max: v(1.4, 1.8) },
     allowedParts: ['beam', 'plate', 'wheel', 'polygon', 'weight', 'cam'], allowedJoints: ['revolute', 'prismatic', 'weld', 'spring', 'distance'],
     allowedControllers: ['constant', 'oscillator', 'sequence'],
     allowMotors: true, allowSensors: false, allowGears: false,

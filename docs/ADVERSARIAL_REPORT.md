@@ -15,7 +15,7 @@ Every confirmed defect has a test written as `it.fails(...)`: it asserts the **c
 | Challenge import | `challenge-import.test.ts` | Hostile text (200 000-deep nesting, oversize, 5000 copied objects), packs (400 empty specs, fake `length`, duplicates), share links (300 MiB zip bomb, 300 truncation/bit-flip/injection mutations, 2 MiB fragment), variation-path abuse, difficulty merge-patch smuggling, colour/CSS payloads, out-of-range variation sampling, **"validator-accepted ⇒ safe to simulate"** fuzz (numeric-leaf corruption of seed specs → validate → evaluate), worst-case valid challenge resource measurements, nested tag aggregations, wall-clock limit enforcement. |
 | Decoders | `decoders.test.ts` | 600 replay / 400 snapshot / 400 genome-JSON / 300 lab-backup mutations (truncate, bit-flip, fill, random header with magic, header length lies), crafted containers with a 300 MiB DEFLATE bomb and declared sizes up to 4 GiB, hostile JSON inside valid containers, SVG export with script/handler payloads in name/title/date. |
 | Code-execution sinks | `static-sinks.test.ts` | Static scan of all shipped source for `dangerouslySetInnerHTML`, `innerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function`, string timers, dynamic `import(var)`, `javascript:`, `srcdoc`, `createContextualFragment`, DOMParser HTML; `href/src` bound to non-router data in React. |
-| Fitness loopholes per challenge | `library-loophole-{0,1}.test.ts`, `loophole-probes.ts` | Every `ChallengeSpec` exported under `src/challenges/{seed,library}` (auto-discovered with `import.meta.glob`, 57 at the time of writing, incl. files not yet in a barrel) gets 7 probes: empty machine, one 0.1 m part, one heavy block (max mass/area), a part flung by a max-torque/max-speed motor, small parts welded to every ground mount, a stack whose welds break at 1 N, and a plain motorised cart (baseline). Probes rejected by the validator are retried through `repair()`. A trivial probe must not succeed nor score > 0.6. |
+| Fitness loopholes per challenge | `library-loophole-{0,1}.test.ts`, `loophole-probes.ts` | Every `ChallengeSpec` exported under `src/challenges/{seed,library}` (auto-discovered with `import.meta.glob`, 70 at the time of writing (82 library files), incl. files not yet in a barrel) gets 7 probes: empty machine, one 0.1 m part, one heavy block (max mass/area), a part flung by a max-torque/max-speed motor, small parts welded to every ground mount, a stack whose welds break at 1 N, and a plain motorised cart (baseline). Probes rejected by the validator are retried through `repair()`. A trivial probe must not succeed nor score > 0.6. |
 
 All randomness is seeded (fast-check seeds, `Rng` seeds); the suite is deterministic.
 
@@ -32,7 +32,7 @@ All randomness is seeded (fast-check seeds, `Rng` seeds); the suite is determini
 | D7 | medium | `maxPower` overshoot ×1.94 with gear-coupled motors | `physics-exploits` › maxPower holds … geared multi-motor |
 | D8 | medium | Over-constrained linkage keeps gaining energy after motor cut-out | `physics-exploits` › over-constrained linkage |
 | D9 | medium | Backup import stores custom challenges unvalidated; editor helpers use them as-is | `decoders` › importSnapshot (as called by the Settings screen) |
-| D10 | medium | Library loopholes (impact barrier, passive walker, distributor, even pads) | `library-loopholes-*` (KNOWN_LOOPHOLES) |
+| D10 | medium | Library loopholes (impact barrier, balance platform, passive walker, distributor, even pads) | `library-loopholes-*` (KNOWN_LOOPHOLES) |
 | D11 | low | `energyBudget` overshoot up to +13.7 % | `physics-exploits` › energyUsed never exceeds energyBudget by more than 2 % |
 | D12 | low | Gap Bridge stiffness objective rewards blocking the roller | `physics-exploits` › blocking the roller |
 | D13 | low | Inconsistent gear loops accepted silently | `physics-exploits` › validator reports a kinematically inconsistent gear loop |
@@ -91,6 +91,7 @@ Two gears (0.45 m, 800 kg/m²) pinned to a free 1 m beam (350 kg/m²), gear rati
 | challenge | trick | result |
 |---|---|---|
 | `civil-impact-barrier` | one unanchored 60 kg block; a 3-block stack whose welds break at 1 N | **SUCCESS**, fitness 0.931 / 0.879 — the brief asks for a barrier "on the three ground anchors" but nothing requires anchoring or energy absorption |
+| `robo-balance-platform` | one passive 1.3 × 0.95 m block (max mass) | **SUCCESS**, fitness 0.916 — the brief says a tall machine "has to actively balance", but a wide block keeps its COM ≥ 45 cm above the deck and stays upright passively. Require a height/width aspect, a narrow footprint (envelope width / contact width), or COM height ≥ k × footprint |
 | `robo-passive-walker` | one 0.1 × 0.1 m plate | fitness **0.667**: the fixed 20 N·s start impulse launches a ~1 kg machine down the whole slope (distance objective maxed). Use a velocity kick or scale by mass / add `minMass` |
 | `auto-distributor` | three small static plates welded to the mounts | fitness **0.667** with no switching mechanism (balls bounce into bins) |
 | `civil-even-pads` | one heavy rigid block | fitness 0.665 (rigid-body load sharing, see D3) |

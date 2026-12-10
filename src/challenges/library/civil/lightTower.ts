@@ -37,7 +37,7 @@ export const civilLightTower = define({
     { id: 'base-right', label: 'Right anchor', on: 'ground', position: v(0.6, 0.06), allowedJoints: ['revolute', 'weld'], capacity: 2 },
   ],
   build: {
-    spawn: pose(0, 1.5), envelope: { min: v(-0.9, 0), max: v(0.9, 3.05) },
+    spawn: pose(0, 1.5), envelope: { min: v(-0.9, 0.03), max: v(0.9, 3.05) },
     allowedParts: ['beam', 'plate', 'polygon'], allowedJoints: ['revolute', 'weld', 'distance'], allowedControllers: [],
     allowMotors: false, allowSensors: false, allowGears: false,
     limits: { maxParts: 14, maxJoints: 22, maxMass: 60, maxMotors: 0, maxMotorTorque: 0, maxMotorSpeed: 0, maxMaterialArea: 2 },

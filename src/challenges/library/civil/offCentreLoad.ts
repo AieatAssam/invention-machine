@@ -42,7 +42,7 @@ export const civilOffCentreLoad = define({
     ...[-1.2, 0, 1.2].map((x, i) => ({ id: `ground-${i + 1}`, label: `Ground anchor ${i + 1}`, on: 'ground', position: v(x, 0.06), allowedJoints: ['revolute' as const, 'weld' as const], capacity: 2 })),
   ],
   build: {
-    spawn: pose(0, 0.6), envelope: { min: v(-1.6, 0), max: v(1.6, 1.23) },
+    spawn: pose(0, 0.6), envelope: { min: v(-1.6, 0.03), max: v(1.6, 1.23) },
     allowedParts: ['beam', 'plate', 'polygon'], allowedJoints: ['revolute', 'weld', 'distance', 'spring'], allowedControllers: [],
     allowMotors: false, allowSensors: false, allowGears: false,
     limits: { maxParts: 14, maxJoints: 22, maxMass: 60, maxMotors: 0, maxMotorTorque: 0, maxMotorSpeed: 0, maxSprings: 4, maxMaterialArea: 2 },

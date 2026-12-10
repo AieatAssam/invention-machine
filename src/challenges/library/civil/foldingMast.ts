@@ -42,7 +42,7 @@ export const civilFoldingMast = define({
     { id: 'base-right', label: 'Right base anchor', on: 'ground', position: v(0.35, 0.06), allowedJoints: ['revolute', 'weld', 'prismatic', 'spring'], capacity: 3 },
   ],
   build: {
-    spawn: pose(0, 0.45), envelope: { min: v(-0.8, 0), max: v(0.8, 0.9) },
+    spawn: pose(0, 0.45), envelope: { min: v(-0.8, 0.03), max: v(0.8, 0.9) },
     allowedParts: ['beam', 'plate', 'polygon', 'weight'], allowedJoints: ['revolute', 'prismatic', 'weld', 'spring', 'distance'],
     allowedControllers: ['constant', 'oscillator', 'sequence'],
     allowMotors: true, allowSensors: false, allowGears: false,

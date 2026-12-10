@@ -1,5 +1,5 @@
 import {
-  abs, always, and, box, define, gt, iff, lt, m, machineOutside, mats, maxOver, min, or, pose, posX, posY, std, sub, time, timeWhere, v,
+  abs, always, and, box, define, gt, iff, lt, m, machineOutside, mats, maxOver, meanOver, min, or, pose, posX, posY, std, sub, time, timeWhere, v,
 } from '../transmission/kit';
 
 const nx = posX('object:nacelle');
@@ -33,8 +33,8 @@ export const civilWindTower = define({
   description:
     'Four anchors sit on the ground. A 10 kg nacelle is released at 2.75 m just after the start. Your passive mast ' +
     '(no motors) must catch it — or weld onto its mounting plate — and keep it up while the wind blows at 8–12 m/s from ' +
-    'alternating sides and three sharp side pushes (120–180 N) hit the nacelle. Scored on the fraction of the run the ' +
-    'nacelle stays above 2.4 m, its horizontal sway (standard deviation of x; a fallen nacelle counts as 0.4 m) and peak ' +
+    'alternating sides and three sharp side pushes (120–180 N) hit the nacelle. Scored on the time the nacelle ' +
+    'stays above 2.4 m, its mean height, its horizontal sway (standard deviation of x; a fallen nacelle counts as 0.4 m) and peak ' +
     'drift, and the mast mass. Solved when the nacelle never drops below 2.4 m after t = 1 s, sways less than 2 cm ' +
     '(std) and the mast weighs at most 25 kg.',
   category: 'civil',
@@ -55,7 +55,7 @@ export const civilWindTower = define({
     { id: 'nacelle-plate', label: 'Nacelle mounting plate', on: 'nacelle', position: v(0, -0.15), allowedJoints: ['weld', 'revolute'], capacity: 2 },
   ],
   build: {
-    spawn: pose(0, 1.3), envelope: { min: v(-1.1, 0), max: v(1.1, 2.63) },
+    spawn: pose(0, 1.3), envelope: { min: v(-1.1, 0.03), max: v(1.1, 2.63) },
     allowedParts: ['beam', 'plate', 'polygon'], allowedJoints: ['revolute', 'weld', 'distance', 'spring'], allowedControllers: [],
     allowMotors: false, allowSensors: false, allowGears: false,
     limits: { maxParts: 14, maxJoints: 22, maxMass: 60, maxMotors: 0, maxMotorTorque: 0, maxMotorSpeed: 0, maxSprings: 4, maxMaterialArea: 2 },
@@ -77,6 +77,7 @@ export const civilWindTower = define({
     mass: { label: 'Mast mass', unit: 'kg', expr: m('mass') },
   },
   objectives: [
+    { id: 'height', label: 'Mean nacelle height', unit: 'm', goal: 'maximize', weight: 1.5, expr: meanOver(ny), normalize: { worst: 0.2, best: 2.6 } },
     { id: 'up', label: 'Time nacelle held up', unit: 's', goal: 'maximize', weight: 3, expr: timeWhere(up), normalize: { worst: 0, best: 11.5 } },
     { id: 'sway', label: 'Nacelle sway (std x)', unit: 'm', goal: 'minimize', weight: 1.5, expr: sway, normalize: { worst: 0.3, best: 0.005 } },
     { id: 'drift', label: 'Peak drift', unit: 'm', goal: 'minimize', weight: 0.5, expr: min(peakDrift, 1), normalize: { worst: 0.6, best: 0.01 } },

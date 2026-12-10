@@ -1,10 +1,11 @@
 import {
-  and, box, define, gt, iff, lt, m, machineOutside, mats, pose, posX, posY, tagCount, tagSum, v, or,
+  and, box, define, gt, iff, lt, m, machineOutside, mats, pose, posX, posY, tagCount, tagSum, v, or, ever,
 } from '../transmission/kit';
 
 const held = (ref: string) => and(gt(posY(ref), 0), lt(posX(ref), 4.5));
 /** Σ x of every test block still held above the deck line: reach-weighted load capacity. */
-const reachScore = tagSum('load', iff(held('$item'), posX('$item'), 0));
+const propped = ever(lt(m('minY'), -3.6));
+const reachScore = iff(propped, 0, tagSum('load', iff(held('$item'), posX('$item'), 0)));
 const heldCount = tagCount('load', held('$item'));
 
 /**
@@ -22,7 +23,7 @@ export const civilCantilever = define({
     't = 1.5 s four 6 kg test blocks drop from 1.6 m height at 0.8, 1.6, 2.4 and 3.2 m from the face. Build a passive ' +
     'cantilever (no motors) that catches and holds them. Each block still resting above deck level at the end scores ' +
     'its distance from the face (maximum 8 m in total), so reach matters as much as strength; mass is a secondary ' +
-    'objective once at least two blocks are held. Anything reaching down to the pit floor disqualifies. Solved when ' +
+    'objective once at least two blocks are held. Anything reaching down to the pit floor (propping, or parts falling off) zeroes the capacity score. Solved when ' +
     'all four blocks are held with a structure of at most 25 kg.',
   category: 'civil',
   tags: ['cantilever', 'reach', 'structure', 'passive'],
@@ -70,13 +71,12 @@ export const civilCantilever = define({
   },
   objectives: [
     { id: 'reach', label: 'Reach-weighted capacity', unit: 'm', goal: 'maximize', weight: 3, expr: reachScore, normalize: { worst: 0, best: 8 } },
-    { id: 'outreach', label: 'Structure outreach', unit: 'm', goal: 'maximize', weight: 0.5, expr: { op: 'min', args: [m('maxX'), 3.4] }, normalize: { worst: 0.3, best: 3.3 } },
+    { id: 'outreach', label: 'Structure outreach', unit: 'm', goal: 'maximize', weight: 0.5, expr: iff(propped, 0, { op: 'min', args: [m('maxX'), 3.4] }), normalize: { worst: 0.3, best: 3.3 } },
     { id: 'mass', label: 'Cantilever mass (when holding ≥ 2)', unit: 'kg', goal: 'minimize', weight: 1, expr: iff({ op: 'ge', args: [heldCount, 2] }, m('mass'), 60), normalize: { worst: 50, best: 6 } },
   ],
-  success: and({ op: 'ge', args: [heldCount, 4] }, lt(m('mass'), 25)),
+  success: and({ op: 'ge', args: [heldCount, 4] }, lt(m('mass'), 25), { op: 'not', args: [propped] }),
   penalties: [],
   disqualify: [
-    { id: 'propped', label: 'Structure reached the pit floor (propping)', when: lt(m('minY'), -3.6) },
     { id: 'out-of-bounds', label: 'Structure left the site', when: or(machineOutside(-2.5, -4.5, 6.5, 4.5)) },
   ],
   difficultyLevels: [
