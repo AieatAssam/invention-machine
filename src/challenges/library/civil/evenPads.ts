@@ -1,5 +1,5 @@
 import {
-  abs, add, and, angle, box, contactForce, define, div, gt, iff, lt, m, machineOutside, mats, max, meanOver, pose, posY, tagMax, tagMin, tagSum, time, v,
+  abs, add, and, angle, box, contactForce, define, div, gt, iff, lt, m, machineOutside, mats, max, meanOver, min, pose, posY, tagCount, tagMax, tagMin, tagSum, time, v,
 } from '../transmission/kit';
 
 const PAD_X = [-1.2, -0.4, 0.4, 1.2];
@@ -13,6 +13,8 @@ const padTotal = tagSum('pad', padForce);
 /** Share of the structure's ground reaction that goes through the pads (not the floor or pillar sides). */
 const padShare = meanOver(iff(lt(time(), 2.5), 0, div(padTotal, max(add(padTotal, contactForce('machine', 'terrain')), 1))));
 const slabUp = gt(slabY, 0.7);
+/** Partial credit: time-averaged fraction of the four pads carrying at least 100 N. */
+const padsLoaded = meanOver(iff(lt(time(), 2.5), 0, div(tagCount('pad', gt(padForce, 100)), 4)));
 
 /**
  * Distribute loads evenly: a 100 kg slab must be carried down to four support
@@ -30,7 +32,7 @@ export const civilEvenPads = define({
     'lowered onto your structure. Build a free-standing passive frame (no motors, no anchors) that carries the slab ' +
     'and spreads its weight equally over all four pads — not onto the floor or the pillar sides. A rigid frame rocks on ' +
     'two or three pads; you need load-equalising articulation (rocker beams / a whiffletree) or compliant legs. Scored on evenness — the time-average (from t = 2.5 s) of the ' +
-    'smallest pad reaction divided by the largest — on the share of the ground reaction that goes through the pads, on keeping the slab up, on ' +
+    'smallest pad reaction divided by the largest — on how many pads carry load (partial credit), on keeping the slab up (mean height), on ' +
     'keeping it level (frame mass is capped at 60 kg). Solved when the average evenness exceeds 0.55, the pad share 0.6, the slab stays above ' +
     '0.7 m and tilts less than 3°.',
   category: 'civil',
@@ -73,14 +75,15 @@ export const civilEvenPads = define({
     evenness: { label: 'Mean evenness (min/max pad force)', expr: meanOver(evenness) },
     padTotal: { label: 'Total pad reaction', unit: 'N', expr: padTotal },
     padShare: { label: 'Mean pad share of the ground reaction', expr: padShare },
+    loaded: { label: 'Mean fraction of pads loaded', expr: padsLoaded },
     slabY: { label: 'Slab height', unit: 'm', expr: slabY },
     tilt: { label: 'Slab tilt', unit: 'rad', expr: abs(angle('object:slab')) },
     mass: { label: 'Frame mass', unit: 'kg', expr: m('mass') },
   },
   objectives: [
     { id: 'evenness', label: 'Load evenness across pads', goal: 'maximize', weight: 4, expr: meanOver(evenness), normalize: { worst: 0, best: 0.7 } },
-    { id: 'share', label: 'Share of load carried by the pads', goal: 'maximize', weight: 1, expr: padShare, normalize: { worst: 0, best: 0.72 } },
-    { id: 'carried', label: 'Time slab carried above 0.7 m', unit: 's', goal: 'maximize', weight: 1, expr: { op: 'timeWhere', args: [slabUp] }, normalize: { worst: 0, best: 8.5 } },
+    { id: 'loaded', label: 'Pads carrying load (≥ 100 N, time-averaged)', goal: 'maximize', weight: 1, expr: padsLoaded, normalize: { worst: 0.15, best: 0.7 } },
+    { id: 'height', label: 'Mean slab height (from t = 2.5 s)', unit: 'm', goal: 'maximize', weight: 1, expr: meanOver(iff(lt(time(), 2.5), 1.0, min(slabY, 1.0))), normalize: { worst: 0.45, best: 0.95 } },
     { id: 'level', label: 'Slab tilt (while carried)', unit: 'rad', goal: 'minimize', weight: 1, expr: meanOver(iff(slabUp, abs(angle('object:slab')), 0.3)), normalize: { worst: 0.3, best: 0.01 } },
   ],
   success: and(gt(meanOver(evenness), 0.55), gt(padShare, 0.6), slabUp, lt(abs(angle('object:slab')), 0.05)),
@@ -89,9 +92,9 @@ export const civilEvenPads = define({
     { id: 'out-of-bounds', label: 'Structure left the site', when: machineOutside(-3.8, -2.5, 3.8, 3.8) },
   ],
   reference: {
-    baselineFitness: 0.186,
-    targetFitness: 0.204,
+    baselineFitness: 0.079,
+    targetFitness: 0.128,
     notes:
-      'challenge-lab 10x24: 0.186 -> 0.204. Redesigned against the rigid-block loophole: pad tops differ by up to 8 cm, so a rigid frame (heavy-block probe 0.43) rests on 2-3 pads (evenness ~0). Needs a whiffletree / rocker beams with point feet; difficulty 4.',
+      'challenge-lab 10x24: 0.079 -> 0.128 (mean slab height and loaded-pad count give the gradient; evenness still 0). Redesigned against the rigid-block loophole: pad tops differ by up to 8 cm, so a rigid frame rests on 2-3 pads (heavy-block probe 0.32, evenness ~0). Needs a whiffletree / rocker beams with point feet; a hand-built flat-footed two-rocker whiffletree reached evenness only ~0.18 because flat feet contact at pad edges. Difficulty 4; no success seen (30x40 run on the earlier scoring stayed flat at 0.186, which motivated the height/loaded partial-credit terms).',
   },
 });

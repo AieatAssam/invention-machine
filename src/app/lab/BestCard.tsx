@@ -20,7 +20,8 @@ export function BestCard() {
   const [saving, setSaving] = useState(false);
   const population = useLab((s) => s.report?.population);
   const champion = useLab((s) => (ind ? s.champions.get(ind.genome.id) ?? null : null));
-  const a = useMemo(() => (ind ? analyse(ind, spec, { population, champion }) : null), [ind, spec, population, champion]);
+  const runRobust = useLab((s) => s.runRobust);
+  const a = useMemo(() => (ind ? analyse(ind, spec, { population, champion, robustRun: runRobust }) : null), [ind, spec, population, champion, runRobust]);
 
   if (!ind || !a) return <p className="muted">No candidate yet. Start an experiment to see the best design, its score breakdown and why it works.</p>;
   const r = ind.result, ph = r.physical;
@@ -36,7 +37,10 @@ export function BestCard() {
           <div className="faint" style={{ fontSize: 'var(--fs-xs)' }}>fitness{r.fitnessWorst !== r.fitness && <> · worst case <span className="num">{fmtFit(r.fitnessWorst)}</span></>}</div>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {r.score.success ? <span className="badge badge--good"><Icon name="check" />Solved</span> : <span className="badge">Not solved</span>}
+          {r.score.success ? <span className="badge badge--good"><Icon name="check" />Solved{a.robust?.source === 'run' ? ' (all variations)' : ''}</span> : <span className="badge">Not solved</span>}
+          {a.robust?.memorised && (
+            <span className="badge badge--warn" role="status" title={a.robust.text}><Icon name="warn" />Memorised the nominal course</span>
+          )}
           {!r.valid && <span className="badge badge--bad"><Icon name="cross" />Invalid</span>}
           {r.score.disqualified && <span className="badge badge--bad">Disqualified</span>}
           {ind.species !== undefined && <span className="badge">Species {ind.species}</span>}
@@ -103,17 +107,22 @@ export function BestCard() {
         </ul>
       </div>
 
-      {a.robust && (
+      {a.robust ? (
         <div className="section">
-          <h3>Robustness check</h3>
+          <h3>Nominal vs robust</h3>
           <dl className="kv kv--3">
-            <div><dt>Nominal</dt><dd>{fmtFit(a.robust.nominal)}</dd></div>
-            <div><dt>Mean over variations</dt><dd>{fmtFit(a.robust.mean)}</dd></div>
-            <div><dt>Worst case</dt><dd style={{ color: a.robust.worst < a.robust.nominal - Math.max(0.05, Math.abs(a.robust.nominal) * 0.15) ? 'var(--amber)' : undefined }}>{fmtFit(a.robust.worst)}</dd></div>
+            <div><dt>Nominal course</dt><dd>{a.robust.nominal !== null ? fmtFit(a.robust.nominal) : 'checking…'}{a.robust.nominalSuccess !== null && <span className="faint"> · {a.robust.nominalSuccess ? 'solved' : 'not solved'}</span>}</dd></div>
+            <div><dt>Mean over {a.robust.variations || ''} variations</dt><dd>{fmtFit(a.robust.mean)}</dd></div>
+            <div><dt>Worst case</dt><dd style={{ color: a.robust.fragile || a.robust.memorised ? 'var(--amber)' : undefined }}>{fmtFit(a.robust.worst)}{a.robust.robustSuccess !== null && <span className="faint"> · {a.robust.robustSuccess ? 'all solved' : 'not all solved'}</span>}</dd></div>
           </dl>
-          <p className="faint" style={{ marginTop: 6, fontSize: 'var(--fs-sm)' }}>{a.robust.text}</p>
+          <p className={a.robust.memorised ? 'limiting' : 'faint'} style={{ marginTop: 6, fontSize: 'var(--fs-sm)' }}>{a.robust.text}</p>
         </div>
-      )}
+      ) : isBest && (spec?.variations.count ?? 0) > 1 && r.valid ? (
+        <div className="section">
+          <h3>Nominal vs robust</h3>
+          <p className="faint" style={{ fontSize: 'var(--fs-sm)' }}>This champion is being re-checked on all {spec!.variations.count} variations of the challenge…</p>
+        </div>
+      ) : null}
 
       <div className="section">
         <h3>Energy and work</h3>

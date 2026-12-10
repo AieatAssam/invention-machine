@@ -248,3 +248,6 @@
   .btn--icon { min-width: var(--tap, 44px); }
   .pop__pin { width: 44px; height: 44px; }
 }
+
+.robust-hint { margin-top: 4px; }
+.robust-hint[data-on='false'] strong { color: var(--amber); }

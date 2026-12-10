@@ -100,7 +100,14 @@ export interface Analysis {
   limiting: Contribution | null;
   limitingText: string | null;
   population: { size: number; rank: number; median: number; best: number } | null;
-  robust: { variations: number; mean: number; worst: number; nominal: number; text: string } | null;
+  /**
+   * Nominal vs robust (all variations). `nominal` is null while the nominal-only score of a robust run's
+   * champion is still being fetched. `memorised` = succeeds on the nominal course but not on every variation.
+   */
+  robust: {
+    variations: number; mean: number; worst: number; nominal: number | null; text: string;
+    nominalSuccess: boolean | null; robustSuccess: boolean | null; memorised: boolean; fragile: boolean; source: 'run' | 'recheck';
+  } | null;
   facts: PhysicalFact[];
   metrics: { id: string; label: string; unit?: string; value: number }[];
   findings: Finding[];
@@ -117,7 +124,7 @@ function median(xs: number[]): number {
 export function analyse(
   ind: Individual,
   spec: ChallengeSpec | null,
-  ctx: { population?: Individual[]; champion?: { result: EvalResult } | null } = {},
+  ctx: { population?: Individual[]; champion?: { result: EvalResult; nominal?: EvalResult } | null; robustRun?: boolean | null } = {},
 ): Analysis {
   const r = ind.result, s = r.score;
   const findings = explain(r, spec);
@@ -159,16 +166,28 @@ export function analyse(
   }
 
   let robust: Analysis['robust'] = null;
-  const ch = ctx.champion?.result;
-  if (ch && ch.genomeId === ind.genome.id) {
-    const variations = spec?.variations.count ?? 0;
-    const nominal = r.fitness;
-    const drop = nominal - ch.fitnessWorst;
-    const text = variations > 0
-      ? `Re-checked on ${variations} variation${variations > 1 ? 's' : ''} of the challenge: mean ${fmt(ch.fitness)}, worst case ${fmt(ch.fitnessWorst)} (nominal run ${fmt(nominal)}). ${drop > Math.max(0.05, Math.abs(nominal) * 0.15) ? 'It depends on the exact conditions — treat the nominal score with care.' : 'It holds up when conditions change.'}`
-      : `Re-checked: fitness ${fmt(ch.fitness)} (nominal run ${fmt(nominal)}). This challenge declares no variations.`;
-    robust = { variations, mean: ch.fitness, worst: ch.fitnessWorst, nominal, text };
+  const variations = spec?.variations.count ?? 0;
+  const champ = ctx.champion && ctx.champion.result.genomeId === ind.genome.id ? ctx.champion : null;
+  const mk = (source: 'run' | 'recheck', mean: number, worst: number, robustSuccess: boolean | null, nominal: number | null, nominalSuccess: boolean | null) => {
+    const memorised = nominalSuccess === true && robustSuccess === false;
+    const fragile = nominal !== null && nominal - worst > Math.max(0.05, Math.abs(nominal) * 0.15);
+    const nv = `${variations} variation${variations === 1 ? '' : 's'}`;
+    let text: string;
+    if (variations <= 0) text = `Re-checked: fitness ${fmt(mean)} (nominal run ${nominal !== null ? fmt(nominal) : '—'}). This challenge declares no variations.`;
+    else if (memorised) text = `Succeeds on the nominal course but not on all ${nv} (mean ${fmt(mean)}, worst ${fmt(worst)}${nominal !== null ? ` vs nominal ${fmt(nominal)}` : ''}). It has probably memorised the nominal layout — e.g. open-loop timing — instead of reacting to it. Keep robust evaluation on to evolve designs that generalise.`;
+    else if (nominal === null) text = `Scored over ${nv}: mean ${fmt(mean)}, worst case ${fmt(worst)}. ${champ ? 'Checking the nominal-only score…' : 'The nominal-only score is checked for each new champion.'}`;
+    else text = `${source === 'run' ? 'Scored' : 'Re-checked'} on ${nv}: mean ${fmt(mean)}, worst case ${fmt(worst)} (nominal run ${fmt(nominal)}). ${fragile ? 'It depends on the exact conditions — treat the nominal score with care.' : 'It holds up when conditions change.'}`;
+    return { variations, mean, worst, nominal, text, nominalSuccess, robustSuccess, memorised, fragile, source };
+  };
+  if (ctx.robustRun && variations > 1) {
+    // the run itself scored every candidate over all variations: its own result is the robust one
+    const nom = champ?.nominal ?? null;
+    robust = mk('run', r.fitness, r.fitnessWorst, r.score.success, nom ? nom.fitness : null, nom ? nom.score.success : null);
+  } else if (champ) {
+    const ch = champ.result;
+    robust = mk('recheck', ch.fitness, ch.fitnessWorst, variations > 0 ? ch.score.success : null, r.fitness, r.score.success);
   }
+  if (robust?.memorised) findings.unshift({ tone: 'bad', title: 'Memorised the nominal course', detail: `Solves the nominal layout but fails on at least one of ${variations} variations (worst case ${fmt(robust.worst)}).` });
 
   const ph = r.physical;
   const g = spec ? Math.hypot(spec.world.gravity.x, spec.world.gravity.y) : 9.81;

@@ -63,8 +63,8 @@ export const transSpeedUp = define({
   ],
   reference: {
     baselineFitness: 0.059,
-    targetFitness: 0.069,
+    targetFitness: 0.067,
     notes:
-      'challenge-lab 10x24: 0.059 -> 0.069 (ratio 0.37 of the 3:1 target). Gradient is weak: the step-up needs a linkage/friction drive that bridges the two shafts; documented as hard for gen-0.',
+      'challenge-lab 10x24 (final scoring): 0.059 -> 0.067 (ratio 0.36 of the 3:1 target). Ratio only counts once the input has turned 2 rad. Weak gradient: the step-up needs a linkage/friction drive that bridges the two shafts.',
   },
 });

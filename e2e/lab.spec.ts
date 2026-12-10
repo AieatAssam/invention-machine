@@ -39,6 +39,11 @@ async function startSprint(page: Page, population = 16) {
   await openPanel(page, 'Setup');
   await page.getByLabel('Population size').fill(String(population));
   await expect(page.getByLabel('Population size')).toHaveValue(String(population));
+  // Sprint has variations, so robust evaluation defaults on (×N simulations); these flows
+  // measure generation mechanics, so they run nominal-only to keep generations short.
+  const robust = page.getByRole('switch', { name: 'Robust evaluation' });
+  if ((await robust.getAttribute('aria-checked')) === 'true') await robust.click();
+  await expect(robust).toHaveAttribute('aria-checked', 'false');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(statusBox(page)).toHaveAttribute('data-status', 'running', { timeout: 20_000 });
 }
@@ -208,9 +213,29 @@ test.describe('lab flows (real engine)', () => {
     await expect(bar).toBeAttached({ timeout: 60_000 });
     await expect.poll(async () => Number(await bar.getAttribute('aria-valuenow')), { timeout: 60_000 }).toBeGreaterThan(0);
     expect(await bar.getAttribute('aria-valuetext')).toMatch(/of \d+/);
-    // the featured best plays with the camera following it
-    await waitForGeneration(page, 1);
     await expect(follow).toHaveAttribute('aria-pressed', 'true');
+    expectClean(issues);
+  });
+
+  test('robust evaluation defaults on for challenges with variations and shows its cost', async ({ page, issues }) => {
+    await page.goto('./');
+    await waitForBoot(page);
+    const select = page.getByLabel('Challenge', { exact: true });
+    await expect(select.locator('option[value="sprint"]')).toBeAttached({ timeout: 20_000 });
+    await select.selectOption('sprint');
+    await openPanel(page, 'Setup');
+    const robust = page.getByRole('switch', { name: 'Robust evaluation' });
+    await expect(robust).toHaveAttribute('aria-checked', 'true');
+    const hint = page.locator('.robust-hint');
+    await expect(hint).toContainText(/×\d+ simulations per candidate/);
+    await robust.click();
+    await expect(robust).toHaveAttribute('aria-checked', 'false');
+    await expect(hint).toContainText('memorise');
+    // the choice is remembered per challenge
+    const other = await select.locator('option').evaluateAll((os) => (os as HTMLOptionElement[]).map((o) => o.value).find((v) => v && v !== 'sprint'));
+    await select.selectOption(other!);
+    await select.selectOption('sprint');
+    await expect(robust).toHaveAttribute('aria-checked', 'false');
     expectClean(issues);
   });
 

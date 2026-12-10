@@ -27,7 +27,7 @@ export const ballCourse: ChallengeSpec = {
     'for 1 continuous second.',
   category: 'dexterity',
   tags: ['ball', 'obstacle-course', 'ramp', 'guiding', 'pegboard'],
-  difficulty: 3,
+  difficulty: 4,
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
@@ -105,5 +105,9 @@ export const ballCourse: ChallengeSpec = {
     { id: 'passive', label: 'Passive run (no motor)', patch: { build: { allowMotors: false, limits: { maxMotors: 0 } } } },
     { id: 'bouncy', label: 'Bouncy ball', patch: { materials: { rubber: { restitution: 0.8 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.068,
+    targetFitness: 0.296,
+    notes: 'GA 30 gen × 40: pinned deflectors catch the ball above the trap and send it over the wall (it gets past the cup), but it does not yet come to rest in the cup.',
+  },
 };

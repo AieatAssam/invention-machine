@@ -8,7 +8,7 @@ import { renderMarkdown } from './docs/markdown';
 import { analyse } from './lab/explain';
 import { featuredByCategory } from './lab/LabLanding';
 import { mockChallenges } from './services/mockServices';
-import { ancestorsOf } from './state/labStore';
+import { ancestorsOf, robustDefault, useLab } from './state/labStore';
 
 const result = (over: Partial<EvalResult> = {}): EvalResult => ({
   genomeId: 'g', challengeId: 'c', valid: true, integrity: [], fitness: 0.5, fitnessWorst: 0.5,
@@ -59,6 +59,39 @@ describe('analyse', () => {
     const champ = { result: { ...result(), genomeId: 'a', fitness: 0.4, fitnessWorst: 0.1 } };
     expect(analyse(me, null, { champion: champ }).robust).toMatchObject({ nominal: 0.5, worst: 0.1, mean: 0.4 });
     expect(analyse(ind('z', 0.5), null, { champion: champ }).robust).toBeNull();
+  });
+});
+
+describe('robust evaluation default and memorisation warning', () => {
+  const withVar = (id: string, count: number) => ({ ...mockChallenges()[0], id, variations: { count, params: [] } });
+  it('defaults robust on for challenges with more than one variation, remembering explicit choices', () => {
+    expect(robustDefault(withVar('a', 4))).toBe(true);
+    expect(robustDefault(withVar('b', 1))).toBe(false);
+    const st = useLab.getState();
+    st.resetRun();
+    st.setStatus('idle');
+    st.setChallenges([withVar('many', 4), withVar('none', 0)]);
+    st.setChallengeId('many');
+    expect(useLab.getState().robust).toBe(true);
+    useLab.getState().setRobustChoice(false);
+    useLab.getState().setChallengeId('none');
+    expect(useLab.getState().robust).toBe(false);
+    useLab.getState().setChallengeId('many');
+    expect(useLab.getState().robust).toBe(false); // the user's choice for this challenge sticks
+  });
+  it('flags a champion that solves the nominal course but not every variation', () => {
+    const spec = withVar('docking', 4);
+    const nominalWin = ind('a', 0.99, { score: { ...result().score, success: true } });
+    const recheck = { result: { ...result(), genomeId: 'a', fitness: 0.09, fitnessWorst: 0.01, score: { ...result().score, success: false } } };
+    const off = analyse(nominalWin, spec, { champion: recheck, robustRun: false }).robust!;
+    expect(off).toMatchObject({ nominal: 0.99, mean: 0.09, worst: 0.01, memorised: true, source: 'recheck' });
+    expect(analyse(nominalWin, spec, { champion: recheck }).findings[0].title).toBe('Memorised the nominal course');
+    // robust run: own result is the all-variation score; nominal arrives separately
+    const robustInd = ind('a', 0.09, { fitnessWorst: 0.01, score: { ...result().score, success: false } });
+    const pending = analyse(robustInd, spec, { champion: { result: robustInd.result }, robustRun: true }).robust!;
+    expect(pending).toMatchObject({ nominal: null, mean: 0.09, source: 'run', memorised: false });
+    const nominal = { ...result(), genomeId: 'a', fitness: 0.99, score: { ...result().score, success: true } };
+    expect(analyse(robustInd, spec, { champion: { result: robustInd.result, nominal }, robustRun: true }).robust).toMatchObject({ nominal: 0.99, memorised: true });
   });
 });
 

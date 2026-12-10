@@ -134,8 +134,8 @@ export const counter: ChallengeSpec = {
   ],
   reference: {
     baselineFitness: 0.062,
-    targetFitness: 0.162,
+    targetFitness: 0.317,
     notes:
-      'Lab (nominal, 10 gens x 24): passive only. Blocking all tokens is punished by the LATE term; champions are deflector ramps that steer each falling token onto a dial pin so the dial steps 60 degrees per token.',
+      'Lab (nominal, passive): 10 gens x 24 reached 0.162; 30 gens x 40 reached 0.317 (final reading error 5.4 rad is still large) with a linkage of deflector beams and a sprung slider that steers tokens onto the dial pins. Blocking all tokens is punished by the LATE term; a clean one-pin-per-token escapement is the intended answer.',
   },
 };

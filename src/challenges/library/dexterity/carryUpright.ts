@@ -18,7 +18,7 @@ export const carryUpright: ChallengeSpec = {
   title: 'Keep It Upright',
   summary: 'Move a tall, slender bottle 2.8 m across the floor without ever tipping it past 0.5 rad.',
   description:
-    'A 2 kg bottle, 0.9 m tall with a 0.16 m wide base and a slender 0.08 m neck, stands on the floor in front of a free-roaming machine (no anchors). ' +
+    'A 2 kg bottle, 0.9 m tall with a 0.2 m wide base and a slender 0.1 m neck, stands on the floor in front of a free-roaming machine (no anchors). ' +
     'Move it into the target zone 2.8 m away (push low, or carry it) and leave it standing there. If its tilt ever exceeds 0.5 rad it counts as ' +
     'toppled: the progress score drops to zero for the rest of the run and a penalty applies. Scored on how close the ' +
     'never-toppled bottle ends to the target centre (weight 3; overshooting counts against it) and the time it stands still and upright (tilt < 0.15 rad) in the target ' +
@@ -40,7 +40,7 @@ export const carryUpright: ChallengeSpec = {
     { id: 'floor', shape: { type: 'box', width: 13, height: 1 }, pose: { x: 1.5, y: -0.5, angle: 0 }, material: 'concrete' },
   ],
   objects: [
-    { id: 'bottle', label: 'Bottle (2 kg, 0.9 m)', body: 'dynamic', material: 'glass', mass: 2, shapes: [{ type: 'box', width: 0.16, height: 0.2, offset: { x: 0, y: -0.35, angle: 0 } }, { type: 'box', width: 0.08, height: 0.7, offset: { x: 0, y: 0.1, angle: 0 } }], pose: { x: 1.0, y: 0.45, angle: 0 }, tags: ['cargo'] },
+    { id: 'bottle', label: 'Bottle (2 kg, 0.9 m)', body: 'dynamic', material: 'glass', mass: 2, shapes: [{ type: 'box', width: 0.2, height: 0.24, offset: { x: 0, y: -0.33, angle: 0 } }, { type: 'box', width: 0.1, height: 0.66, offset: { x: 0, y: 0.12, angle: 0 } }], pose: { x: 1.0, y: 0.45, angle: 0 }, tags: ['cargo'] },
   ],
   joints: [],
   regions: [
@@ -93,7 +93,11 @@ export const carryUpright: ChallengeSpec = {
   difficultyLevels: [
     { id: 'slick', label: 'Slick floor (friction 0.35)', patch: { materials: { concrete: { friction: 0.35 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.041,
+    targetFitness: 0.240,
+    notes: 'GA 12 gen × 24: a low pusher drives the bottle by its base ~1.9 m with peak tilt 0.2 rad. Earlier tunings: a 0.12 m-wide bottle was never moved without toppling (no gradient); a clamped distance score let random machines shove it past the target, so the score is now closeness to the target centre.',
+  },
 };
 
 function not_(e: Expr): Expr { return { op: 'not', args: [e] }; }

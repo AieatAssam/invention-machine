@@ -69,8 +69,8 @@ export const energySlowRelease = define({
   ],
   reference: {
     baselineFitness: 0.0,
-    targetFitness: 0.134,
+    targetFitness: 0.319,
     notes:
-      'challenge-lab 10x24: 0.000 -> 0.134 (escapement streak 2.3 s). Difficulty 4; see 30x40 run in the final report.',
+      'challenge-lab 30 gens x 40: 0.000 -> 0.319 (escapement streak 6.4 s, carriage distance 0.32 m); 10x24: 0 -> 0.134. Preload above 40 J disqualifies. No success.',
   },
 });

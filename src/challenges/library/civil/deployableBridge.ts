@@ -86,6 +86,6 @@ export const civilDeployableBridge = define({
     baselineFitness: 0.083,
     targetFitness: 0.096,
     notes:
-      'challenge-lab 10x24: 0.083 -> 0.096 (deploy objective improving, no crossing). Difficulty 4; see 30x40 run in the final report.',
+      'challenge-lab 30 gens x 40: 0.083 -> 0.095 (bridge reaches ~0.35 m past the edge at t = 7.5 s; the wheel never crosses). Honest difficulty 4: needs a motor-driven folding span of >= 3 m from a 1.2 m box.',
   },
 });

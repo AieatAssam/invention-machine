@@ -63,9 +63,9 @@ export const transReduction = define({
     { id: 'slippery', label: 'Slippery parts (friction capped by low-mass budget)', patch: { build: { limits: { maxMass: 8 } } } },
   ],
   reference: {
-    baselineFitness: 0.133,
-    targetFitness: 0.226,
+    baselineFitness: 0.144,
+    targetFitness: 0.258,
     notes:
-      'challenge-lab 10x24: 0.133 -> 0.226 (accuracy 0.30 of the 1:4 target); 96% valid. See 30x40 run in the final report.',
+      'challenge-lab 30 gens x 40: 0.144 -> 0.258 (accuracy 0.34 of the 1:4 target, output speed still unsteady); 93% valid. 10x24: 0.133 -> 0.226. No success.',
   },
 });

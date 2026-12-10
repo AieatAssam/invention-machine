@@ -84,7 +84,7 @@ function setup(H: number, PLATFORM_X: number, mass: number) {
 }
 
 /** Default level: sized so evolution from scratch can reach the deck. */
-const DEFAULT = setup(0.6, 6.2, 15);
+const DEFAULT = setup(0.7, 6.8, 20);
 /** The original brief, kept as a difficulty level. */
 const TALL = setup(1.5, 7.2, 40);
 

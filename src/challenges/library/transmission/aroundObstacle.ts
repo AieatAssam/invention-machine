@@ -79,9 +79,9 @@ export const transAroundObstacle = define({
     ] } },
   ],
   reference: {
-    baselineFitness: 0.175,
-    targetFitness: 0.233,
+    baselineFitness: 0.132,
+    targetFitness: 0.217,
     notes:
-      'challenge-lab 10x24: 0.175 -> 0.233; 58% valid (the wall leaves little room). See 30x40 run in the final report.',
+      'challenge-lab 30 gens x 40: 0.132 -> 0.217 (10x24: 0.130 -> 0.191); 58-65% valid. A first 30x40 run exposed a loophole (jammed input: ratio of two ~0 angles scored transfer 0.985, fitness 0.67); the ratio is now scaled by how far both shafts actually turned. No success.',
   },
 });

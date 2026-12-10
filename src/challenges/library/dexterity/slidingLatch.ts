@@ -29,7 +29,7 @@ export const slidingLatch: ChallengeSpec = {
     'for 3 continuous seconds.',
   category: 'dexterity',
   tags: ['latch', 'slider', 'precision', 'world-joint', 'anchored'],
-  difficulty: 2,
+  difficulty: 3,
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
@@ -102,5 +102,9 @@ export const slidingLatch: ChallengeSpec = {
   difficultyLevels: [
     { id: 'narrow', label: 'Narrow window (0.38–0.42 m)', patch: { success: { op: 'and', args: [{ op: 'heldFor', seconds: 3, args: [and({ op: 'between', args: [pos, 0.38, 0.42] }, not(touching(obj('bolt'), 'machine')))] }, { op: 'between', args: [pos, 0.38, 0.42] }] } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.364,
+    targetFitness: 0.454,
+    notes: 'GA 20 gen × 32: arms push the bolt precisely to 0.40 m and hold it there (8 s in the window), but never let go, so no latched-and-released time yet. The detent (coulomb 9 N > spring 6 N at 0.4 m) means a push-and-retract stroke is enough.',
+  },
 };

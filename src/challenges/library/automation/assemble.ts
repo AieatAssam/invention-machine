@@ -113,9 +113,9 @@ export const assemble: ChallengeSpec = {
     ] } },
   ],
   reference: {
-    baselineFitness: 0.002,
-    targetFitness: 0.199,
+    baselineFitness: 0.199,
+    targetFitness: 0.266,
     notes:
-      'Lab (nominal, 10 gens x 24): champions push the peg along the floor into the chamfer; seating it upright requires a guided stroke (prismatic joint with a motor) and was rare.',
+      'Lab (nominal): gen-0 best 0.199 (a heavy random machine shoving the peg toward the socket), 10 gens x 24 also about 0.199, 30 gens x 40 reached 0.266 (peg 0.44 m from the seat, lying flat). Seating it upright needs a guided vertical stroke (prismatic joint with a motor) over the chamfer and was not found.',
   },
 };

@@ -34,7 +34,7 @@ export const platformTransfer: ChallengeSpec = {
     'item out of the cell disqualifies. Solved when all three items rest on B for 2 continuous seconds.',
   category: 'handling',
   tags: ['transfer', 'multi-object', 'gap', 'mobile'],
-  difficulty: 3,
+  difficulty: 4,
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
@@ -120,5 +120,9 @@ export const platformTransfer: ChallengeSpec = {
   difficultyLevels: [
     { id: 'two-motors', label: 'Two motors only', patch: { build: { limits: { maxMotors: 2 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.068,
+    targetFitness: 0.131,
+    notes: 'GA 30 gen × 40: a mobile pusher shoves the items toward the gap edge without losing them; carrying them across the 0.6 m gap (a bridge plank, a carrier) is not yet found. An earlier anchored-pillar version gave no gradient at all.',
+  },
 };

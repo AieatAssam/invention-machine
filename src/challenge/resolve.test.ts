@@ -63,13 +63,18 @@ describe('resolveChallenge', () => {
   });
   it('samples within distributions, applies relative offsets, leaves input untouched', () => {
     const before = JSON.stringify(crateLift);
+    // the declared ranges (crate mass ±20 % of nominal, x offset −0.2…+0.3 relative)
+    const massRange = crateLift.variations.params.find((p) => p.path === 'objects[crate].mass')!.distribution as { min: number; max: number };
+    const nominal = crateLift.objects.find((o) => o.id === 'crate')!;
+    expect(massRange.min).toBeCloseTo(nominal.mass! * 0.8, 9);
+    expect(massRange.max).toBeCloseTo(nominal.mass! * 1.2, 9);
     for (let i = 1; i <= 50; i++) {
       const r = resolveChallenge(crateLift, { seed: 99, variationIndex: i });
       const crate = r.objects.find((o) => o.id === 'crate')!;
-      expect(crate.mass).toBeGreaterThanOrEqual(32);
-      expect(crate.mass).toBeLessThanOrEqual(48);
-      expect(crate.pose.x).toBeGreaterThanOrEqual(4.4 - 0.2 - 1e-9);
-      expect(crate.pose.x).toBeLessThanOrEqual(4.4 + 0.3 + 1e-9);
+      expect(crate.mass).toBeGreaterThanOrEqual(massRange.min);
+      expect(crate.mass).toBeLessThanOrEqual(massRange.max);
+      expect(crate.pose.x).toBeGreaterThanOrEqual(nominal.pose.x - 0.2 - 1e-9);
+      expect(crate.pose.x).toBeLessThanOrEqual(nominal.pose.x + 0.3 + 1e-9);
       expect(r.materials.cargo.friction).toBeGreaterThanOrEqual(0.4);
     }
     expect(JSON.stringify(crateLift)).toBe(before);

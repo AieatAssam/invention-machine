@@ -23,7 +23,7 @@ export const turnHandle: ChallengeSpec = {
     'counter-clockwise (≥ 4π rad) by the end of the run.',
   category: 'dexterity',
   tags: ['crank', 'rotation', 'contact', 'world-joint', 'anchored'],
-  difficulty: 2,
+  difficulty: 3,
   author: 'Invention Machine',
   license: 'CC0-1.0',
   visual: {
@@ -101,5 +101,9 @@ export const turnHandle: ChallengeSpec = {
     { id: 'stiff', label: 'Stiff crank (12 N·m friction)', patch: { joints: [{ id: 'crank-axle', kind: 'revolute', a: 'ground', b: 'crank', anchorA: { x: 0.85, y: 0.66 }, anchorB: { x: 0, y: 0 }, load: { viscous: 3, coulomb: 12 } }] } },
     { id: 'one-motor', label: 'One motor', patch: { build: { limits: { maxMotors: 1 } } } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.108,
+    targetFitness: 0.246,
+    notes: 'GA 20 gen × 32: a floor-mounted motorised arm pushes the knob through ~0.6 turn and then stalls at top dead centre; a continuous crank-turner needs a rotating wheel/peg that re-engages the arm each turn.',
+  },
 };

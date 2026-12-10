@@ -102,5 +102,9 @@ export const fragileCargo: ChallengeSpec = {
   difficultyLevels: [
     { id: 'eggshell', label: 'Eggshell (10 m/s², 2 N·s)', patch: { objects: [{ id: 'vase', label: 'Glassware crate (3 kg, very fragile)', body: 'dynamic', material: 'cargo', mass: 3, shapes: [{ type: 'box', width: 0.4, height: 0.4 }], pose: { x: 1.0, y: 0.2, angle: 0 }, tags: ['cargo'], fragile: { maxAcceleration: 10, maxImpulse: 2 }, color: '#e0e6ee' }] } },
   ],
-  reference: { notes: '' },
+  reference: {
+    baselineFitness: 0.040,
+    targetFitness: 0.410,
+    notes: 'GA 20 gen × 32: a slow wheeled pusher moves the crate to within 5 cm of the dock centre without breaking it (peak speed 0.9 m/s) and rests there briefly at the end of the run.',
+  },
 };

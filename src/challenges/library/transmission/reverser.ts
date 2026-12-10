@@ -73,9 +73,9 @@ export const transReverser = define({
     { id: 'heavy-load', label: 'Heavy output load', patch: { joints: [...input.joints, { ...output.joints[0], load: { viscous: 6, coulomb: 8 } }] } },
   ],
   reference: {
-    baselineFitness: 0.057,
-    targetFitness: 0.128,
+    baselineFitness: 0.03,
+    targetFitness: 0.039,
     notes:
-      'challenge-lab 10x24: 0.057 -> 0.128 (ratio objective improving, mirror error 0.88). Needs a crossed linkage or friction-wheel pair between the two hubs; no success in 10 generations.',
+      'challenge-lab 10x24 (final scoring): 0.030 -> 0.039. Closeness to ratio -1 is scaled by how far both shafts turned (prevents a jammed pair faking the ratio), so the early gradient is weak: needs a crossed linkage or friction-wheel pair between the two hubs. No success.',
   },
 });

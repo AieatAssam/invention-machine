@@ -25,7 +25,17 @@ export function connectServices(services: LabServices): () => void {
   });
   const offTp = services.subscribeThroughput((t) => useLab.getState().setThroughput(t));
   const offChamp = services.subscribeChampions?.((e) => {
-    if (e.challengeId === useLab.getState().challengeId) useLab.getState().addChampion(e.genome.id, { generation: e.generation, result: e.result });
+    const st = useLab.getState();
+    if (e.challengeId !== st.challengeId) return;
+    st.addChampion(e.genome.id, { generation: e.generation, result: e.result });
+    // A robust run scores every candidate over all variations, so the champion's nominal
+    // (variation 0) score is not known yet: fetch it for the nominal-vs-robust comparison.
+    if (st.runRobust) {
+      void services.evaluate(e.genome, e.challengeId, { variation: 0 }).then((nominal) => {
+        const cur = useLab.getState().champions.get(e.genome.id);
+        if (cur && cur.result === e.result) useLab.getState().addChampion(e.genome.id, { ...cur, nominal });
+      }).catch(() => undefined);
+    }
   }) ?? (() => undefined);
   // Flush a checkpoint when the tab is hidden / closed so a reload can resume close to where it was.
   const flush = () => {
@@ -100,6 +110,7 @@ export async function startExperiment(services: LabServices, opts: { seeds?: Gen
   lastCheckpointAt = Date.now();
   s.resetRun();
   s.setExperimentId(rec.id);
+  useLab.setState({ runRobust: s.robust });
   await services.experiment.start({ challengeId: s.challengeId, config: s.config, perfMode: s.perfMode, robust: s.robust, experimentId: rec.id, seeds: opts.seeds?.length ? opts.seeds : undefined });
 }
 
@@ -125,6 +136,7 @@ export async function branchExperiment(services: LabServices): Promise<void> {
   s.setExperimentId(child.id);
   useUi.getState().showToast(`Branched at generation ${cp.generation}. The original run is saved.`);
   lastCheckpointGen = cp.generation;
+  useLab.setState({ runRobust: s.robust });
   await services.experiment.start({ challengeId: child.challengeId, config: { ...snap.config, ...s.config, seed: s.config.seed }, perfMode: s.perfMode, robust: s.robust, resumeFrom: snap, experimentId: child.id });
 }
 
@@ -158,6 +170,7 @@ export async function resumeExperiment(services: LabServices, experimentId: stri
   lastCheckpointGen = cp.generation;
   lastCheckpointAt = Date.now();
   await db.updateExperiment(exp.id, { status: 'running' });
+  useLab.setState({ runRobust: exp.robust });
   await services.experiment.start({
     challengeId: exp.challengeId, config: cp.state.config, perfMode: exp.perfMode, robust: exp.robust, difficulty: exp.difficulty,
     resumeFrom: cp.state, experimentId: exp.id,
@@ -186,6 +199,8 @@ export async function openExperiment(services: LabServices, experimentId: string
   const s = useLab.getState();
   s.setChallengeId(exp.challengeId);
   s.setConfig(cp?.state.config ?? exp.config);
+  s.setRobust(exp.robust);
+  useLab.setState({ runRobust: exp.robust });
   s.resetRun(cp?.state.history ?? exp.history);
   if (cp?.state.bestEver) {
     const individuals = new Map<string, Individual>();

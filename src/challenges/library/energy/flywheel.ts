@@ -70,9 +70,9 @@ export const energyFlywheel = define({
     { id: 'light', label: 'Light flywheel (≤ 10 kg)', patch: { build: { limits: { maxMass: 10 } } } },
   ],
   reference: {
-    baselineFitness: 0.434,
-    targetFitness: 0.64,
+    baselineFitness: 0.405,
+    targetFitness: 0.502,
     notes:
-      'challenge-lab 10x24 (before reweighting): 0.62 -> 0.64; after reweighting (speed variation dominates) gen-0 best is 0.43. Difficulty 2: add rotating inertia to the hub.',
+      'challenge-lab 10x24 (final scoring): 0.405 -> 0.502 (speed CV 0.86 -> needs < 0.12). Difficulty 2: add rotating inertia to the hub; a stalled shaft counts as CV 3.',
   },
 });

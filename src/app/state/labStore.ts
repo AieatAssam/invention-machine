@@ -18,7 +18,19 @@ export const MAX_GENOME_CACHE = 2_000;
 export const MAX_CHAMPIONS = 64;
 
 /** Robust re-check of a champion (all variations) as reported by the services. */
-export interface ChampionCheck { generation: number; result: EvalResult }
+export interface ChampionCheck {
+  generation: number;
+  /** All-variation re-check (mean in `fitness`, worst in `fitnessWorst`, `score.success` = every variation succeeded). */
+  result: EvalResult;
+  /** Nominal (variation 0) result, fetched separately when the run itself evaluates robustly. */
+  nominal?: EvalResult;
+}
+
+/** Robust evaluation is the default whenever a challenge declares more than one variation. */
+export function robustDefault(spec: ChallengeSpec | null | undefined): boolean {
+  return (spec?.variations?.count ?? 0) > 1;
+}
+const LOCKED: RunStatus[] = ['running', 'paused', 'starting', 'stopping'];
 
 /** All ancestors (inclusive) of the given ids in a lineage map. */
 export function ancestorsOf(lineage: Map<string, LineageRecord>, ids: Iterable<string>, limit = 20_000): Set<string> {
@@ -42,6 +54,10 @@ export interface LabState {
   config: EvolutionConfig;
   perfMode: PerfMode;
   robust: boolean;
+  /** Robust setting the user chose explicitly, per challenge id (otherwise `robustDefault`). */
+  robustChoice: Record<string, boolean>;
+  /** Whether the run shown now was evaluated robustly (all variations); null before any run. */
+  runRobust: boolean | null;
   status: RunStatus;
   statusMessage?: string;
   experimentId: string | null;
@@ -77,6 +93,8 @@ export interface LabState {
   setConfig(patch: Partial<EvolutionConfig>): void;
   setPerfMode(m: PerfMode): void;
   setRobust(r: boolean): void;
+  /** User toggled robust evaluation for the selected challenge (remembered per challenge). */
+  setRobustChoice(r: boolean): void;
   setStatus(s: RunStatus, message?: string): void;
   setExperimentId(id: string | null): void;
   setThroughput(t: Throughput): void;
@@ -96,6 +114,8 @@ export const useLab = create<LabState>((set, get) => ({
   config: { ...DEFAULT_EVOLUTION_CONFIG },
   perfMode: 'balanced',
   robust: false,
+  robustChoice: {},
+  runRobust: null,
   status: 'idle',
   experimentId: null,
   history: [],
@@ -116,11 +136,26 @@ export const useLab = create<LabState>((set, get) => ({
   champions: new Map(),
 
   setScene: (scene) => set({ scene }),
-  setChallenges: (challenges) => set({ challenges }),
-  setChallengeId: (challengeId) => set({ challengeId }),
+  setChallenges: (challenges) => {
+    const s = get();
+    const spec = challenges.find((c) => c.id === s.challengeId);
+    // apply the per-challenge default once the spec is known, unless a run owns the setting
+    if (spec && !LOCKED.includes(s.status) && !s.history.length) set({ challenges, robust: s.robustChoice[spec.id] ?? robustDefault(spec) });
+    else set({ challenges });
+  },
+  setChallengeId: (challengeId) => {
+    const s = get();
+    if (challengeId === s.challengeId || LOCKED.includes(s.status)) { set({ challengeId }); return; }
+    const spec = s.challenges.find((c) => c.id === challengeId);
+    set({ challengeId, robust: challengeId ? s.robustChoice[challengeId] ?? robustDefault(spec) : s.robust });
+  },
   setConfig: (patch) => set({ config: { ...get().config, ...patch } }),
   setPerfMode: (perfMode) => set({ perfMode }),
   setRobust: (robust) => set({ robust }),
+  setRobustChoice: (robust) => {
+    const id = get().challengeId;
+    set({ robust, robustChoice: id ? { ...get().robustChoice, [id]: robust } : get().robustChoice });
+  },
   setStatus: (status, statusMessage) => set({ status, statusMessage }),
   setExperimentId: (experimentId) => set({ experimentId }),
   setThroughput: (throughput) => set({ throughput }),

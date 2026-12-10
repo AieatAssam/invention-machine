@@ -22,9 +22,10 @@ export function ExperimentControls() {
   const perfMode = useLab((s) => s.perfMode);
   const setPerfMode = useLab((s) => s.setPerfMode);
   const robust = useLab((s) => s.robust);
-  const setRobust = useLab((s) => s.setRobust);
+  const setRobust = useLab((s) => s.setRobustChoice);
   const spec = useLab(selectChallenge);
   const locked = status === 'running' || status === 'paused' || status === 'starting';
+  const nVar = spec?.variations.count ?? 0;
   const algoRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const onAlgoKey = (e: KeyboardEvent, i: number) => {
@@ -129,7 +130,14 @@ export function ExperimentControls() {
         <legend className="sr-only">Evaluation</legend>
         <h3 aria-hidden="true">Evaluation</h3>
         <div className="form-grid">
-          <div className="span2"><Switch label="Robust evaluation" checked={robust} onChange={setRobust} disabled={locked} hint="Score every design across all challenge variations (slower, sturdier designs)" /></div>
+          <div className="span2">
+            <Switch label="Robust evaluation" checked={robust} onChange={setRobust} disabled={locked || nVar < 1} hint="Score every design across all challenge variations (slower, sturdier designs)" />
+            <p className="field__hint robust-hint" data-on={robust && nVar > 1}>
+              {nVar < 1 ? 'This challenge declares no variations, so every candidate sees the same course.'
+                : robust ? <><strong className="num">×{nVar}</strong> simulations per candidate — each design is scored as the mean over {nVar} variations of the course, so open-loop tricks that only fit one layout do not pay.</>
+                  : <>Off: candidates only see the nominal layout and can memorise it (e.g. fixed timing instead of sensing). Turning it on costs <strong className="num">×{nVar}</strong> simulations per candidate.</>}
+            </p>
+          </div>
           <NumberField label="Random seed" value={cfg.seed} min={0} max={2 ** 31 - 1} onChange={(v) => set({ seed: v })} disabled={locked} />
           <div className="field" style={{ alignSelf: 'end' }}>
             <button type="button" className="btn" disabled={locked} onClick={() => set({ seed: (Date.now() % 2147483647) >>> 0 })}><Icon name="dice" />New seed</button>
