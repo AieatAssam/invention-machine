@@ -12,13 +12,21 @@ import { assemble, corner, counter, elevator, feeder, orient, spacing } from './
 
 const MAT = { density: 20, friction: 0.9, restitution: 0.05, layer: 0 };
 
-/** Build a genome from parts given in WORLD coordinates. */
+/** Every number rounded to 3 decimals (mm / mrad / ms), the form a person would type in. */
+function r3<T>(v: T): T {
+  if (typeof v === 'number') return (Math.round(v * 1000) / 1000) as T;
+  if (Array.isArray(v)) return v.map(r3) as T;
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, r3(x)])) as T;
+  return v;
+}
+
+/** Build a genome from parts given in WORLD coordinates; every parameter is rounded to 3 decimals. */
 function machine(spec: ChallengeSpec, id: string, parts: PartGene[], joints: JointGene[], controllers: ControllerGene[]): Genome {
   const { x: sx, y: sy } = spec.build.spawn;
   return {
     formatVersion: 1, id,
-    parts: parts.map((p) => ({ ...p, x: p.x - sx, y: p.y - sy })),
-    joints, gears: [], sensors: [], controllers,
+    parts: r3(parts.map((p) => ({ ...p, x: p.x - sx, y: p.y - sy }))),
+    joints: r3(joints), gears: [], sensors: [], controllers: r3(controllers),
     lineage: { parents: [], generation: 0, operator: 'manual' },
   };
 }
@@ -129,8 +137,8 @@ function orientRef(): Genome {
   const parts: PartGene[] = [], joints: JointGene[] = [];
   [1.3, 2.3, 3.3].forEach((f, i) => {
     const px = f - 0.155, py = 0.01;
-    parts.push({ id: `lever${i + 1}`, kind: 'beam', ...MAT, friction: 0.6, restitution: 0, x: px, y: py + L / 2 - 0.01, angle: Math.PI / 2, length: L, thickness: 0.03 });
-    joints.push({ id: `pivot${i + 1}`, kind: 'revolute', a: { mount: `slot-${i + 1}` }, b: { part: `lever${i + 1}` }, anchorA: { x: 0, y: 0 }, anchorB: { x: -L / 2 + 0.01, y: 0 },
+    parts.push({ id: `lever${i + 1}`, kind: 'beam', ...MAT, friction: 0.6, restitution: 0, x: px, y: py + L / 2 - 0.008, angle: Math.PI / 2, length: L, thickness: 0.03 });
+    joints.push({ id: `pivot${i + 1}`, kind: 'revolute', a: { mount: `slot-${i + 1}` }, b: { part: `lever${i + 1}` }, anchorA: { x: 0, y: 0 }, anchorB: { x: -L / 2 + 0.008, y: 0 },
       motor: { mode: 'velocity', maxTorque: 10, maxSpeed: 1.5, controller: 'turn' } });
   });
   return machine(orient, 'orient-ref', parts, joints, [{ id: 'turn', kind: 'constant', value: -1 }]);
@@ -198,32 +206,15 @@ const weldAt = (id: string, a: PartGene, b: PartGene, w: V): JointGene => ({ id,
 const weldToMount = (id: string, mount: string, m: V, b: PartGene): JointGene => ({ id, kind: 'weld', a: { mount }, b: { part: b.id }, anchorA: { x: 0, y: 0 }, anchorB: local(b, m) });
 
 /**
- * Ramp, stop and casing. A ramp from the chute-lip pivot carries each token towards the wheel; a stop hanging from the
- * bracket (its foot above the pawl's travel) knocks it down into the star wheel's upper-left pocket. A two-chord
- * casing (radius 0.385 m from the axle, 165° to 190°) on a strut from the post keeps the token in its pocket while
- * its weight carries the wheel round; past the casing it drops into the pit and the pawl settles the wheel on the
- * next 60° step. With `casing = false` the token just bounces off the wheel.
+ * Level ramp into the window. One beam welded to the chute-lip pivot, from (0.12, 1.55) to (0.7, 1.5), catches each
+ * token leaving the chute and carries it almost level across the gap into the hood's side window; it drops into the
+ * upper-left pocket and its weight carries the wheel round one step against the shroud before it falls out.
+ * With `level = false` the same beam hangs steeply and the tokens miss the window.
  */
-function counterRef(casing = true): Genome {
-  const H = { x: 1.25, y: 1.0 }, LIP = { x: 0.12, y: 1.55 }, BRACKET = { x: 1.2, y: 1.8 }, POST = { x: 0.8, y: 1.2 };
-  const BX = 1.08, TOP = 1.8, CR = 0.385;
-  const pol = (deg: number): V => ({ x: H.x + CR * Math.cos((deg * Math.PI) / 180), y: H.y + CR * Math.sin((deg * Math.PI) / 180) });
-  /** b pushed 1 cm further along a→b (overlap at welded joints). */
-  const ext = (a: V, b: V): V => { const L = Math.hypot(b.x - a.x, b.y - a.y); return { x: b.x + ((b.x - a.x) / L) * 0.01, y: b.y + ((b.y - a.y) / L) * 0.01 }; };
-  const ramp = beam('ramp', LIP, { x: 0.85, y: 1.4 });
-  const bar = beam('bar', { x: BX - 0.03, y: TOP }, { x: BRACKET.x + 0.03, y: TOP });
-  const stop = beam('stop', { x: BX, y: 1.47 }, { x: BX, y: TOP + 0.01 }, 0.04, 0.3);
-  const c0 = pol(165), c1 = pol(177.5), c2 = pol(190);
-  const case1 = beam('case1', ext(c1, c0), ext(c0, c1), 0.03, 0.3), case2 = beam('case2', ext(c2, c1), ext(c1, c2), 0.03, 0.3);
-  const strut = beam('strut', ext(c0, POST), ext(POST, c0));
-  const parts = [ramp, bar, stop, ...(casing ? [strut, case1, case2] : [])];
-  const joints: JointGene[] = [
-    weldToMount('fix-ramp', 'chute-lip', LIP, ramp),
-    weldToMount('fix-bar', 'bracket', BRACKET, bar),
-    weldAt('w-stop', bar, stop, { x: BX, y: TOP }),
-    ...(casing ? [weldToMount('fix-strut', 'post', POST, strut), weldAt('w-case1', strut, case1, c0), weldAt('w-case2', case1, case2, c1)] : []),
-  ];
-  return machine(counter, casing ? 'counter-ref' : 'counter-no-casing', parts, joints, []);
+function counterRef(level = true): Genome {
+  const LIP = { x: 0.12, y: 1.55 };
+  const ramp = beam('ramp', LIP, level ? { x: 0.7, y: 1.5 } : { x: 0.5, y: 1.0 });
+  return machine(counter, level ? 'counter-ref' : 'counter-steep', [ramp], [weldToMount('fix-ramp', 'chute-lip', LIP, ramp)], []);
 }
 
 /**
@@ -304,18 +295,19 @@ describe('automation reference solutions (hand-built genomes)', () => {
     expect(once.score.success).toBe(false);
   }, 60_000);
 
-  it('auto-counter: a ramp, a stop and a casing make every token index the star wheel by one step (solved)', () => {
+  it('auto-counter: a level ramp into the hood window makes every token index the star wheel by one step (solved)', () => {
     const r = run(counter, counterRef());
     expect(r.score.metrics.counted).toBe(8);
     expect(Math.abs(r.score.metrics.dial as number)).toBeCloseTo((8 * Math.PI) / 3, 1);
     expect(r.fitness).toBeGreaterThan(0.8);
   }, 60_000);
 
-  it('auto-counter: the ramp and stop without the casing do not count the tokens', () => {
+  it('auto-counter: a steep ramp that misses the window counts nothing and scores far below 0.5', () => {
     const r = evaluateGenome(realRuntimeDeps, counter, counterRef(false), { seed: 1 });
     expect(r.valid).toBe(true);
     expect(r.score.success).toBe(false);
-    expect(r.score.metrics.error as number).toBeGreaterThan(1);
+    expect(r.score.metrics.error as number).toBeGreaterThan(8);
+    expect(r.fitness).toBeLessThan(0.1);
   }, 60_000);
 
   it('auto-peg-in-hole: a slow pusher and a stop wall past the socket seat the peg upright (solved)', () => {
@@ -330,4 +322,16 @@ describe('automation reference solutions (hand-built genomes)', () => {
     expect(r.score.success).toBe(false);
     expect(r.score.metrics.seated).toBe(0);
   }, 60_000);
+
+  it('the five redesigned references (3-decimal form) solve every variation of their challenge', () => {
+    const cases: [ChallengeSpec, Genome][] = [
+      [orient, orientRef()], [elevator, elevatorRef()], [feeder, feederRef()], [counter, counterRef()], [assemble, assembleRef()],
+    ];
+    for (const [spec, g] of cases) {
+      for (let v = 1; v <= (spec.variations?.count ?? 0); v++) {
+        const r = evaluateGenome(realRuntimeDeps, spec, g, { seed: 1, variation: v });
+        expect({ id: spec.id, v, valid: r.valid, success: r.score.success }).toEqual({ id: spec.id, v, valid: true, success: true });
+      }
+    }
+  }, 180_000);
 });

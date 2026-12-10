@@ -1,7 +1,7 @@
 import type { ChallengeSpec, Expr, ObjectSpec } from '../../../core';
 import {
   ALL_CONTROLLERS, ALL_JOINTS, AUTHOR, MAT, and, broken, ge, inRegion, integral, machineOutside, maxOver, not, outside, posY, tagAny,
-  tagCount, tagMean, tagMax, min, iff, gt, posX, clamp, eventCount, add, div, sub,
+  tagCount, tagMean, tagMax, min, iff, gt, posX, clamp, eventCount, add, div, sub, mul,
 } from './kit';
 
 const N = 5;
@@ -55,8 +55,13 @@ const REACH: Expr = maxOver(tagMax('can', iff(and(gt(posY('$item'), SHELF_Y + 0.
 const CYCLES: Expr = eventCount(gt(posY('object:carriage'), SHELF_Y - 0.1));
 /** Highest the carriage has been raised (m above its bottom position). */
 const RISE: Expr = maxOver(sub(posY('object:carriage'), -0.04));
-/** Drive shaping: up to 1 for the best rise (0.5 m = full), plus 1 per full stroke. */
-const STROKES: Expr = add(clamp(div(RISE, SHELF_Y), 0, 1), CYCLES);
+/** Partial strokes: rising edges of "carriage more than 0.15 m up". */
+const HALF_CYCLES: Expr = eventCount(gt(posY('object:carriage'), -0.04 + 0.15));
+/**
+ * Drive shaping, graded so a short random stroke already earns credit: up to 3 for the best rise (0.5 m = full),
+ * plus 0.5 per partial stroke (> 0.15 m) and 1 per full stroke (> 0.4 m).
+ */
+const STROKES: Expr = add(mul(3, clamp(div(RISE, SHELF_Y), 0, 1)), mul(0.5, HALF_CYCLES), CYCLES);
 
 /**
  * Repetitive material handling: an elevator cycle. Every 3 s a fragile can
@@ -78,13 +83,13 @@ export const elevator: ChallengeSpec = {
     'Five 1 kg cans are released one every 3 s; each rolls down the infeed chute and along the floor onto the lift carriage, a plate ' +
     'flush with the floor in a shaft, tilted towards the shaft wall. The outfeed shelf starts at the top of that wall, 0.5 m up, and ' +
     'slopes gently away so delivered cans roll clear. The carriage runs on a vertical guide (0.62 m stroke) and has a hanger lug ' +
-    'reaching down into the pit, with a pin mount on it; a slider-guide mount is provided on the pit floor right below it. Build the ' +
+    'reaching down into the pit, with a pin mount on it; a drive mount (slider guide or crank pivot) is provided on the pit floor right below it. Build the ' +
     'drive in the pit — a ram, a crank and rod, a lever — and run it in rhythm: up, so the can rolls off onto the shelf, and back down ' +
     'before the next can arrives (while the carriage is up the shaft is open and a can arriving then falls into the pit). Cans are ' +
     'fragile: an impact impulse above 6 N·s breaks one, and broken cans never count. Scoring: cans delivered intact onto the outfeed ' +
     '(main) and throughput, measured as delivered-can-seconds (∫ delivered dt), which rewards delivering each can soon after it ' +
-    'arrives. Two shaping terms reward the highest lift of an intact can and the drive itself (the best carriage rise, then one point ' +
-    'per full stroke). Solved when all five cans are on the outfeed intact. Losing a can or the machine out of the cell disqualifies.',
+    'arrives. Two shaping terms reward the highest lift of an intact can and the drive itself (graded: the best carriage rise, ' +
+    'then half a point per partial stroke above 0.15 m and a point per full stroke). Solved when all five cans are on the outfeed intact. Losing a can or the machine out of the cell disqualifies.',
   category: 'automation',
   tags: ['cycle', 'throughput', 'elevator', 'fragile', 'pick-and-place'],
   difficulty: 3,
@@ -120,7 +125,7 @@ export const elevator: ChallengeSpec = {
     { id: 'cradle', label: 'Pick-up (carriage at floor level)', role: 'start', shape: { type: 'box', width: 0.4, height: 0.3 }, pose: { x: SHAFT_X, y: 0.15, angle: 0 } },
   ],
   mounts: [
-    { id: 'drive', label: 'Drive base (slider guide in the pit, right below the hanger)', on: 'ground', position: { x: 1.341, y: -0.6 }, allowedJoints: ['prismatic'], capacity: 2 },
+    { id: 'drive', label: 'Drive base (slider guide or crank pivot in the pit, right below the hanger)', on: 'ground', position: { x: 1.341, y: -0.6 }, allowedJoints: ['prismatic', 'revolute'], capacity: 2 },
     { id: 'carriage', label: 'Carriage hanger (pins and rods)', on: 'carriage', position: { x: 0, y: -0.195 }, allowedJoints: ['revolute', 'distance'], capacity: 2 },
   ],
   build: {
@@ -153,14 +158,15 @@ export const elevator: ChallengeSpec = {
     peakLift: { label: 'Highest lift of an intact can', unit: 'm', expr: PEAK_LIFT },
     reach: { label: 'Furthest x of an intact can at shelf height', unit: 'm', expr: REACH },
     cycles: { label: 'Lift strokes', expr: CYCLES },
+    halfCycles: { label: 'Partial lift strokes (> 0.15 m)', expr: HALF_CYCLES },
     rise: { label: 'Highest carriage rise', unit: 'm', expr: RISE },
   },
   objectives: [
     { id: 'delivered', label: 'Cans delivered intact', goal: 'maximize', weight: 3, expr: DELIVERED, normalize: { worst: 0, best: N } },
     { id: 'throughput', label: 'Throughput (delivered can-seconds)', unit: 'can·s', goal: 'maximize', weight: 1, expr: THROUGHPUT, normalize: { worst: 0, best: 35 } },
     {
-      id: 'strokes', label: 'Lift strokes (best carriage rise, then full strokes above 0.4 m)', goal: 'maximize', weight: 0.5,
-      expr: STROKES, normalize: { worst: 0, best: N + 1 },
+      id: 'strokes', label: 'Lift strokes (best carriage rise, partial strokes above 0.15 m, full strokes above 0.4 m)', goal: 'maximize', weight: 1,
+      expr: STROKES, normalize: { worst: 0, best: 3 + 1.5 * (N + 1) },
     },
     {
       id: 'peak-lift', label: 'Highest lift of an intact can', unit: 'm', goal: 'maximize', weight: 0.5,
@@ -181,6 +187,6 @@ export const elevator: ChallengeSpec = {
     baselineFitness: 0,
     targetFitness: 0.9,
     notes:
-      'Redesigned (v3): v1 asked for a 1.3 m lift with the envelope (min y 0.28) above the floor cradle, so nothing could get under a can (GA 0.14, no reference). Now the lift carriage is part of the world (a plate on a vertical guide, flush with the floor), the shelf is 0.5 m up at the top of the shaft wall and the machine only has to drive the carriage from the pit (slider mount below it, pin mount on its hanger lug). Hand-built reference (reference.test.ts): a vertical ram on a position-servo slider on the drive mount, pinned to the carriage lug, run by a 1.8 s down / 1.2 s up loop in step with the 3 s arrivals (all five variations deliver 5). GA 20x32 seed 1: 0.013 -> 0.101 (lift shaping only, no delivery).',
+      'Redesigned (v3): v1 asked for a 1.3 m lift with the envelope (min y 0.28) above the floor cradle, so nothing could get under a can (GA 0.14, no reference). Now the lift carriage is part of the world (a plate on a vertical guide, flush with the floor), the shelf is 0.5 m up at the top of the shaft wall and the machine only has to drive the carriage from the pit (slider mount below it, pin mount on its hanger lug). Hand-built reference (reference.test.ts): a vertical ram on a position-servo slider on the drive mount, pinned to the carriage lug, run by a 1.8 s down / 1.2 s up loop in step with the 3 s arrivals (all five variations deliver 5). The drive mount takes a slider or a crank pivot, and the stroke shaping is graded (best rise, partial strokes above 0.15 m, full strokes): GA 20x32 seed 1 went 0.013 -> 0.101 with the old shaping, 0.043 -> 0.159 with the graded one (champion raises the carriage 0.5 m and makes one full stroke; no can delivered yet).',
   },
 };

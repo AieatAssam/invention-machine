@@ -172,3 +172,24 @@ Success is proven for 13 of 30 (8 by evolution, 5 by a reference genome; stage h
   object-mount genome feature, or a redesign of the task geometry. `counter`, `orient`, `feeder` are unproven too
   (feeder is close: 5/6 by hand, 4/6 by evolution).
 - Process: the shared scratchpad led to queue collisions between agents; per-agent scratch dirs are advisable.
+
+## Automation redesign: the five unproven challenges (2026-12-10)
+
+The note above ("`assemble` and `elevator` have no proven solution ... `counter`, `orient`, `feeder` are unproven
+too") is superseded. All five are redesigned, and each has a hand-built reference in
+`automation/reference.test.ts`. The references use every parameter rounded to 3 decimals. Each one solves the nominal
+case and every variation, and each has a naive / do-nothing machine that is shown to fail. Ids are unchanged.
+GA = `challenge-lab --gens 20 --pop 32`.
+
+| Challenge | Asks | Reference | GA first → last |
+|---|---|---|---|
+| `auto-orient` | Tip three flat blanks upright against their fences; a pivot mount sits in a bench slot in each bay. | Three 0.4 m levers on velocity motors (constant -1). 3/3 standing, fitness 1.0. Undriven levers: 0 standing. | seed 1: 0.0055 → 0.341 (1/3 standing) |
+| `auto-elevator-cycle` | A can arrives every 3 s on a guided lift carriage at floor level; drive it 0.5 m up to the shelf and back down in rhythm, from the pit. The drive mount takes a slider or a crank pivot; stroke shaping is graded. | Servo ram pinned to the carriage lug, 1.8 s down / 1.2 s up. 5/5 delivered, fitness 1.0. Undriven: 0. | seed 1: 0.043 → 0.159 (rise 0.5 m, one full stroke, nothing delivered); 0.013 → 0.101 with the old shaping |
+| `auto-feeder` | Feed six parts from a gravity magazine (one-part exit slot) into the bin on a 1.5 s takt. | Reciprocating servo pusher, 0.8 s / 0.7 s. 6 fed, 5/5 gaps on takt, fitness 1.0. Idle pusher and a single push: not solved. | seed 1: 0.0006 → 0.064 |
+| `auto-counter` | Passive: every token must index a six-spoke star wheel (gravity pawl) by exactly one 60° step. The wheel sits in a hood and shroud; the only way in is a side window level with the chute lip, reached across a 0.7 m gap. | One beam welded to the chute-lip pivot, (0.12, 1.55) → (0.7, 1.5). 8 counted, exact reading. A steep beam counts nothing (fitness 0.0006). | seeds 1/2/3: gen 0 0.607 / 0.001 / 0.454 (no success) → gen 20 0.958 / 0.689 / 0.980 |
+| `auto-peg-in-hole` | Slide a headed peg 1.1 m and drop it shank-first into a chamfered socket. Rough-handling rule: speed over 3 m/s or tilt over 0.5 rad means no credit, a 0.25 penalty and no success. | Slow servo pusher plus a stop wall hung past the socket. Seated about 5.8 s, fitness about 0.98; peak 2.2 m/s, 0.24 rad. Pusher alone: falls over. | seeds 1/2/3: 0.003 / 0.004 / 0.008 → 0.079 / 0.046 / 0.030, no success. The earlier lucky-throw champion now scores -0.25. |
+
+- **auto-counter:** an earlier open-wheel version was trivial, because random machines succeeded in generation 0.
+  With a light pawl, any token knocked against the wheel counted as one step.
+- **Still weak:** the elevator and feeder gradients are small. Peg-in-hole climbs only slowly once throws stop
+  counting.

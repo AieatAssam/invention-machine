@@ -61,11 +61,11 @@ const AXLE = (coulomb: number) => ({
  * Mechanical tally counter. Tokens roll down a short chute one by one and drop
  * into a pit. Beside their path stands the counter: a six-spoke star wheel on a
  * free axle with a gravity pawl resting on its two upper spokes, so it only
- * rests at whole 60° steps. Left alone the tokens fall past it. No motors: the
- * machine must lead every token into the rising pocket of the star wheel and
- * keep it there (a casing) while its weight carries the wheel round one step,
- * then let it drop. Scored on the RMS reading error over time and the fraction
- * of time the reading is right; a dial that never moves, or spins on, scores badly.
+ * rests at whole 60° steps. The wheel sits in a hood and shroud with a single
+ * side window, level with the chute lip: a token dropped from above rolls off
+ * the hood, one flung low hits the shroud. No motors: the machine must carry
+ * every token across into the window, where it falls into the upper-left
+ * pocket and its weight carries the wheel round one step before it drops out.
  */
 export const counter: ChallengeSpec = {
   formatVersion: 1,
@@ -74,22 +74,22 @@ export const counter: ChallengeSpec = {
   summary: 'Every token that rolls past must index a six-spoke counter wheel by exactly one 60° step — powered only by the tokens.',
   description:
     'Eight 1 kg tokens drop from a hopper one every 1.5 s, roll down a short gentle chute and fall into the collection pit. To the ' +
-    'right of their fall line stands the counter: a six-spoke star wheel on a free axle, with a light V-shaped pawl on a vertical ' +
-    'guide resting on its two upper spokes, so the wheel only settles at whole 60° steps. Left alone, the tokens fall past it. Build a ' +
-    'passive mechanism (no motors) from the chute-lip pivot, the post and the bracket above the wheel — a ramp, a stop, a casing — ' +
-    'that leads every token into the pocket between two spokes on the wheel\'s left side and holds it there while its weight carries ' +
-    'the wheel round by exactly one tooth, then lets it drop into the pit. (Keep clear of the pawl: it rises about 0.15 m as a spoke ' +
-    'passes under it.) At every step the reading |rotation| is compared with 60° × tokens in the pit; every token held up beyond its ' +
-    'due time adds one step of error, so blocking the flow does not help. Scoring: RMS reading error over the run (main), the ' +
-    'fraction of time the reading is within 0.15 rad, and the final error. Solved when the final reading is exact (±0.15 rad, all ' +
-    'eight counted) and the reading was right at least 60 % of the time (each token takes a moment to ride the wheel round). Losing ' +
-    'a token or the machine out of the cell disqualifies.',
+    'right stands the counter: a six-spoke star wheel on a free axle, with a V-shaped pawl on a vertical guide resting on its two ' +
+    'upper spokes, so the wheel only settles at whole 60° steps. The wheel is boxed in by a hood and a shroud; the only way in is a ' +
+    'side window on the left (between 1.37 and 1.73 m up), level with the chute lip. A token that comes through the window falls into ' +
+    'the pocket between two spokes, rides the wheel round one step against the shroud and drops out into the pit. Tokens dropped on ' +
+    'the hood roll off it, and tokens that miss the window fall past. Build a passive mechanism (no motors) from the pivot below the ' +
+    'chute lip that carries every token across the 0.7 m gap into the window. At every step the reading |rotation| is compared ' +
+    'with 60° × tokens in the pit; every token held up beyond its due time adds one step of error, so blocking the flow does not ' +
+    'help. Scoring: RMS reading error over the run (main), the fraction of time the reading is within 0.15 rad, and the final error. ' +
+    'Solved when the final reading is exact (±0.15 rad, all eight counted) and the reading was right at least 60 % of the time. ' +
+    'Losing a token or the machine out of the cell disqualifies.',
   category: 'automation',
   tags: ['counting', 'ratchet', 'indexing', 'passive', 'detent'],
   difficulty: 2,
   ...AUTHOR,
   visual: {
-    description: 'Golden tokens drop from a hopper down a short wooden chute into a pit; a brass six-spoke counter wheel with a steel pawl on top stands beside the drop.',
+    description: 'Golden tokens drop from a hopper down a short wooden chute into a pit; a brass six-spoke counter wheel with a steel pawl sits in a wooden hood with a side window.',
     camera: { center: { x: 0.5, y: 1.2 }, width: 4.5 },
     accent: '#d4a017',
   },
@@ -183,6 +183,6 @@ export const counter: ChallengeSpec = {
     baselineFitness: 0.002,
     targetFitness: 0.85,
     notes:
-      'Redesigned (v2): v1 (hexagon dial with pins, the tokens meant to push a pin each) had no hand-built solution (GA best 0.317, final error 5.4 rad). Now the dial is a six-spoke star wheel with a light V pawl riding on the spoke tips (rests only at 60° steps; a token in a pocket outweighs it) and a bracket mount above the wheel. Hand-built reference (reference.test.ts): a ramp from the chute-lip pivot, a stop hanging from the bracket that drops each token into the upper-left pocket, and a two-chord casing from 165° to 190° on the post that keeps it there for one step: 8 counted, exact final reading, reading right ~75 % of the time, in all five variations.',
+      'Redesigned (v3): v1 (hexagon dial with pins) had no hand-built solution (GA best 0.317). v2 (open star wheel) was trivial: with a light pawl any token knocked against the wheel counted one step, and random machines succeeded in generation 0. Now the wheel is raised to chute-lip height inside a hood and shroud with one side window, the pawl is heavier (0.42 kg), and the only mount is the chute-lip pivot: tokens must be carried nearly level across a 0.7 m gap into the window. Hand-built reference (reference.test.ts): one beam welded to the chute-lip pivot, from (0.12, 1.55) to (0.7, 1.5): 8 counted, exact final reading, all five variations. GA 20x32 seeds 1/2/3: gen 0 0.61/0.00/0.45 (no success), gen 20 0.96/0.69/0.98.',
   },
 };

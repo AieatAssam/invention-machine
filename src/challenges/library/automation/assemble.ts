@@ -1,7 +1,7 @@
 import type { ChallengeSpec, Expr, TerrainSpec } from '../../../core';
 import {
-  ALL_CONTROLLERS, ALL_JOINTS, AUTHOR, MAT, and, angle, angleErr, dist, heldFor, inRegion, lt, machineOutside, min, outside, speed,
-  timeWhere,
+  ALL_CONTROLLERS, ALL_JOINTS, AUTHOR, MAT, and, angle, angleErr, dist, gt, heldFor, iff, inRegion, lt, machineOutside, maxOver, min, not, num, or,
+  outside, speed, timeWhere,
 } from './kit';
 
 const PEG = 'object:peg';
@@ -12,6 +12,16 @@ const CH = 0.12; // chamfer: 12 cm wide, 8 cm deep on each side
 const TILT = angleErr(angle(PEG), 0, 2 * Math.PI);
 const POS_ERR = dist(PEG, 'region:seat');
 const seated: Expr = and(inRegion(PEG, 'seat'), lt(TILT, 0.2), lt(speed(PEG), 0.1));
+/**
+ * Rough handling: the peg has at some point moved faster than 3 m/s or tipped more than 0.5 rad (29°) from head-up.
+ * A deliberate insertion stays well inside both (the reference peaks at about 2.2 m/s and 0.25 rad, dropping into the
+ * hole); a peg flung or flipped into the socket does not. A rough run earns no position, tilt or seated credit, takes
+ * a penalty and cannot succeed.
+ */
+const MAX_SPEED = 3, MAX_TILT = 0.5;
+const PEAK_SPEED: Expr = maxOver(speed(PEG));
+const PEAK_TILT: Expr = maxOver(TILT);
+const rough: Expr = or(gt(PEAK_SPEED, MAX_SPEED), gt(PEAK_TILT, MAX_TILT));
 
 /** Bench with a socket hole of the given width, chamfered lips; the bench top is y = 0. */
 const TERRAIN = (width: number): TerrainSpec[] => {
@@ -52,7 +62,8 @@ export const assemble: ChallengeSpec = {
     'hole). A mount at bench level left of the peg and a pivot above its path are provided; the build envelope reaches over the ' +
     'socket. Scoring uses the final relative pose: distance from the peg centre to its seated position, tilt from head-up vertical ' +
     '(counted only when the peg is within 0.4 m of the seat), and the time the peg rests seated (inside the seat, tilt below 11°, ' +
-    'still). Solved when the peg stays seated for 2 continuous seconds. Losing the peg or the machine out of the cell disqualifies.',
+    'still). Handle it gently: if the peg ever moves faster than 3 m/s or tips more than 0.5 rad (29°), the run earns no position, ' +
+    'tilt or seated credit, takes a penalty and cannot succeed. Solved when the peg stays seated for 2 continuous seconds. Losing the peg or the machine out of the cell disqualifies.',
   category: 'automation',
   tags: ['assembly', 'insertion', 'peg-in-hole', 'pose', 'manipulation'],
   difficulty: 3,
@@ -106,17 +117,22 @@ export const assemble: ChallengeSpec = {
     posErr: { label: 'Peg centre to seat', unit: 'm', expr: POS_ERR },
     tilt: { label: 'Peg tilt from vertical', unit: 'rad', expr: TILT },
     seated: { label: 'Time seated', unit: 's', expr: timeWhere(seated) },
+    peakSpeed: { label: 'Peak peg speed', unit: 'm/s', expr: PEAK_SPEED },
+    peakTilt: { label: 'Peak peg tilt', unit: 'rad', expr: PEAK_TILT },
+    rough: { label: 'Rough handling (flung or tipped)', expr: num(rough) },
   },
   objectives: [
-    { id: 'position', label: 'Final peg position error', unit: 'm', goal: 'minimize', weight: 2, expr: min(POS_ERR, 1.4), normalize: { worst: 1.15, best: 0 } },
+    { id: 'position', label: 'Final peg position error', unit: 'm', goal: 'minimize', weight: 2, expr: iff(rough, 1.4, min(POS_ERR, 1.4)), normalize: { worst: 1.15, best: 0 } },
     {
       id: 'tilt', label: 'Final tilt near the socket', unit: 'rad', goal: 'minimize', weight: 1,
-      expr: { op: 'if', args: [inRegion(PEG, 'near'), TILT, 1.6] }, normalize: { worst: 1.57, best: 0 },
+      expr: iff(and(inRegion(PEG, 'near'), not(rough)), TILT, 1.6), normalize: { worst: 1.57, best: 0 },
     },
-    { id: 'seated', label: 'Time seated', unit: 's', goal: 'maximize', weight: 2, expr: timeWhere(seated), normalize: { worst: 0, best: 6 } },
+    { id: 'seated', label: 'Time seated after a gentle insertion', unit: 's', goal: 'maximize', weight: 2, expr: timeWhere(and(seated, not(rough))), normalize: { worst: 0, best: 6 } },
   ],
-  success: heldFor(2, seated),
-  penalties: [],
+  success: and(heldFor(2, seated), not(rough)),
+  penalties: [
+    { id: 'rough', label: 'Peg flung (> 3 m/s) or tipped (> 0.5 rad)', expr: num(rough), weight: 0.25 },
+  ],
   disqualify: [
     { id: 'peg-lost', label: 'Peg left the cell', when: outside(PEG, -2.5, -1, 6.5, 5.5) },
     { id: 'machine-lost', label: 'Machine left the cell', when: machineOutside(-2.5, -1, 6.5, 5.5) },
@@ -128,6 +144,6 @@ export const assemble: ChallengeSpec = {
     baselineFitness: 0,
     targetFitness: 0.9,
     notes:
-      'Redesigned (v2): v1 laid the peg flat 1.3 m from a socket standing on the bench with the envelope (min y 0.45) above the peg, so it had to be picked up and stood upright first (GA 0.12-0.27, no reference). Now the peg stands upright (with a head, so it must go in shank first) and the socket is sunk into the bench: a guided slide-and-drop insertion. Hand-built reference (reference.test.ts): a 0.45 m tall pusher plate on a 0.2 m/s position-servo slider from the bench mount, plus a stop wall hung from the overhead pivot just past the socket; the peg trips on the chamfer, leans on the stop and drops in upright (all five variations seated). Without the stop it falls across the hole. GA 20x32 seed 1 reached success on the nominal variation only, by flicking the peg end over end into the socket during the first second (fails the four variations).',
+      'Redesigned (v2): v1 laid the peg flat 1.3 m from a socket standing on the bench with the envelope (min y 0.45) above the peg, so it had to be picked up and stood upright first (GA 0.12-0.27, no reference). Now the peg stands upright (with a head, so it must go in shank first) and the socket is sunk into the bench: a guided slide-and-drop insertion. Hand-built reference (reference.test.ts): a 0.45 m tall pusher plate on a 0.2 m/s position-servo slider from the bench mount, plus a stop wall hung from the overhead pivot just past the socket; the peg trips on the chamfer, leans on the stop and drops in upright (all five variations seated). Without the stop it falls across the hole. A GA champion succeeded on the nominal variation only by flicking the peg end over end into the socket (fails the four variations); a rough-handling rule now closes that: a peg that ever exceeds 3 m/s or tips past 0.5 rad earns no credit and cannot succeed (the reference peaks at 2.2 m/s, 0.24 rad; the old flick at 2.6 m/s, 0.86 rad now scores -0.25). GA 20x32 after the rule, seeds 1/2/3: 0.003/0.004/0.008 -> 0.079/0.046/0.030, no success.',
   },
 };
