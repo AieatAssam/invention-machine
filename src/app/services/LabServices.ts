@@ -41,6 +41,17 @@ export interface ExperimentSetup {
   resumeFrom?: EngineState;
   /** Stop automatically after this many generations (undefined = run until stopped). */
   maxGenerations?: number;
+  /** (optional) The app's persistent experiment id (persist ExperimentRecord.id), used to tag auto-saved champions. */
+  experimentId?: string;
+}
+
+/** A new best candidate, re-evaluated robustly (all variations) with a replay of the nominal run. */
+export interface ChampionEvent {
+  generation: number;
+  genome: Genome;
+  result: EvalResult;
+  challengeId: string;
+  experimentId?: string;
 }
 
 export type ExperimentEvent =
@@ -143,4 +154,6 @@ export interface LabServices {
   compare(setup: ComparisonSetup, onProgress: (p: ComparisonProgress) => void): ComparisonHandle;
   /** Number of hardware threads available to the pool (for the perf-mode UI). */
   readonly hardwareConcurrency: number;
+  /** (optional) New-champion stream (robust re-check + replay). The real engine also auto-saves the latest champion per experiment to the gallery. */
+  subscribeChampions?(cb: (e: ChampionEvent) => void): () => void;
 }

@@ -1,5 +1,6 @@
 /** Experiment lifecycle actions: services + persistence + store, in one place. */
 import type { Individual, LineageRecord } from '@/core';
+import type { ExperimentRecord } from '@/persist';
 import type { LabServices } from '../services/LabServices';
 import type { MiniPreviewRenderer } from '../viewport/types';
 import { replayFrame } from '../viewport/replay';
@@ -19,9 +20,18 @@ export function connectServices(services: LabServices): () => void {
       useLab.getState().setStatus(e.status, e.message);
       const id = useLab.getState().experimentId;
       if (id && (e.status === 'paused' || e.status === 'stopped')) void persistNow(services, e.status);
+      else if (id && e.status === 'running') void getDb().then((db) => db.updateExperiment(id, { status: 'running' })).catch(() => undefined);
     } else ingest(e.report);
   });
   const offTp = services.subscribeThroughput((t) => useLab.getState().setThroughput(t));
+  // Flush a checkpoint when the tab is hidden / closed so a reload can resume close to where it was.
+  const flush = () => {
+    const st = services.experiment.status();
+    if (st === 'running' || st === 'paused') void checkpointNow(services);
+  };
+  const onVis = () => { if (document.visibilityState === 'hidden') flush(); };
+  document.addEventListener('visibilitychange', onVis);
+  window.addEventListener('pagehide', flush);
   void services.listChallenges().then(async (list) => {
     lab.setChallenges(list);
     if (!useLab.getState().challengeId) {
@@ -30,29 +40,43 @@ export function connectServices(services: LabServices): () => void {
       useLab.getState().setChallengeId(list.find((c) => c.id === last)?.id ?? list[0]?.id ?? null);
     }
   });
-  return () => { offExp(); offTp(); };
+  return () => { offExp(); offTp(); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('pagehide', flush); };
 }
 
 let lastCheckpointGen = -1;
+let lastCheckpointAt = 0;
+/** Auto-checkpoint every `settings.checkpointEvery` generations, or every 30 s of slow generations. */
+const CHECKPOINT_EVERY_MS = 30_000;
 async function maybeCheckpoint(services: LabServices) {
   const { experimentId, history } = useLab.getState();
   const every = useUi.getState().settings.checkpointEvery;
   const gen = history.at(-1)?.generation ?? 0;
-  if (!experimentId || !every || gen - lastCheckpointGen < every) return;
-  lastCheckpointGen = gen;
+  if (!experimentId || !every || gen <= lastCheckpointGen) return;
+  if (lastCheckpointGen >= 0 && gen - lastCheckpointGen < every && Date.now() - lastCheckpointAt < CHECKPOINT_EVERY_MS) return;
+  await checkpointNow(services);
+}
+
+let saving: Promise<unknown> = Promise.resolve();
+/** Save the current engine state as a checkpoint of the current experiment (serialised writes). */
+export function checkpointNow(services: LabServices): Promise<unknown> {
+  const { experimentId } = useLab.getState();
   const snap = services.experiment.snapshot();
-  if (!snap) return;
-  const db = await getDb();
-  await db.saveCheckpoint(experimentId, snap).catch(() => undefined);
+  if (!experimentId || !snap || snap.generation <= lastCheckpointGen) return saving;
+  lastCheckpointGen = snap.generation;
+  lastCheckpointAt = Date.now();
+  saving = saving.then(async () => {
+    const db = await getDb();
+    await db.saveCheckpoint(experimentId, snap);
+  }).catch(() => undefined);
+  return saving;
 }
 
 async function persistNow(services: LabServices, status: 'paused' | 'stopped') {
   const { experimentId } = useLab.getState();
-  const snap = services.experiment.snapshot();
-  if (!experimentId || !snap) return;
+  if (!experimentId) return;
+  await checkpointNow(services);
   const db = await getDb();
-  await db.saveCheckpoint(experimentId, snap).catch(() => undefined);
-  await db.updateExperiment(experimentId, { status });
+  await db.updateExperiment(experimentId, { status }).catch(() => undefined);
 }
 
 export async function startExperiment(services: LabServices): Promise<void> {
@@ -66,9 +90,10 @@ export async function startExperiment(services: LabServices): Promise<void> {
   });
   await db.saveSettings({ lastChallengeId: s.challengeId });
   lastCheckpointGen = -1;
+  lastCheckpointAt = Date.now();
   s.resetRun();
   s.setExperimentId(rec.id);
-  await services.experiment.start({ challengeId: s.challengeId, config: s.config, perfMode: s.perfMode, robust: s.robust });
+  await services.experiment.start({ challengeId: s.challengeId, config: s.config, perfMode: s.perfMode, robust: s.robust, experimentId: rec.id });
 }
 
 export async function resetExperiment(services: LabServices): Promise<void> {
@@ -90,7 +115,51 @@ export async function branchExperiment(services: LabServices): Promise<void> {
   const child = await db.branchExperiment(s.experimentId, cp);
   s.setExperimentId(child.id);
   useUi.getState().showToast(`Branched at generation ${cp.generation}. The original run is saved.`);
-  await services.experiment.start({ challengeId: child.challengeId, config: { ...snap.config, ...s.config, seed: s.config.seed }, perfMode: s.perfMode, robust: s.robust, resumeFrom: snap });
+  lastCheckpointGen = cp.generation;
+  await services.experiment.start({ challengeId: child.challengeId, config: { ...snap.config, ...s.config, seed: s.config.seed }, perfMode: s.perfMode, robust: s.robust, resumeFrom: snap, experimentId: child.id });
+}
+
+/** The most recent experiment that was running or paused when the page went away, with its latest checkpoint. */
+export async function findResumable(): Promise<{ experiment: ExperimentRecord; generation: number } | null> {
+  const db = await getDb().catch(() => null);
+  if (!db?.persistent) return null;
+  const list = await db.listExperiments().catch(() => []);
+  const exp = list.find((e) => e.status === 'running' || e.status === 'paused');
+  if (!exp) return null;
+  const cp = await db.latestCheckpoint(exp.id).catch(() => undefined);
+  if (!cp) return null;
+  return { experiment: exp, generation: cp.generation };
+}
+
+/** Continue a persisted experiment from its latest checkpoint. */
+export async function resumeExperiment(services: LabServices, experimentId: string): Promise<void> {
+  const db = await getDb();
+  const exp = await db.experiments.get(experimentId);
+  const cp = exp ? await db.latestCheckpoint(exp.id) : undefined;
+  if (!exp || !cp) throw new Error('That experiment has no saved checkpoint.');
+  if (['running', 'paused', 'starting'].includes(services.experiment.status())) await services.experiment.stop();
+  const s = useLab.getState();
+  s.setChallengeId(exp.challengeId);
+  s.setConfig(cp.state.config);
+  s.setPerfMode(exp.perfMode);
+  s.setRobust(exp.robust);
+  s.resetRun(cp.state.history);
+  if (cp.state.bestEver) useLab.setState({ bestEver: cp.state.bestEver, featuredId: cp.state.bestEver.genome.id });
+  s.setExperimentId(exp.id);
+  lastCheckpointGen = cp.generation;
+  lastCheckpointAt = Date.now();
+  await db.updateExperiment(exp.id, { status: 'running' });
+  await services.experiment.start({
+    challengeId: exp.challengeId, config: cp.state.config, perfMode: exp.perfMode, robust: exp.robust, difficulty: exp.difficulty,
+    resumeFrom: cp.state, experimentId: exp.id,
+  });
+  useUi.getState().showToast(`Resumed from generation ${cp.generation}.`);
+}
+
+/** Forget the "resume" offer for an experiment (it stays in storage, marked stopped). */
+export async function dismissResumable(experimentId: string): Promise<void> {
+  const db = await getDb();
+  await db.updateExperiment(experimentId, { status: 'stopped' });
 }
 
 /** Ancestry chain (nearest first), following first parents, at most `depth` records. */

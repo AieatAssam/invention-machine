@@ -1,5 +1,5 @@
 /**
- * Live simulation host (runs inside `live.worker.ts`, or in-process via the
+ * Live simulation host (runs inside `sim.worker.ts` as 'im-live', or in-process via the
  * loopback transport). Steps the featured candidate in real time × speed,
  * streams frames (transferred, ≤ 2 in flight), runs the objective tracker live
  * and supports pause / step / speed / restart / seek-by-resimulation.
@@ -100,7 +100,9 @@ export function createLiveWorkerHost(scope: HostScope, depsSource: DepsSource<Ev
     dirty = false;
     const frame = cloneFrame(sim.frame());
     const sig = sim.signals();
-    const names = Object.keys(sig).sort();
+    // Insertion order of Simulation.signals() = genome.sensors then genome.controllers,
+    // which is the LabServices Frame.signals contract (do not sort).
+    const names = Object.keys(sig);
     const key = names.join('\u0000');
     frame.signals = Float32Array.from(names.map((n) => sig[n]));
     const msg: LiveWorkerToMain = { type: 'frame', frame, status: status() };

@@ -1,0 +1,203 @@
+# Physical model and limitations
+
+> **Simulation ≠ validated engineering design.** Invention Machine evaluates
+> mechanisms in a simplified, planar rigid-body simulation tuned for
+> *robustness and speed of evolutionary search*, not for predictive accuracy.
+> A design that scores well here has demonstrated that it works **in this
+> model**. It has not been checked for material strength, fatigue, tolerances,
+> friction losses, backlash, manufacturability or safety, and it may rely on
+> idealised components (below) that do not exist in that form. Treat every
+> evolved invention as a *concept sketch* that needs real engineering analysis
+> and physical prototyping before anybody builds or relies on it. See also
+> [FABRICATION.md](FABRICATION.md).
+
+The authoritative, machine-readable description of the model is
+`PHYSICS_INFO` in `src/physics/info.ts` (tunables in `src/physics/constants.ts`);
+this page explains it for users. Measured throughput on the development
+machine is in [EVOLUTION.md § Throughput](EVOLUTION.md#throughput) and
+`docs/experiments/bench.json`.
+
+## 1. Planar world, units and conventions
+
+| aspect | model |
+|---|---|
+| engine | Rapier2D 0.21 (`@dimforge/rapier2d-compat`), WASM, CPU, single-threaded per simulation |
+| dimension | **planar (2D)**: x → right, y → up. Parts are rendered as extruded solids but have no depth physics |
+| units | SI: m, kg, s, rad, N, N·m, J, W |
+| mass | **areal density** (kg/m²) × exact shape area — "unit depth". A 1 m × 0.1 m beam at 500 kg/m² weighs 50 kg |
+| inertia | exact for the same planar shapes (cams: exact union of two discs) |
+| out-of-plane | none: no torsion about the long axis, no lateral buckling, no wobble, no 3D contacts |
+| layers | 4 collision layers. Two machine parts collide only if they share a layer **and** are not directly jointed, so linkages may cross like real mechanisms built on offset planes |
+
+Consequences of the planar assumption: walkers cannot fall sideways, wheels
+cannot steer or tip over laterally, bridges cannot buckle out of plane, and
+anything "behind" something else on another layer passes through it freely.
+
+## 2. Time integration and solver
+
+| setting | value |
+|---|---|
+| timestep | fixed, exactly the challenge's `simulation.timestep` (1/60, 1/120 or 1/240 s); one Rapier step per simulation step |
+| solver iterations | 6 per step (Rapier default is 4) |
+| sleeping | disabled — every body is simulated every step |
+| CCD | continuous collision detection on dynamic bodies with smallest dimension < 0.25 m |
+| settle phase | `settleTime` seconds before scoring: motors, controllers, drives, events and kinematic motions are inactive; `probe.time` is negative |
+
+Rapier is an impulse-based, iterative solver. Joints are therefore slightly
+compliant under large loads (rigid distance joints show ≈1–3 % transient length
+error), stacked contacts can jitter, and very stiff / very light combinations
+converge over several steps. Smaller timesteps reduce these effects at a
+proportional cost in evaluation time.
+
+## 3. Components
+
+### Parts (all physical rigid bodies)
+
+| kind | geometry | notes |
+|---|---|---|
+| beam | slender box (length × thickness) | lever arms, links, legs, struts |
+| plate | box (width × height) | chassis, panels |
+| wheel | disc | rolls on contact friction; **no rolling resistance** |
+| gear | disc of pitch radius | collides as a disc; meshing is the *idealised* coupling below |
+| cam | base circle ∪ offset lobe circle | physical contact cam |
+| weight | dense compact disc | counterweights, ballast |
+| polygon | convex, 3–8 vertices | wedges, scoops, feet |
+
+Friction (Coulomb, per material pair) and restitution are per part; challenge
+terrain/objects use named materials.
+
+### Joints
+
+| kind | fidelity | model |
+|---|---|---|
+| revolute | physical | pin joint; optional limits, motor and torsional spring-damper (the spring is idealised) |
+| prismatic | physical | slider along an axis in body A's frame; limits, optional motor / linear spring |
+| weld | physical | rigid connection (structural frames) |
+| spring | **idealised** | massless linear spring-damper between anchors (Rapier implicit spring: stable for every stiffness within limits) |
+| distance | **idealised** | massless rigid rod, or a rope (`rope: true`, max length only) |
+
+Joint coordinates are measured from the **built** configuration (angle 0 and
+slide 0 as built). Anchors of revolute/weld/prismatic joints are made
+coincident at build time; limits that exclude the built pose are widened to
+include it. Optional `breakForce` breaks a joint when its (reconstructed, see §6)
+2-step-average reaction force exceeds the limit.
+
+### Motors (servo actuators)
+
+Motors are explicit PI servos computed in JS, not Rapier's built-in motors, so
+the applied torque is known exactly every step:
+
+- velocity mode: τ = clamp(K·e + (K/0.25 s)·∫e dt, ±maxTorque), e = signal·maxSpeed − ω,
+  K = 0.6·I_eff/dt with I_eff a lower bound of the effective inertia across the joint
+  (unconditionally stable; the integral term removes steady-state droop under load).
+- position mode: an outer loop ω* = clamp(15 s⁻¹·(q* − q), ±maxSpeed) on top.
+- maxTorque / maxSpeed are the minimum of the gene, the challenge limit and the global genome limit.
+- **Power cap** (`maxPower`): all motor torques are scaled each step so the predicted Σ|τ·ω| ≤ maxPower, with a measured-power feedback backstop. Transient overshoot of a few percent is possible.
+- **Energy budget** (`energyBudget`): motors are throttled to the remaining budget and cut out permanently when it is spent (allowed spring pre-load energy counts against it).
+- Servos have finite bandwidth: driving very large reflected inertias they converge over several steps.
+
+Controllers (constant, oscillator, neuron, threshold, sequence) and sensors
+(contact, ray distance, joint angle, tilt, speed) are **idealised**: noise-free,
+zero latency, outputs clamped to [−1, 1].
+
+### Gears (idealised)
+
+A `GearCoupling` imposes ω_B = ratio·ω_A between two revolute joints. Each step,
+before the solve, the coupling error (plus a small phase-drift term, 0.05/step)
+is removed with gain 0.9 by equal-and-opposite angular impulses on the two
+bodies of each joint, using pin-constrained effective inertias (two
+Gauss–Seidel passes, |impulse| ≤ 10⁵ N·m·dt). Net angular impulse is zero and
+the coupling is workless at convergence. **There is no tooth contact, backlash,
+tooth force, mesh friction or efficiency loss.** With large reflected inertias
+the coupling is slightly compliant.
+
+### Springs
+
+Machine spring joints and torsional / linear joint springs are Rapier implicit
+spring-dampers. Pre-load (rest length ≠ built length) is only kept when the
+challenge sets `build.limits.allowPreload`; its stored energy then counts
+against the energy budget. Otherwise rest length / angle equals the built one,
+so a spring cannot be a hidden battery.
+
+### Environment forces
+
+- **Wind**: F = 0.6·|w|·S·(w − v) on every dynamic body, S = body diameter (2 × bounding radius), integrated exactly (exponential relaxation), so wind never pushes a body faster than the wind. No lift, no shielding, no turbulence.
+- **Air drag**: linear velocity damping v ← v·exp(−airDrag·dt) on all dynamic bodies.
+- Gravity can change through events (`setGravity`).
+- Kinematic challenge objects follow their `MotionSpec` exactly (infinite mass), in scored time only.
+
+## 4. Measurements, energy accounting
+
+All actuator, gear, wind, drag and event forces of a step are accumulated and
+applied as constant forces/torques over the step, so the work τ·Δq is exact:
+
+| measure | definition |
+|---|---|
+| `energyUsed` | Σ |τ·Δq| over all motors and steps (electrical-equivalent energy, no regeneration) |
+| `workDone` | Σ max(0, τ·Δq) (positive mechanical work) |
+| `power`, `peakPower` | instantaneous Σ|τ·ω| and its maximum |
+| kinetic / potential / elastic energy | over the machine's bodies (PE relative to start) |
+| `efficiency` | mechanical energy gained by challenge objects ÷ actuator energy, clamped to [0, 1] |
+| `complexity` | parts + joints + motors + sensors + controllers + gears |
+
+Behaviour descriptor (used by novelty search and MAP-Elites; 8 values in
+[0, 1]): final COM x and y normalised to the world bounds, mean COM height,
+path length L/(L + W/4), mean |ω| of the heaviest part s/(s + π), ground-contact
+duty, energy per weight e/(e + 1) with e = energyUsed/(mass·|g|), and
+mass/maxMass.
+
+## 5. Integrity monitor and anti-exploit rules
+
+Evolution is very good at finding simulator bugs. Every evaluation runs an
+integrity monitor; a tripped flag makes the candidate **invalid**
+(fitness = −10⁶, never selected as a champion):
+
+| flag | trips when |
+|---|---|
+| `nan` | any non-finite position, velocity or energy |
+| `overspeed` | a dynamic body's COM speed + \|ω\|·bounding radius > 150 m/s |
+| `explosion` | a velocity jump > 60 m/s in one step (bodies hit by a scripted impulse that step are exempt) |
+| `teleport` | COM displacement > 2·max(\|v\|)·dt + 0.25 m in one step |
+| `penetration` | contact depth > clamp(0.5·smallest dimension, 0.04 m, 0.25 m) for 4 consecutive steps |
+| `joint-violation` | joint anchor separation (or distance-joint length error) > 0.1 m (+10 % of length) for 4 steps |
+| `out-of-bounds` | machine COM outside the world bounds by more than max(2 m, 10 % of the larger extent) |
+| `energy-gain` | total mechanical + spring energy of ALL dynamic bodies exceeds E₀ + actuator energy + external inputs (drives, impulses, wind work, an upper bound of work by moving kinematic bodies) + tolerance 0.15·(\|E₀\| + Σm\|g\|·0.5 m + inputs) + 2 J, for 10 consecutive steps (or immediately above 5× the tolerance). Re-baselined on gravity changes, removals, releases and joint breaks |
+| `invalid-genome` | structural problems, challenge build-rule violations (counts, mass > 1.01 × max, disallowed kinds, mount capacity), parts outside the build envelope (±1 mm), or initial overlap with terrain/objects deeper than max(0.01 m, 0.2 × smallest dimension) |
+| `timeout` | the evaluation exceeded its wall-time allowance |
+
+The energy-gain check is what catches the classic "free energy from solver
+error" exploits (jitter-driven propulsion, interpenetration ejection, spring
+wind-up); the energy budget, power cap and pre-load rules close the
+"hidden battery" exploits. Challenges add their own `disqualify` rules (e.g.
+*sprint* disqualifies leaving the world or being launched > 6 m high, and
+measures progress as the *smaller* of the rearmost-point and COM advance so
+throwing a part forward or toppling over scores nothing).
+
+Known gaps: the thresholds are heuristics. A cleverly slow exploit that stays
+within the 15 % energy tolerance would not be flagged; joint reaction forces are
+reconstructed, so `breakForce` and `peakJointForce` are approximate in closed
+kinematic loops.
+
+## 6. Other approximations
+
+- **Joint reaction forces** are not read from the solver (Rapier does not expose joint impulses): they are reconstructed each step from Newton residuals of each body, peeled from the leaves of the joint graph; in closed loops the residual is shared equally.
+- **Fragile objects** break when their acceleration |Δv|/dt averaged over 3 steps exceeds `maxAcceleration`, or the contact impulse in one step exceeds `maxImpulse`.
+- **Contacts** count as touching when the contact has positive impulse or separation < 5 mm; reported contact forces are normal forces.
+- No deformation, fracture of parts, rolling resistance, fluid dynamics (beyond the linear wind/drag models), thermal effects, electrical models or sensor noise.
+
+## 7. Determinism
+
+- Within one build and one JS/WASM runtime, identical inputs (challenge, genome, evaluation seed, variation index) give **bit-identical** results. All randomness (variations, event jitter, evolution) comes from the seeded `Rng`; `Math.random` is never used.
+- Each evaluation builds a fresh Rapier world, so results do not depend on evaluation order, on which worker evaluates a genome, or on the number of workers. This is verified experimentally (bit patterns of fitness and behaviour; [EVOLUTION.md § D](EVOLUTION.md#d-reproducibility)).
+- A whole evolutionary run is reproducible for the same seed, configuration, challenge and build. Re-running in a fresh process (new WASM instance) gives the same curve, bit for bit.
+- **Limits**: the app uses the standard `@dimforge/rapier2d-compat` package, not Rapier's separate cross-platform "deterministic" build. WASM float arithmetic is IEEE-754 and in practice reproducible, but results may differ between Rapier versions, between builds of this app, and in principle between JS engines where JS-side math in the simulation loop (e.g. `Math.sin` for oscillator controllers, `Math.exp` for drag and wind relaxation) is implemented differently (these functions are not required to be correctly rounded, so Chrome, Firefox and Safari can disagree in the last bit, and chaotic mechanisms amplify such differences). Share a genome *and* re-evaluate it in the recipient's browser rather than trusting a fitness number computed elsewhere.
+
+## 8. Variations and robust evaluation
+
+Challenges declare randomised `variations` (e.g. ground friction, gravity,
+cargo mass and position). Variation index 0 is the nominal world; indices
+1..count−1 are deterministic draws from (challenge id, evaluation seed, index).
+Robust evaluation (`variation: 'all'`) evaluates a genome under all `count`
+conditions and uses the mean fitness (the worst case is reported as
+`fitnessWorst`). It costs `count`× more simulation per candidate. See
+[EVOLUTION.md § E](EVOLUTION.md#e-robustness) for measured generalisation gaps.

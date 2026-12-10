@@ -40,9 +40,9 @@ export function LabBar() {
             <Icon name="play" /><span>Start</span>
           </button>
         ) : status === 'running' ? (
-          <button type="button" className="btn btn--primary" onClick={() => guard(services?.experiment.pause())}><Icon name="pause" /><span className="hide-sm">Pause</span></button>
+          <button type="button" className="btn btn--primary" aria-label="Pause" onClick={() => guard(services?.experiment.pause())}><Icon name="pause" /><span className="hide-sm">Pause</span></button>
         ) : (
-          <button type="button" className="btn btn--primary" onClick={() => guard(services?.experiment.resume())}><Icon name="play" /><span className="hide-sm">Resume</span></button>
+          <button type="button" className="btn btn--primary" aria-label="Resume" onClick={() => guard(services?.experiment.resume())}><Icon name="play" /><span className="hide-sm">Resume</span></button>
         )}
         <button type="button" className="btn btn--icon hide-sm" aria-label="Run one generation" title="Run one generation" disabled={!services || status !== 'paused'} onClick={() => guard(services?.experiment.step())}><Icon name="step" /></button>
         <button type="button" className="btn btn--icon hide-sm" aria-label="Stop" title="Stop" disabled={!active} onClick={() => guard(services?.experiment.stop())}><Icon name="stop" /></button>

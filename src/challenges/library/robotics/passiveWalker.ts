@@ -1,0 +1,67 @@
+import type { TerrainSpec } from '../locomotion/kit';
+import { ALL_JOINTS, M, NO_WHEEL_PARTS, and, clamp, div, ge, launched, leftWorld, meanOver, mul, progress, spec } from '../locomotion/kit';
+
+/** A long straight incline descending to the right at `deg`, its surface passing through (0, 0). */
+function incline(deg: number): TerrainSpec[] {
+  const th = (deg * Math.PI) / 180, W = 44, H = 1, xm = 15;
+  const cx = xm - Math.sin(th) * H / 2, cy = -xm * Math.tan(th) - Math.cos(th) * H / 2;
+  return [
+    { id: 'incline', label: `${deg}° incline`, shape: { type: 'box', width: W / Math.cos(th), height: H }, pose: { x: Math.round(cx * 1000) / 1000, y: Math.round(cy * 1000) / 1000, angle: -th }, material: 'ground' },
+    { id: 'end-wall', shape: { type: 'box', width: 1, height: 10 }, pose: { x: 35, y: -36 * Math.tan(th), angle: 0 }, material: 'ground' },
+  ];
+}
+const upright = meanOver(M('uprightness'));
+
+export const roboPassiveWalker = spec({
+  id: 'robo-passive-walker',
+  title: 'Passive Dynamic Walker',
+  summary: 'With no motors at all, walk down a gentle 4° slope on legs, powered only by gravity.',
+  description:
+    'Passive dynamic walkers (McGeer, 1990) walk down shallow slopes with no motors or control: gravity supplies the energy, ' +
+    'and the swing of the legs is set purely by their geometry and mass distribution. Build one: motors and round parts ' +
+    'are forbidden (beams, plates, polygons; hinges, sliders, welds, springs and links allowed). The slope is 4° — too ' +
+    'shallow for anything to slide, so the machine has to rock and step. A gentle 20 N·s nudge starts it moving at t = 0. ' +
+    'Score: distance travelled down the slope by the whole machine (smaller of the advance of the rearmost point and of the ' +
+    'centre of mass) and how upright the main (heaviest) body stays, scaled by distance so that standing still earns nothing; ' +
+    'rimless-wheel style tumbling therefore scores lower than a walker with a steady torso. Solved after 8 m with the main ' +
+    'body averaging uprightness ≥ 0.6. Variations change the slope friction and the size of the nudge.',
+  category: 'robotics',
+  tags: ['passive', 'walking', 'no-motors', 'gravity'],
+  difficulty: 4,
+  visual: { description: 'A long, smooth ramp descending gently to the right, marked every metre.', camera: { center: { x: 8, y: -0.3 }, width: 18 }, accent: '#6aa36f' },
+  world: { bounds: { min: { x: -6, y: -6 }, max: { x: 36, y: 8 } }, gravity: { x: 0, y: -9.81 } },
+  materials: { ground: { friction: 0.8, restitution: 0.02, density: 1000, color: '#6f7d5c' } },
+  terrain: incline(4),
+  build: {
+    spawn: { x: 1.4, y: 0.7, angle: 0 },
+    envelope: { min: { x: 0, y: 0.02 }, max: { x: 2.8, y: 1.6 } },
+    allowedParts: NO_WHEEL_PARTS, allowedJoints: ALL_JOINTS, allowedControllers: [],
+    allowMotors: false, allowSensors: false, allowGears: false,
+    limits: { maxParts: 14, maxJoints: 20, maxMass: 60, maxMotors: 0, maxMotorTorque: 0, maxMotorSpeed: 0, maxSprings: 6, maxSpringStiffness: 5000 },
+  },
+  simulation: { duration: 18, timestep: 1 / 120, settleTime: 0.5 },
+  events: [{ at: 0, type: 'impulse', target: 'machine', impulse: { x: 20, y: 0 } }],
+  variations: {
+    count: 4,
+    params: [
+      { path: 'materials.ground.friction', distribution: { type: 'uniform', min: 0.6, max: 1.0 } },
+      { path: 'events[0].impulse.x', distribution: { type: 'uniform', min: 12, max: 30 } },
+    ],
+  },
+  metrics: {
+    distance: { label: 'Distance down the slope', unit: 'm', expr: progress },
+    upright: { label: 'Mean uprightness of the main body', expr: upright },
+    meanSpeed: { label: 'Mean speed', unit: 'm/s', expr: div(progress, { op: 'const', name: 'duration' }) },
+    descent: { label: 'Height lost', unit: 'm', expr: { op: 'neg', args: [{ op: 'delta', args: [M('comY')] }] } },
+  },
+  objectives: [
+    { id: 'distance', label: 'Distance walked', unit: 'm', goal: 'maximize', weight: 3, expr: progress, normalize: { worst: 0, best: 16 } },
+    { id: 'posture', label: 'Steady torso (× fraction of 8 m)', goal: 'maximize', weight: 1.5, expr: mul(upright, clamp(div(progress, 8), 0, 1)), normalize: { worst: 0, best: 1 } },
+  ],
+  success: and(ge(progress, 8), ge(upright, 0.6)),
+  disqualify: [leftWorld(), launched(2)],
+  difficultyLevels: [
+    { id: 'shallow', label: 'Shallower slope (2.5°)', patch: { terrain: incline(2.5) } },
+    { id: 'rigid', label: 'No springs', patch: { build: { allowedJoints: ['revolute', 'prismatic', 'weld', 'distance'], limits: { maxSprings: 0 } } } },
+  ],
+});

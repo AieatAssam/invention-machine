@@ -3,7 +3,7 @@
  * terse builders for expression nodes and recurring scene pieces. Everything
  * here returns plain JSON data — challenges stay pure data.
  */
-import type { ChallengeSpec, Expr, ExprNode, MaterialSpec, ShapeSpec, Vec2 } from '../../../core';
+import type { ChallengeSpec, Expr, ExprNode, MaterialSpec, MountSpec, ObjectSpec, ShapeSpec, Vec2, WorldJointSpec } from '../../../core';
 import { normalizeChallenge, type ChallengeDraft } from '../../../challenge';
 
 // ───────────────────────── expressions ─────────────────────────
@@ -124,4 +124,75 @@ export const STRUCT_PARTS = ['beam', 'plate', 'polygon'] as const;
 /** Fill the common boilerplate and normalise a compact draft into a full spec. */
 export function define(draft: ChallengeDraft): ChallengeSpec {
   return normalizeChallenge({ formatVersion: 1, author: 'Invention Machine', license: 'CC0-1.0', ...draft });
+}
+
+// ───────────────────────── transmission rigs ─────────────────────────
+
+
+export interface ShaftOptions {
+  /** Joint id; the disc object is `${id}-disc`, mounts `${id}-hub` (weld) and `${id}-pin` (revolute/distance). */
+  id: string;
+  x: number; y: number;
+  radius?: number;
+  mass?: number;
+  /** Crank-pin radius (omit for no pin mount). */
+  pin?: number;
+  /** Crank-pin angle on the disc (rad, default 0 = +x). */
+  pinAngle?: number;
+  drive?: WorldJointSpec['drive'];
+  load?: WorldJointSpec['load'];
+  label?: string;
+  /** Does the disc itself collide with machine parts? Default false (machines attach via the hub). */
+  collides?: boolean;
+  /** Extra collision shapes on the disc (spokes, star wheels). */
+  extraShapes?: ObjectSpec['shapes'];
+  hubCapacity?: number;
+}
+
+/** A disc on a ground revolute joint (an input or output shaft) with hub and pin mounts. */
+export function shaft(o: ShaftOptions): { objects: ObjectSpec[]; joints: WorldJointSpec[]; mounts: MountSpec[] } {
+  const disc = `${o.id}-disc`;
+  const objects: ObjectSpec[] = [{
+    id: disc, label: o.label ?? `${o.id} shaft`, body: 'dynamic', material: 'steel', mass: o.mass ?? 2,
+    shapes: [{ type: 'circle', radius: o.radius ?? 0.12 }, ...(o.extraShapes ?? [])], pose: { x: o.x, y: o.y, angle: 0 },
+    ...(o.collides ? {} : { collidesWithMachine: false, sensor: true }),
+  }];
+  const joints: WorldJointSpec[] = [{
+    id: o.id, kind: 'revolute', a: 'ground', b: disc, anchorA: { x: o.x, y: o.y }, anchorB: { x: 0, y: 0 },
+    ...(o.drive ? { drive: o.drive } : {}), ...(o.load ? { load: o.load } : {}),
+  }];
+  const mounts: MountSpec[] = [{ id: `${o.id}-hub`, label: `${o.label ?? o.id} hub`, on: disc, position: { x: 0, y: 0 }, allowedJoints: ['weld'], capacity: o.hubCapacity ?? 2 }];
+  if (o.pin) mounts.push({ id: `${o.id}-pin`, label: `${o.label ?? o.id} crank pin`, on: disc, position: { x: +(o.pin * Math.cos(o.pinAngle ?? 0)).toFixed(4), y: +(o.pin * Math.sin(o.pinAngle ?? 0)).toFixed(4) }, allowedJoints: ['revolute', 'distance'], capacity: 2 });
+  return { objects, joints, mounts };
+}
+
+/** Merge several rig pieces. */
+export function rig(...parts: { objects?: ObjectSpec[]; joints?: WorldJointSpec[]; mounts?: MountSpec[] }[]) {
+  return {
+    objects: parts.flatMap((p) => p.objects ?? []),
+    joints: parts.flatMap((p) => p.joints ?? []),
+    mounts: parts.flatMap((p) => p.mounts ?? []),
+  };
+}
+
+/** Build rules for passive transmissions: no motors, sensors, controllers. */
+export function passiveBuild(b: {
+  spawn: { x: number; y: number; angle: number }; envelope: { min: Vec2; max: Vec2 };
+  parts?: string[]; joints?: string[]; gears?: boolean; maxParts?: number; maxJoints?: number; maxMass?: number;
+  maxSprings?: number; maxSpringStiffness?: number; maxMaterialArea?: number;
+}) {
+  return {
+    spawn: b.spawn, envelope: b.envelope,
+    allowedParts: (b.parts ?? ['beam', 'plate', 'wheel', 'cam', 'polygon']) as never[],
+    allowedJoints: (b.joints ?? ['revolute', 'weld', 'distance']) as never[],
+    allowedControllers: [],
+    allowMotors: false, allowSensors: false, allowGears: !!b.gears,
+    limits: {
+      maxParts: b.maxParts ?? 10, maxJoints: b.maxJoints ?? 14, maxMass: b.maxMass ?? 30,
+      maxMotors: 0, maxMotorTorque: 0, maxMotorSpeed: 0,
+      ...(b.maxSprings !== undefined ? { maxSprings: b.maxSprings } : {}),
+      ...(b.maxSpringStiffness !== undefined ? { maxSpringStiffness: b.maxSpringStiffness } : {}),
+      ...(b.maxMaterialArea !== undefined ? { maxMaterialArea: b.maxMaterialArea } : {}),
+    },
+  };
 }

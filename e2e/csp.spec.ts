@@ -12,7 +12,8 @@ test('app boots under the proposed strict CSP with no violations', async ({ page
     (url) => url.href === docUrl || url.href === `${docUrl}index.html`,
     async (route) => {
       const res = await route.fetch();
-      const html = (await res.text()).replace(
+      // index.html ships the same policy; drop it so exactly one (the proposal) is in force.
+      const html = (await res.text()).replace(/<meta\s+http-equiv="Content-Security-Policy"[^>]*>\s*/i, '').replace(
         /<head>/i,
         `<head>\n<meta http-equiv="Content-Security-Policy" content="${PROPOSED_CSP}">`,
       );
@@ -52,4 +53,10 @@ test('app boots under the proposed strict CSP with no violations', async ({ page
   });
   expect(enforced.ran, 'CSP must block inline script').toBe(false);
   expect(enforced.violations, 'the probe is reported as a violation').toBeGreaterThan(0);
+});
+
+test('the shipped index.html carries exactly the proposed CSP', async ({ request }) => {
+  const html = await (await request.get('./')).text();
+  const metas = [...html.matchAll(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"/gi)].map((m) => m[1]);
+  expect(metas).toEqual([PROPOSED_CSP]);
 });

@@ -19,6 +19,7 @@ import {
 } from '../core';
 import type { BoundEvaluator, EvalBackend, ThroughputStats } from './backend';
 import type { RuntimeDeps } from './deps';
+import { genomeContextFor } from './context';
 import { Emitter } from './emitter';
 import { type PerfMode, interGenerationDelayFor } from './perf';
 import { isAbortError } from './protocol';
@@ -345,7 +346,7 @@ export class ExperimentController {
     const nominal = deps.resolveChallenge(spec, { seed: options.evalSeed, variationIndex: 0, difficulty: options.difficulty });
     const evalOpts: EvalOptions = { seed: options.evalSeed, variation: options.robust ? 'all' : 0, difficulty: options.difficulty };
     this.binding = backend.bind(spec, evalOpts);
-    this.engine = deps.createEngine(config, deps.genomeOps, { build: nominal.build, mounts: nominal.mounts }, this.binding, restore);
+    this.engine = deps.createEngine(config, deps.genomeOps, genomeContextFor(nominal), this.binding, restore);
     this.initialised = !!restore;
     this.lastState = restore ?? null;
     this.lastReportData = null;

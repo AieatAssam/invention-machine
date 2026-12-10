@@ -11,6 +11,7 @@ import { FeaturedViewport } from './FeaturedViewport';
 import { Inspector } from './Inspector';
 import { LabBar } from './LabBar';
 import { PopulationGrid } from './PopulationGrid';
+import { ResumeBanner } from './ResumeBanner';
 
 const MOBILE_Q = '(max-width: 760px)';
 function useIsMobile(): boolean {
@@ -27,6 +28,7 @@ export function LabScreen() {
     <div className="lab">
       <h1 className="sr-only">Lab</h1>
       <LabBar />
+      <ResumeBanner />
       {mobile ? <MobileLab /> : <DesktopLab />}
     </div>
   );

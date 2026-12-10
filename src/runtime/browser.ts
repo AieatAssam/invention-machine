@@ -21,17 +21,19 @@ export function supportsModuleWorkers(): boolean {
   if (typeof Worker === 'undefined') return false;
   try {
     const opts = { get type() { moduleWorkerSupport = true; return 'module' as const; } };
-    new Worker('data:text/javascript,', opts).terminate();
+    // An unparsable URL: the options dictionary (and so the `type` getter) is read
+    // before URL parsing throws, so no worker is created and no CSP report fires.
+    new Worker('http://[', opts).terminate();
   } catch { /* unsupported or blocked */ }
   return moduleWorkerSupport;
 }
 
 export function createEvalWorker(): WorkerLike {
-  return wrapWorker(new Worker(new URL('./eval.worker.ts', import.meta.url), { type: 'module', name: 'im-eval' }));
+  return wrapWorker(new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module', name: 'im-eval' }));
 }
 
 export function createLiveWorker(): WorkerLike {
-  return wrapWorker(new Worker(new URL('./live.worker.ts', import.meta.url), { type: 'module', name: 'im-live' }));
+  return wrapWorker(new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module', name: 'im-live' }));
 }
 
 const loadRealEvalDeps = (): Promise<EvalDeps> => import('./deps.real').then((m) => m.realEvalDeps);

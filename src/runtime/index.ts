@@ -22,6 +22,7 @@ export {
   type ControllerState, type ControllerOptions, type ControllerEventMap, type StartOptions,
   type ExperimentOptions, type ExperimentCheckpoint, type CheckpointStore, type VisibilitySource,
 } from './controller';
+export { genomeContextFor } from './context';
 export { runHeadless, type HeadlessOptions, type HeadlessResult } from './headless';
 export { Emitter } from './emitter';
 export { type Clock, realClock, Gate, sleep, yieldToEventLoop } from './schedule';

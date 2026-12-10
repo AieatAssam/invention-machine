@@ -13,6 +13,7 @@ import {
   type ChallengeSpec, type EvalOptions, type EvalResult, type Genome, type IntegrityFlag,
   type PhysicalSummary, type Replay, type ScoreBreakdown, type Simulation,
 } from '../core';
+import { genomeContextFor } from './context';
 import type { EvalDeps, ResolveOptions } from './deps';
 
 export interface EvalEnv {
@@ -420,7 +421,7 @@ export function* evaluateGenomeSteps(
 
 function safeValidate(deps: EvalDeps, genome: Genome, resolved: ChallengeSpec): EvalResult | null {
   try {
-    const issues = deps.validateGenome!(genome, { build: resolved.build, mounts: resolved.mounts });
+    const issues = deps.validateGenome!(genome, genomeContextFor(resolved));
     const err = issues.find((i) => i.severity === 'error');
     if (err) return invalidResult(genome, resolved.id, ['invalid-genome'], { id: `genome:${err.code}`, label: err.message });
     return null;

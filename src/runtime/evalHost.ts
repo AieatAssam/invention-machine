@@ -1,6 +1,6 @@
 /**
  * Evaluation worker host logic (transport-agnostic, unit-testable in Node).
- * `eval.worker.ts` binds it to the real worker scope.
+ * `sim.worker.ts` binds it to the real worker scope.
  *
  * - Lazy WASM init on the first `eval`.
  * - Specs cached by id (sent once per worker per experiment).

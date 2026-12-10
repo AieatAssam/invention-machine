@@ -3,6 +3,7 @@
  * benches, tests). Deterministic for a given (spec, config, seeds, options).
  */
 import type { ChallengeSpec, EngineState, EvolutionConfig, GenerationReport, Genome, Individual } from '../core';
+import { genomeContextFor } from './context';
 import { defaultEvalSeed } from './controller';
 import type { RuntimeDeps } from './deps';
 import { MainThreadBackend } from './mainThread';
@@ -39,7 +40,7 @@ export async function runHeadless(
   const backend = new MainThreadBackend(deps, { perfMode: 'max', sliceMs: Infinity });
   const evaluator = backend.bind(spec, { seed: evalSeed, variation: opts.robust ? 'all' : 0, difficulty: opts.difficulty });
   const nominal = deps.resolveChallenge(spec, { seed: evalSeed, variationIndex: 0, difficulty: opts.difficulty });
-  const engine = deps.createEngine(config, deps.genomeOps, { build: nominal.build, mounts: nominal.mounts }, evaluator, opts.restore);
+  const engine = deps.createEngine(config, deps.genomeOps, genomeContextFor(nominal), evaluator, opts.restore);
   let last: GenerationReport | null = null;
   let done = 0;
   let aborted = false;

@@ -68,11 +68,11 @@ export const pickPlace: ChallengeSpec = {
     { id: 'pick', label: 'Pick-up spot', role: 'start', shape: { type: 'box', width: 0.8, height: 0.4 }, pose: { x: 1.15, y: 0.7, angle: 0 } },
   ],
   mounts: [
-    { id: 'base', label: 'Pedestal mount', on: 'ground', position: { x: 0, y: 0.6 }, allowedJoints: ['revolute', 'weld', 'prismatic'], capacity: 2 },
+    { id: 'base', label: 'Pedestal mount', on: 'ground', position: { x: 0, y: 0.63 }, allowedJoints: ['revolute', 'weld', 'prismatic'], capacity: 2 },
   ],
   build: {
     spawn: { x: 0, y: 1.2, angle: 0 },
-    envelope: { min: { x: -0.65, y: 0.6 }, max: { x: 0.65, y: 2.4 } },
+    envelope: { min: { x: -0.9, y: 0.6 }, max: { x: 0.9, y: 2.4 } },
     allowedParts: ALL_PARTS,
     allowedJoints: ALL_JOINTS,
     allowedControllers: ALL_CONTROLLERS,
@@ -100,6 +100,7 @@ export const pickPlace: ChallengeSpec = {
   objectives: [
     { id: 'proximity', label: 'Box ends near the tray', unit: 'm', goal: 'minimize', weight: 2, expr: distTo('box', 'tray'), normalize: { worst: 2.1, best: 0 } },
     { id: 'placed', label: 'Time placed and released', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [placed] }, normalize: { worst: 0, best: 8 } },
+    { id: 'reach', label: 'Arm reaches the pick-up table (shaping)', unit: 'm', goal: 'maximize', weight: 0.25, expr: { op: 'maxOver', args: [{ op: 'min', args: [{ op: 'measure', name: 'maxX' }, 1.0] }] }, normalize: { worst: 0.5, best: 1.0 } },
     { id: 'lift', label: 'Peak box height (shaping)', unit: 'm', goal: 'maximize', weight: 0.5, expr: { op: 'maxOver', args: [{ op: 'min', args: [{ op: 'posY', ref: obj('box') }, 1.3] }] }, normalize: { worst: 0.65, best: 1.3 } },
   ],
   success: { op: 'heldFor', seconds: 2, args: [placed] },

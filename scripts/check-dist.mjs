@@ -23,6 +23,7 @@ export const ALLOWED_HOSTS = {
   'w3.org': 'namespace URIs — identifiers, never fetched',
   'react.dev': 'React production error-decoder link embedded in error message text — never fetched',
   'reactjs.org': 'older React error-decoder text — never fetched',
+  'json-schema.org': 'JSON Schema "$schema" dialect URI in the published challenge schemas — an identifier, never fetched',
 };
 
 /**
