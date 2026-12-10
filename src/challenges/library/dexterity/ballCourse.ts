@@ -1,5 +1,5 @@
 import type { ChallengeSpec, Expr } from '../../../core';
-import { ALL_CONTROLLERS, ALL_PARTS, and, inRegion, machineOutside, num, obj, pick, posX, slow, touching } from './shared';
+import { ALL_CONTROLLERS, ALL_PARTS, and, inRegion, machineOutside, num, obj, pick, posX, posY, slow, touching } from './shared';
 
 /** Distance to the cup; a ball lying in the trap counts as the worst case. */
 const gap: Expr = { op: 'if', args: [inRegion('ball', 'trap'), 3.2, { op: 'distanceToRegion', ref: obj('ball'), region: 'cup' }] };
@@ -7,6 +7,8 @@ const inCup: Expr = and(inRegion('ball', 'cup'), slow('ball', 0.05));
 /** How far right the ball got (capped at the cup centre). */
 const lead: Expr = { op: 'maxOver', args: [{ op: 'min', args: [posX('ball'), 2.6] }] };
 
+/** Highest the ball got while over the approach to the wall (x 0.2–1.3 m): shaping for lifting it over the 1.5 m wall. */
+const clearance: Expr = { op: 'maxOver', args: [{ op: 'if', args: [{ op: 'between', args: [posX('ball'), 0.2, 1.3] }, posY('ball'), 0] }] };
 /**
  * Pinball-style obstacle course on a pegboard. A ball rolls off a start ramp,
  * would drop into a trap, and must instead be guided over a 1.2 m wall into a
@@ -42,7 +44,7 @@ export const ballCourse: ChallengeSpec = {
     { id: 'start-ramp', shape: { type: 'polyline', points: [{ x: -3.6, y: 2.9 }, { x: -3.6, y: 2.5 }, { x: -2.2, y: 2.0 }] }, material: 'wood' },
     { id: 'trap-left', shape: { type: 'box', width: 0.1, height: 0.6 }, pose: { x: -2.2, y: 0.3, angle: 0 }, material: 'wood' },
     { id: 'trap-right', shape: { type: 'box', width: 0.1, height: 0.6 }, pose: { x: 0.0, y: 0.3, angle: 0 }, material: 'wood' },
-    { id: 'wall', shape: { type: 'box', width: 0.2, height: 1.2 }, pose: { x: 1.2, y: 0.6, angle: 0 }, material: 'concrete' },
+    { id: 'wall', shape: { type: 'box', width: 0.2, height: 1.5 }, pose: { x: 1.2, y: 0.75, angle: 0 }, material: 'concrete' },
     { id: 'cup-left', shape: { type: 'box', width: 0.08, height: 0.3 }, pose: { x: 2.3, y: 0.15, angle: 0 }, material: 'wood' },
     { id: 'cup-right', shape: { type: 'box', width: 0.08, height: 0.3 }, pose: { x: 2.9, y: 0.15, angle: 0 }, material: 'wood' },
     { id: 'backstop', shape: { type: 'box', width: 0.2, height: 2.0 }, pose: { x: 4.5, y: 1.0, angle: 0 }, material: 'concrete' },
@@ -88,12 +90,14 @@ export const ballCourse: ChallengeSpec = {
     cupTime: { label: 'Time resting in cup', unit: 's', expr: { op: 'timeWhere', args: [inCup] } },
     lead: { label: 'Furthest right', unit: 'm', expr: lead },
     trapped: { label: 'Ended in trap', expr: { op: 'num', args: [inRegion('ball', 'trap')] } },
+    clearance: { label: 'Ball height at the wall', unit: 'm', expr: clearance },
+    contact: { label: 'Time ball touched the machine', unit: 's', expr: { op: 'timeWhere', args: [touching(obj('ball'), 'machine')] } },
   },
   objectives: [
     { id: 'gap', label: 'Ball ends near the cup (trap = worst)', unit: 'm', goal: 'minimize', weight: 2, expr: gap, normalize: { worst: 3.2, best: 0 } },
     { id: 'cup-time', label: 'Time resting in cup', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [inCup] }, normalize: { worst: 0, best: 6 } },
     { id: 'lead', label: 'Furthest right (shaping)', unit: 'm', goal: 'maximize', weight: 1, expr: lead, normalize: { worst: -0.6, best: 2.6 } },
-    { id: 'contact', label: 'Ball guided by the machine (shaping)', unit: 's', goal: 'maximize', weight: 0.3, expr: { op: 'min', args: [{ op: 'timeWhere', args: [touching(obj('ball'), 'machine')] }, 1.5] }, normalize: { worst: 0, best: 1.5 } },
+    { id: 'clearance', label: 'Ball height at the wall (shaping)', unit: 'm', goal: 'maximize', weight: 0.5, expr: { op: 'min', args: [clearance, 1.7] }, normalize: { worst: 0.6, best: 1.7 } },
   ],
   success: { op: 'heldFor', seconds: 1, args: [inCup] },
   penalties: [],

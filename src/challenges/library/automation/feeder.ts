@@ -1,6 +1,6 @@
 import type { ChallengeSpec, ObjectSpec, TerrainSpec } from '../../../core';
 import {
-  ALL_JOINTS, AUTHOR, MAT, OPEN_LOOP, and, broken, distToRegion, ge, inRegion, lt, machineOutside, outside, posX, iff, clamp, sub, speed, tagAny, tagCount, tagMean,
+  ALL_JOINTS, AUTHOR, MAT, OPEN_LOOP, and, broken, gt, maxOver, min, not, posY, tagMax, distToRegion, ge, inRegion, lt, machineOutside, outside, posX, iff, clamp, sub, speed, tagAny, tagCount, tagMean,
   touching,
 } from './kit';
 
@@ -24,6 +24,12 @@ const TERRAIN = (wall: number): TerrainSpec[] => [
 /** Mean advance past the end stop toward the bin centre (parts in the bin count fully). */
 const PROGRESS = tagMean('part', iff(inRegion('$item', 'bin'), 1.8, clamp(sub(posX('$item'), 2.3), 0, 1.8)));
 
+/**
+ * Highest an intact part has been raised near or past the end stop (x > 1.9 m), capped above the wall top.
+ * Exploration gradient: a queued part sits at y ≈ 0.43 m, the wall top is 0.7 m.
+ */
+const PEAK_LIFT = maxOver(tagMax('part', iff(and(gt(posX('$item'), 1.9), not(broken('$item'))), min(posY('$item'), 0.95), 0.43)));
+
 /** Resting in the bin: centre inside the bin volume and almost still. */
 const inBin = and(inRegion('$item', 'bin'), lt(speed('$item'), 0.25));
 
@@ -41,11 +47,11 @@ export const feeder: ChallengeSpec = {
   title: 'Hopper Feeder',
   summary: 'Six parts slide down a chute onto the floor; lift every one of them over a 0.7 m wall into the bin.',
   description:
-    'Every 1.5 s a 0.8 kg part is released at the top of a wooden chute. It slides down and comes to rest on the shop floor ' +
-    'in front of your machine. Beyond the working cell stands a bin with a 0.7 m wall. Build a feeder (paddle wheel, ' +
-    'bucket elevator, flipper, tipping tray…) that moves every part over the wall into the bin within 16 s. ' +
-    'Parts only count while RESTING inside the bin at the end. Scoring: parts in the bin (main), plus the mean final distance ' +
-    'of all parts to the bin as a progress gradient. Parts are fragile: an impact impulse above 9 N·s breaks a part (penalty per broken ' +
+    'Every 1.5 s a 0.8 kg part is released at the top of a wooden chute. It slides down onto a frictionless roller infeed and queues ' +
+    'against an end stop under your machine. Beyond the working cell stands a bin with a 0.7 m wall. Build a feeder (paddle wheel, ' +
+    'bucket elevator, flipper, tipping tray…) that moves every part over the stop and the wall into the bin within 16 s. ' +
+    'Parts only count while RESTING inside the bin at the end. Scoring: parts in the bin (main), the mean advance of the parts past ' +
+    'the end stop towards the bin (progress gradient), and the highest an intact part was lifted near the stop (exploration gradient). Parts are fragile: an impact impulse above 9 N·s breaks a part (penalty per broken ' +
     'part). Throwing a part or the machine out of the cell disqualifies. Solved when all six parts rest in the bin and none is broken.',
   category: 'automation',
   tags: ['feeder', 'conveyor', 'bin', 'cargo', 'timing'],
@@ -95,6 +101,7 @@ export const feeder: ChallengeSpec = {
     inBin: { label: 'Parts resting in the bin', expr: tagCount('part', inBin) },
     progress: { label: 'Mean advance past the stop', unit: 'm', expr: PROGRESS },
     meanDist: { label: 'Mean distance of parts to the bin', unit: 'm', expr: tagMean('part', distToRegion('$item', 'bin')) },
+    peakLift: { label: 'Highest lift of an intact part near the stop', unit: 'm', expr: PEAK_LIFT },
     broken: { label: 'Broken parts', expr: tagCount('part', broken('$item')) },
     touchingMachine: { label: 'Parts touching the machine at the end', expr: tagCount('part', touching('$item', 'machine')) },
   },
@@ -103,6 +110,10 @@ export const feeder: ChallengeSpec = {
     {
       id: 'progress', label: 'Mean advance of parts past the end stop', unit: 'm', goal: 'maximize', weight: 1,
       expr: PROGRESS, normalize: { worst: 0, best: 1.8 },
+    },
+    {
+      id: 'lift', label: 'Highest lift of an intact part near the stop', unit: 'm', goal: 'maximize', weight: 0.5,
+      expr: PEAK_LIFT, normalize: { worst: 0.45, best: 0.95 },
     },
   ],
   success: and(ge(tagCount('part', inBin), N), lt(tagCount('part', broken('$item')), 0.5)),
