@@ -71,9 +71,11 @@ export const energyTransmissionEfficiency = define({
   penalties: [],
   disqualify: [{ id: 'out-of-rig', label: 'Mechanism left the bench', when: machineOutside(-2.5, -0.5, 3.5, 3.5) }],
   reference: {
-    baselineFitness: 0.017,
-    targetFitness: 0.029,
+    baselineFitness: 0.0149,
+    targetFitness: 0.827,
     notes:
-      'challenge-lab 10x24: 0.017 -> 0.029 (output turned 4.5 rad; efficiency counted from 10 rad). Weak gradient: a coupling between the two shafts must be found.',
+      'challenge-lab GA 20x32 (seed 1, 2026-12-10): 0.0149 -> 0.827, solved (robust mean 0.295 - not yet robust across shaft-distance variations). ' +
+      'Before the power objective was gated on 10 rad of output rotation, a rocking linkage that never turned the output scored 0.215 at gen 0 from power alone. ' +
+      'Reference (reference.test.ts): quartered twin coupling rods between the two cranks transmit full turns, fitness 1.0 in every variation.',
   },
 });

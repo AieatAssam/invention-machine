@@ -31,6 +31,8 @@ export interface ViewportRendererOptions {
   onCamera?: (mode: CameraMode) => void;
   /** (optional) The renderer switched between the 2D drawing and the 3D view (e.g. degraded for speed). */
   onViewMode?: (mode: ViewMode) => void;
+  /** (optional) A user-facing note: the renderer could not honour the chosen view and fell back (e.g. no WebGL). */
+  onNotice?: (text: string) => void;
 }
 
 /** follow = track the machine with a few metres of context; scene = everything fitted; free = user-positioned. */

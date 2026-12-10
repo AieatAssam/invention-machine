@@ -74,6 +74,7 @@ export function ViewportHost({ scene, overlays, selection, onSelect, onRenderer,
     const opts = {
       onSelect: (s: ViewportSelection | null) => cbs.current.onSelect(s), reducedMotion,
       onCamera: (m: CameraMode) => cbs.current.onCamera?.(m), onViewMode: (m: ViewMode) => cbs.current.onViewMode?.(m),
+      onNotice: (text: string) => cbs.current.onFallback?.(text),
     };
     try {
       r = make(host, opts);

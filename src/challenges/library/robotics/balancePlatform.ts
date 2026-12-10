@@ -18,7 +18,7 @@ export const roboBalancePlatform = spec({
     'nothing, and a passive tall block on this narrow deck tips over at about 0.6 g, so it survives the first phase but not the last: the machine has to actively ' +
     'balance — swinging a counter-mass, leaning into the motion or bracing against the deck lips. ' +
     'Score: seconds balanced (on deck, COM ≥ 70 cm above it, uprightness ≥ 0.85), seconds steady (on deck, uprightness ≥ 0.7, COM ' +
-    'only ≥ 35 cm up — a stepping stone) and mean COM height while on deck. Solved when the machine is never off the deck and stays balanced for at least 14 of the 18 s, including at the very end. ' +
+    'only ≥ 35 cm up — a stepping stone), mean COM height while on deck and, with a small weight, plain seconds on the deck (a pancake that merely stays aboard earns a little, never a solve). Solved when the machine is never off the deck and stays balanced for at least 14 of the 18 s, including at the very end. ' +
     'Variations change the motion amplitudes and deck grip. Falling off the deck into the pit ends the run with fitness for ' +
     'the time balanced so far; leaving the world disqualifies.',
   category: 'robotics',
@@ -69,6 +69,7 @@ export const roboBalancePlatform = spec({
     { id: 'balanced', label: 'Time balanced', unit: 's', goal: 'maximize', weight: 3, expr: timeWhere(balanced), normalize: { worst: 0, best: 18 } },
     { id: 'steady', label: 'Time steady (COM ≥ 35 cm, uprightness ≥ 0.7)', unit: 's', goal: 'maximize', weight: 1, expr: timeWhere(steady), normalize: { worst: 0, best: 18 } },
     { id: 'height', label: 'Mean COM height on deck', unit: 'm', goal: 'maximize', weight: 1, expr: meanOver(mul(height, num(onDeck))), normalize: { worst: 0, best: 1.0 } },
+    { id: 'on-deck', label: 'Time on the deck (first stepping stone)', unit: 's', goal: 'maximize', weight: 0.5, expr: timeWhere(onDeck), normalize: { worst: 0, best: 18 } },
   ],
   success: and(always(onDeck), ge(timeWhere(balanced), 14), balanced),
   disqualify: [leftWorld(-3.5), launched(4)],
@@ -80,8 +81,8 @@ export const roboBalancePlatform = spec({
     }] } },
   ],
   reference: {
-    baselineFitness: 0.0415,
-    targetFitness: 0.0476,
-    notes: "challenge-lab GA 10x24 (and 30x40 on an earlier version: 0.036 -> 0.067): random machines fall off or slump; none holds the COM 70 cm up through the heave phase. A passive heavy block scores ~0.31 (steady/height only, never 'balanced'). Genuinely hard: needs an actively controlled, tall, upright body.",
+    baselineFitness: 0.0379,
+    targetFitness: 0.0833,
+    notes: "challenge-lab GA 20x32 (seed 1, 2026-12-10): 0.038 -> 0.083, 868 ms/eval. Earlier: GA 10x24 (and 30x40 on an earlier version: 0.036 -> 0.067): random machines fall off or slump; none holds the COM 70 cm up through the heave phase. A passive heavy block scores ~0.31 (steady/height only, never 'balanced'). Genuinely hard: needs an actively controlled, tall, upright body.",
   },
 });

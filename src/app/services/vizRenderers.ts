@@ -102,6 +102,8 @@ export const vizViewportFactory: ViewportRendererFactory = (host, opts) => {
   if (level !== '2d' && !isSupported()) {
     console.info('[viewport] WebGL is unavailable; showing the 2D drawing');
     level = '2d';
+    // tell the user why their 3D choice is not shown (deferred: the host is still wiring callbacks)
+    if (pinned) queueMicrotask(() => { if (!disposed) opts.onNotice?.('The 3D view needs WebGL, which this browser does not provide (or has turned off). Showing the 2D drawing instead.'); });
   }
   let scene: SceneDescription | null = null;
   let frame: Frame | null = null;
@@ -118,7 +120,7 @@ export const vizViewportFactory: ViewportRendererFactory = (host, opts) => {
       (e) => {
         if (disposed) return;
         console.warn('[viewport] the 3D view could not be loaded; showing the 2D drawing', e);
-        if (level !== '2d') { level = '2d'; opts.onViewMode?.('2d'); }
+        if (level !== '2d') { level = '2d'; opts.onViewMode?.('2d'); opts.onNotice?.('The 3D view could not be loaded (offline or blocked). Showing the 2D drawing instead.'); }
       },
     );
   };
@@ -128,8 +130,10 @@ export const vizViewportFactory: ViewportRendererFactory = (host, opts) => {
     if (level === '2d') v = new Canvas2DViewport(host, { interactive: true });
     else if (!LabVp) { v = new Canvas2DViewport(host, { interactive: true }); loadThenSwap(); }
     else {
-      try { v = new LabVp(host, { quality: level, interactive: true }); } catch {
+      try { v = new LabVp(host, { quality: level, interactive: true }); } catch (e) {
+        console.warn('[viewport] the 3D view failed to start; showing the 2D drawing', e);
         level = '2d'; v = new Canvas2DViewport(host, { interactive: true });
+        queueMicrotask(() => { if (!disposed) { opts.onViewMode?.('2d'); opts.onNotice?.('The 3D view could not start on this device (WebGL error). Showing the 2D drawing instead.'); } });
       }
     }
     v.onSelect = (p) => opts.onSelect(p ? ({ kind: p.kind, index: p.index, id: p.id } as ViewportSelection) : null);

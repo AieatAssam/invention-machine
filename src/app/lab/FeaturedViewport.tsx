@@ -407,7 +407,7 @@ export function FeaturedViewport() {
             setCamera(r.getCamera?.() ?? 'follow');
             const vm = r.getViewMode?.() ?? null;
             setViewModeState(vm);
-            if (vm === '2d' && pinned3dWithoutWebGL(hasWebGL())) setRendererNote('The 3D view needs WebGL, which this browser does not provide. Showing the 2D drawing instead.');
+            if (vm === '2d' && pinned3dWithoutWebGL(hasWebGL())) setRendererNote('The 3D view needs WebGL, which this browser does not provide (or has turned off). Showing the 2D drawing instead.');
             const f = frameBus.latest();
             if (f) r.setFrame(f); else if (idle) r.setFrame(idle.frame);
           }} label={label} />

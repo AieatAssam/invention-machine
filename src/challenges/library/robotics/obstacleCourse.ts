@@ -84,8 +84,8 @@ export const roboObstacleCourse = spec({
     { id: 'light', label: 'Light class (≤ 30 kg, 60 N·m)', patch: { build: { limits: { maxMass: 30, maxMotorTorque: 60 } } } },
   ],
   reference: {
-    baselineFitness: 0.1095,
-    targetFitness: 0.1574,
-    notes: "challenge-lab GA 10x24: multi-beam crawlers get over the first log and stall at the second; a 2-wheel cart reaches ~4 m. Bigger wheels / articulated chassis needed for the rubble and see-saw.",
+    baselineFitness: 0.1162,
+    targetFitness: 0.1571,
+    notes: "challenge-lab GA 20x32 (seed 1, 2026-12-10): 0.116 -> 0.157 - random carts have small wheels and stall at the 28 cm second log (~3.5 m). Reference (reference.test.ts): a plain 2-wheel cart with 0.38 m wheels and a heavy deck finishes in ~7.7 s in every variation (fitness 0.93), so the course is fair; evolution just rarely samples wheels that large.",
   },
 });
