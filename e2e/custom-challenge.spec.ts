@@ -33,6 +33,9 @@ async function importFile(page: Page, path: string) {
 async function openEditorList(page: Page) {
   await page.goto('./#/editor');
   await waitForBoot(page);
+  // the editor keeps an open challenge across navigation: close it to reach the list
+  const back = page.getByRole('button', { name: 'Back to challenge list' });
+  if (await back.isVisible()) await back.click();
   await expect(page.getByRole('heading', { name: 'Challenge editor' })).toBeVisible({ timeout: 20_000 });
 }
 
@@ -159,8 +162,9 @@ test.describe('custom challenge loop', () => {
     await expect(dlg).toHaveCount(0);
 
     // nothing from the file was saved or opened
-    await expect(page.locator('.estart__list')).not.toContainText('hostile-e2e');
-    await expect(page.locator('.estart__list')).not.toContainText('Hostile');
+    await expect(page.locator('.estart')).not.toContainText('hostile-e2e');
+    await expect(page.locator('.estart')).not.toContainText('Hostile');
+    await expect(page.locator('.estart__item')).toHaveCount(0);
     // no injected markup, no prototype pollution, no script effects
     expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned ?? null)).toBeNull();
     expect(await page.evaluate(() => 'polluted' in Object.prototype)).toBe(false);
