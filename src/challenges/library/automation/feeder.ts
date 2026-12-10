@@ -137,6 +137,6 @@ export const feeder: ChallengeSpec = {
     baselineFitness: 0,
     targetFitness: 0.95,
     notes:
-      'Redesigned (v2): v1 asked to lift parts from a roller infeed over a stop and a 0.7 m wall with the envelope above them (GA 0.11; a hand-built paddle throw fed 5/6 chaotically). Now the theme is metering: a gravity magazine whose one-part exit slot makes each push release exactly one part, at a 1.5 s takt. Hand-built reference (reference.test.ts): a low plate pusher on a position-servo slider on the mount, looping retract 0.8 s / extend 0.7 s.',
+      'Redesigned (v2): v1 asked to lift parts from a roller infeed over a stop and a 0.7 m wall with the envelope above them (GA 0.11; a hand-built paddle throw fed 5/6 chaotically). Now the theme is metering: a gravity magazine whose one-part exit slot makes each push release exactly one part, at a 1.5 s takt. Hand-built reference (reference.test.ts): a low plate pusher on a position-servo slider on the mount (retracted face at x 0.85, clear of the stack; 0.4 m stroke at 1 m/s), looping retract 0.8 s / extend 0.7 s: 6 fed, 5/5 gaps on takt in all four variations.',
   },
 };
