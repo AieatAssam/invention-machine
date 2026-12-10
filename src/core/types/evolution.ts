@@ -11,6 +11,8 @@ import type { Rng, RngState } from '../rng';
 export interface GenomeContext {
   build: BuildSpec;
   mounts: MountSpec[];
+  /** World poses of challenge objects by id, so joints onto object mounts can be placed/validated geometrically. */
+  objectPoses?: Record<string, { x: number; y: number; angle: number }>;
 }
 
 export interface ValidationIssue {

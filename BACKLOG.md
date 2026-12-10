@@ -2,11 +2,11 @@
 
 ## Wave 1 — core modules (parallel, depend only on src/core contracts)
 - [ ] W1-A physics (`src/physics`)
-- [ ] W1-B genome (`src/genome`)
+- [x] W1-B genome (`src/genome`)
 - [x] W1-C evolution (`src/evolution`)
 - [x] W1-D challenge schema + expression language + security (`src/challenge`, 3 seed challenges)
 - [ ] W1-E viz (`src/viz`)
-- [ ] W1-F app shell, design system, persistence (`src/app`, `src/persist`)
+- [x] W1-F app shell, design system, persistence (`src/app`, `src/persist`)
 - [x] W1-G runtime: evaluate, worker pool, experiment controller (`src/runtime`)
 - [x] W1-H export/import formats (`src/export`)
 - [x] W1-I CI, Pages deploy, PWA/offline, e2e scaffold

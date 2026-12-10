@@ -136,8 +136,6 @@ export function poseAt(t: number, T: Float32Array): void {
   // follower rides on the cam's top: max of base circle and lobe
   const lobeTop = 0.055 * Math.sin(ca) + 0.045;
   const top = Math.max(0.07, lobeTop);
-  const camC = w(T, chassis, anchorsCh.cam.x, anchorsCh.cam.y);
-  void camC;
   attach(T, follower, w(T, chassis, -0.42, 0.12 + top), 0, 0, tilt);
   const le = w(T, link, 0.225, 0);
   const stretch = 0.3 + 0.06 * Math.sin(tt * 4.1);

@@ -9,6 +9,8 @@ import {
   type HudData, type OverlayOptions, type PickResult, type Quality,
 } from '../index';
 import { FIXTURE_SCENE, createFixtureFrame, demoReplay, fixtureFrame, fixtureReplay } from './fixture';
+import { createFrame, sampleReplay } from '../frameMath';
+import type { Replay } from '../../core';
 
 const q = new URLSearchParams(location.search);
 const stage = document.getElementById('stage')!;
@@ -162,8 +164,6 @@ const thumbsEl = document.getElementById('thumbs')!;
   }
 })();
 
-import { createFrame, sampleReplay } from '../frameMath';
-import type { Replay } from '../../core';
 function createFrameFromReplay(r: Replay, i: number) { const f = createFrame(r.scene); sampleReplay(r, i, f); return f; }
 
 (window as unknown as Record<string, unknown>).__viz = { vp, frame, FIXTURE_SCENE };

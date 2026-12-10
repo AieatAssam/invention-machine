@@ -5,3 +5,6 @@
 - W1-C done: src/evolution (6 algorithms, compareAlgorithms, 72 tests). Synthetic results: GA/ES beat random on Rastrigin (p<1e-5), novelty solves deceptive trap 10/10 vs GA 0/10.
 - W1-H done: src/export (genome JSON, SVG, GLB, STL, CSV, replay + snapshot containers; 50 tests), docs/FABRICATION.md. Check at integration: cam lobe assumed along local +x.
 - W1-G done: src/runtime (evaluateGenome, WorkerPool, LiveSimulation, ExperimentController, runHeadless; 59 tests incl. real-stack integration). DECISION: variations.count = total evaluation conditions INCLUDING nominal index 0; robust eval runs indices 0..count-1. Unverified: real-browser workers with real physics in production build.
+- W1-B genome, W1-D challenge, W1-F app shell + persist done. Headless pipeline verified: `npx tsx scripts/challenge-lab.ts src/challenges/seed/index.ts sprint` evolves (fitness 0.425→0.440 in 8 gens, 43 ms/eval).
+- Integration seams: real engine = `src/app/services/realServices.ts` exporting `createLabServices()` (auto-discovered); renderers injected in `src/main.tsx` via `<App renderers={{main, mini}}/>`; editor = `src/editor/index.ts` exporting `Workshop`, `ChallengeEditor`.
+- Wave 2 launched: 4 challenge-library agents, integration agent, editor/workshop agent. Registry: `src/challenges/index.ts` (ALL_CHALLENGES).
