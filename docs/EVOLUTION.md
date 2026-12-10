@@ -37,15 +37,47 @@ leg, sensor-controller), never from a catalogue of finished designs.
 ### 1.2 Variation operators
 
 **Parameter operators** (change numbers, keep the structure):
-`perturbDimensions`, `perturbPose`, `perturbDensity`, `perturbMaterial`,
+`perturbDimensions` (resizing a wheel / gear in rolling contact changes its
+partner by the opposite amount 70 % of the time, so the pair stays in contact
+and only the ratio changes), `perturbPose`, `perturbDensity`, `perturbMaterial`,
 `perturbJoint` (anchors, limits, spring constants), `perturbMotor` (torque,
-speed, mode), `perturbController`, `perturbSensor`, `perturbGearRatio`.
+speed, mode), `perturbController`, `perturbSensor`, `perturbGearRatio`, and the
+two directed mass-reducing operators `slimPart` and `lightenPart` (below).
 
 **Topology operators** (change the structure):
 `addPart`, `addModule`, `removePart`, `splitBeam`, `addJoint`, `removeJoint`,
 `changeJointKind`, `toggleMotor`, `rewireJoint`, `duplicateSubassembly`,
 `mirror` (mirrored copy, optionally anti-phase), `addSensorController`,
-`changeLayer`, `swapPartKind`.
+`changeLayer`, `swapPartKind`, `removeRedundantPart` (below), and the mount
+operators `attachToMount`, `bridgeMounts`, `detachMount`, `swapMount`
+(src/genome/mountOps.ts).
+
+**Mass reduction** (added 2026-12-10). The symmetric operators
+(`perturbDimensions`, `perturbDensity`) are random walks and `removePart` picks
+a part blindly and re-joins whatever falls off, so a working but overweight
+structure had no directed way to shed mass (gap-bridge champions got *heavier*,
+74–141 kg against a 30 kg target). Three operators only ever make the machine
+lighter; each picks its part with probability ∝ part mass:
+
+| operator | pool | what it does |
+|---|---|---|
+| `slimPart` | parameter | thins a beam (thickness) or a plate (mostly its smaller side) by a factor 0.4–0.97, or trims a beam / plate overhang beyond its outermost joint anchors (anchor world positions unchanged); shrinks counterweights and polygons; wheels, gears and cams (whose size is their function) get a lighter material instead |
+| `lightenPart` | parameter | lowers one part's density by a factor 0.35–0.95 (never below the global minimum, 20 kg/m²) |
+| `removeRedundantPart` | topology | removes a part whose loss leaves no fragment and keeps every pair of mount sites that one assembly connected (through joints, gear couplings or rolling contact) connected — a redundant diagonal, a duplicated brace, a dangling member; nothing is re-joined afterwards |
+
+All three are ordinary arms of adaptive operator selection (§1.3), so they are
+used as often as they produce fitter children. 30 operators in all (11
+parameter, 19 topology incl. the 4 mount operators); `mutationOperators()`
+lists them.
+
+**Connectivity.** A genome must be one assembly, where every part anchored
+(directly or through other parts) to any challenge mount — on the ground or
+on a challenge object — counts as part of the one framed machine: the
+challenge's mounts, and objects jointed to the world such as shafts, are the
+frame it is built on. Until 2026-12-10 two challenge bodies counted as
+separate, so two friction wheels welded to two different shaft hubs were
+"disconnected" and repair welded them together (which disabled their contact
+and locked both shafts).
 
 `mutate(g, strength)` applies 1–3 operators; each picks the topology pool with
 probability 0.1 + 0.45·strength, otherwise the parameter pool. Step sizes scale
@@ -219,7 +251,12 @@ fitness = forward progress of the whole machine, solved at 10 m), *crate-lift*
 (handling: put a 40 kg crate on a raised deck and keep it there) and
 *gap-bridge* (civil: a passive structure between four anchors that carries a
 rolling wheel and a released block). The library challenges were still being
-written while these experiments ran and were not used.
+written while these experiments ran and were not used. *(These experiments
+predate three later spec changes, 2026-12-10: sprint is now solved at 20 m,
+crate-lift was redesigned with a lifting eye, a crane-mast pivot and 200 N·m
+motors, and gap-bridge needs a ≤ 30 kg bridge; see
+[challenge-status/group-a.md](challenge-status/group-a.md). The recorded runs
+and numbers below are for the specs as they were.)*
 
 ### A. Evolution vs random search
 
@@ -520,18 +557,27 @@ instance, so throughput scales with the worker count up to the core count.
 
 `tests/experiments/improvement.test.ts` (vitest, real physics). **Since
 2026-12-10** it runs *crate-lift* with the default GA configuration
-(configuration B of §F: population 32, speciation off), seeds 1–4, 96 evaluations per run
-(scored at ≤ 96: GA 88, random 96 counted):
+(configuration B of §F: population 32, speciation off), 96 evaluations per run
+(scored at ≤ 96), on **seeds 1–8** since crate-lift was redesigned (lifting eye,
+crane-mast pivot, 200 N·m motors; see
+[challenge-status/group-a.md](challenge-status/group-a.md)):
 
 - (a) GA best-ever after the budget > generation-0 best for every seed.
 - (b) **mean GA final best > mean random-search final best at equal
-  evaluations — now a real, passing assertion** (it was pinned as a known
-  negative result with `it.fails` before; see history below). At this budget
-  the 8-seed means from `tuned-crate-lift.runs.jsonl` are GA 0.154 vs random
-  0.140, GA ahead on 5 of 8 seeds (seeds 1–4: 0.163 vs 0.135); the statistical evidence is §F at 640
-  evaluations. *Sprint* is deliberately not used for (b): at test-sized
-  budgets it is a "jackpot" landscape on which random search wins on seeds 5–8
-  (§F), so a sprint assertion on seeds 1–4 would be seed luck.
+  evaluations — a real, passing assertion** (it was pinned as a known
+  negative result with `it.fails` before; see history below). After the
+  redesign, seeds and budget were chosen by a protocol fixed before the runs:
+  budget 96 on seeds 1–8, all kept; fall back to budget 160 only if (b) failed
+  (not needed). Result: GA 0.156 vs random 0.151, GA ahead on 4 of 8 seeds;
+  seeds 1–4 alone would not pass (0.152 vs 0.157). The margin is thin at two
+  generations past generation 0; the substantive evidence is that the GA
+  solves the redesigned crate-lift in 20 generations on both lab seeds
+  (generations 10 and 15) while 96 random genomes solve none. On the old
+  crate-lift (until the redesign) it held on seeds 1–4 (GA 0.163 vs random
+  0.135; 8-seed means 0.154 vs 0.140 in `tuned-crate-lift.runs.jsonl`).
+  *Sprint* is deliberately not used for (b): at test-sized budgets it is a
+  "jackpot" landscape on which random search wins on seeds 5–8 (§F), so a
+  sprint assertion on seeds 1–4 would be seed luck.
 - (c) champion topology differs from all its generation-0 ancestors in ≥ 1 seed.
 - (d) a shorter rerun reproduces the full run's curve prefix bit-for-bit.
 - GA and random start from the same generation 0 and use ≥ the same budget.

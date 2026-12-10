@@ -32,29 +32,29 @@ not reported; only runs from a healthy tree (checked by a canary cart before eac
 | energy-flywheel | FLAT → CLIMBING | before 0.460 → 0.509; after 0.647 → 0.782 | no | 360 | 0.767 | 0.660 → 0.802 (20 gens; robust 0.768) | yes (0.98, every variation) | **Changed:** CV measured only over the running phase (t ≥ 8 s of a now 20 s run); success CV < 0.18 (was 0.12); steady normalise best 0.12. Old CV included spin-up from rest, so an ideal flywheel scored CV ≈ 0.45 and success was unreachable. Seed 2: 0.671 → 0.792 |
 | energy-power-climb | FLAT → CLIMBING (SOLVED on s2) | before 0.020 → 0.057; after 0.020 → 0.667 | no (s2: yes) | 228 | 0.666 | 0.014 → 0.687 (20 gens; robust 0.687) | yes (cart, 1.0) | **Changed:** 3 m, 6° lead-in ramp before the 15° slope (machines used to stall at the slope foot with height 0). Seed 2: 0.389 → 0.812, solved |
 | energy-regenerative | CLIMBING | 0.0007 → 0.270 | no | 196 | – | 0.000 → 0.000 (4 gens; robust 0) | – | no change (recovered 0.16) |
-| energy-slow-release | SOLVED | 0.321 → 0.949 | yes | 389 | – | not re-run (time) | – | no change (falling weights, 18.4 s streak) |
-| energy-store-spring | CLIMBING | 0.048 → 0.477 | no | 201 | 0.477 | not re-run (time) | no (attempt failed, see issues) | no change; champion stores 77 J (peak 84 J), efficiency 0.66 |
+| energy-slow-release | SOLVED | 0.321 → 0.949 | yes | 389 | – | 0.168 → 0.318 (4 gens; robust 0.318) | – | no change (falling weights, 18.4 s streak) |
+| energy-store-spring | CLIMBING | 0.048 → 0.477 | no | 201 | 0.477 | 0.087 → 0.305 (4 gens; robust 0.305) | no (attempt failed, see issues) | no change; champion stores 77 J (peak 84 J), efficiency 0.66 |
 | energy-transmission-efficiency | BROKEN → SOLVED | before gen 0 = 0.215 (loophole); after 0.015 → 0.827 | yes | 226 | 0.295 | 0.015 → 0.827 (20 gens, success; robust 0.295) | yes (twin quartered rods, 1.0) | **Changed:** the power objective is 0 until the output shaft has turned 10 rad; a rocking linkage that never turned the output used to score 0.215 at gen 0 from power alone. Not robust yet (robust 0.30) |
-| energy-vibration | CLIMBING | 0.250 → 0.517 | no | 238 | 0.436 | not re-run (time) | – | no change (rms 0.22 m/s) |
+| energy-vibration | CLIMBING | 0.250 → 0.517 | no | 238 | 0.436 | 0.418 → 0.634 (4 gens; robust 0.543) | – | no change (rms 0.22 m/s) |
 | **dexterity** | | | | | | | | |
 | dexterity-ball-course | BROKEN → CLIMBING (SOLVED on s2) | before 0.975 → 1.000 (success at gen 0); after 0.245 → 0.481 | no (s2: yes) | 158 | 0.478 | 0.270 → 0.320 (20 gens; robust 0.282) | yes (strut-raised ramp, 1.0 nominal) | **Changed:** wall 1.2 → 1.5 m (above every pin), so the generated pin-A↔pin-C bridge beam + flipper no longer solves it at gen 0; contact term replaced by a "ball height over the wall zone" clearance term (0.6 → 1.7 m). Seed 2: 0.264 → 1.000 solved |
-| dexterity-carry-upright | SOLVED | 0.065 → 0.827 | yes | 740 | – | not re-run (time) | – | no change |
+| dexterity-carry-upright | SOLVED | 0.065 → 0.827 | yes | 740 | – | 0.063 → 0.224 (4 gens; robust 0.074) | – | no change |
 | dexterity-catch | FLAT → SOLVED (s1 only) | before 0.239 → 0.242; after 0.193 → 1.000 | yes (13% of gen 20) | 289 | 0.456 | 0.193 → 0.374 (20 gens; robust 0.276) | yes (passive tray, nominal) | **Changed:** new "cradled" objective: seconds the ball is in the catch zone, touching the machine, off the floor, unbroken. Seed 2: 0.189 → 0.228 (flat) — not reliable |
 | dexterity-narrow-opening | FLAT → CLIMBING (SOLVED on s2) | before 0.070 → 0.142; after 0.074 → 0.254 | no (s2: yes) | 531 | 0.151 | 0.074 → 0.254 (20 gens; robust 0.151) | – | **Changed:** default sill 0.25 → 0.12 m (block used to jam against the sill face); the 0.25 m sill kept as the new "high-sill" difficulty level; lift objective follows the sill. Seed 2: 0.155 → 0.995, solved (robust 0.60) |
-| dexterity-open-door | CLIMBING | 0.167 → 0.585 | no | 267 | – | not re-run (time) | – | no change (door held open 2.3 s of the 3 s needed) |
-| dexterity-rotate-object | SOLVED | 0.0005 → 0.640 | yes | 308 | – | not re-run (time) | – | no change |
-| dexterity-separate-hooks | CLIMBING | 0.056 → 0.238 | no | 435 | – | not re-run (time) | – | no change (separation 0.66 m, never "separated") |
-| dexterity-sliding-latch | CLIMBING | 0.193 → 0.455 | no | 164 | 0.435 | not re-run (time) | – | no change |
-| dexterity-turn-handle | CLIMBING | 0.058 → 0.357 | no | 161 | 0.164 | not re-run (time) | – | no change |
-| dexterity-two-controls | SOLVED | 0.167 → 0.986 | yes | 245 | – | not re-run (time) | – | no change |
+| dexterity-open-door | CLIMBING | 0.167 → 0.585 | no | 267 | – | 0.139 → 0.236 (4 gens; robust 0.226) | – | no change (door held open 2.3 s of the 3 s needed) |
+| dexterity-rotate-object | SOLVED | 0.0005 → 0.640 | yes | 308 | – | 0.001 → 0.009 (4 gens; robust 0.003) | – | no change |
+| dexterity-separate-hooks | CLIMBING | 0.056 → 0.238 | no | 435 | – | 0.124 → 0.172 (4 gens; robust 0.091) | – | no change (separation 0.66 m, never "separated") |
+| dexterity-sliding-latch | CLIMBING | 0.193 → 0.455 | no | 164 | 0.435 | 0.193 → 0.446 (4 gens; robust 0.43) | – | no change |
+| dexterity-turn-handle | CLIMBING | 0.058 → 0.357 | no | 161 | 0.164 | 0.058 → 0.109 (4 gens; robust 0.103) | – | no change |
+| dexterity-two-controls | SOLVED | 0.167 → 0.986 | yes | 245 | – | 0.167 → 0.167 (4 gens; robust 0.158) | – | no change |
 | **robotics** | | | | | | | | |
-| robo-actuator-loss | CLIMBING | 0.028 → 0.560 | no | 425 | DQ in 1 of 4 variations | not re-run (time) | – | no change (9.5 m after the motor loss) |
+| robo-actuator-loss | CLIMBING | 0.028 → 0.560 | no | 425 | DQ in 1 of 4 variations | 0.028 → 0.248 (4 gens; robust 0.144) | – | no change (9.5 m after the motor loss) |
 | robo-balance-platform | FLAT (2.2× but tiny) | 0.038 → 0.083 | no | 868 | invalid (energy-gain) | 0.038 → 0.051 (8 gens; robust 0.04) | – | No change kept. Tried a 0.5-weight "time on deck" stepping stone: 0.125 → 0.153 — useless (the gen-0 champion already rides the deck 18 s), reverted. Needs active balancing (sensor feedback); see issues |
-| robo-crawler | SOLVED | 0.173 → 0.742 | yes (22% of gen 20) | 316 | 0.756 | not re-run (time) | – | no change |
-| robo-hopper | CLIMBING | 0.112 → 0.479 | no | 302 | 0.439 | not re-run (time) | – | no change (10.4 m, 8 hops, 8% airborne) |
+| robo-crawler | SOLVED | 0.173 → 0.742 | yes (22% of gen 20) | 316 | 0.756 | 0.173 → 0.321 (4 gens; robust 0.297) | – | no change |
+| robo-hopper | CLIMBING | 0.112 → 0.479 | no | 302 | 0.439 | 0.112 → 0.113 (4 gens; robust 0.112) | – | no change (10.4 m, 8 hops, 8% airborne) |
 | robo-obstacle-course | FLAT | 0.116 → 0.157 | no | 449 | invalid (energy-gain in a variation) | 0.116 → 0.120 (8 gens; robust 0.119) | yes (big-wheel cart, 0.93, every variation) | No spec change. Random wheels are small and stall at the 28 cm second log (3.5 m); a plain 2-wheel cart with 0.38 m wheels finishes in 7.7 s, so the course is fair |
-| robo-passive-walker | CLIMBING (weak) | 0.032 → 0.080 | no | 398 | 0.072 | not re-run (time) | – | no change (1.0 m) |
-| robo-self-righting | SOLVED | 0.828 → 0.993 | yes (gen 0: no; 34% of gen 20) | 266 | 0.729 (worst 0.067) | not re-run (time) | – | no change; high gen 0 but not solved at gen 0 |
+| robo-passive-walker | CLIMBING (weak) | 0.032 → 0.080 | no | 398 | 0.072 | 0.032 → 0.090 (4 gens; robust 0.054) | – | no change (1.0 m) |
+| robo-self-righting | SOLVED | 0.828 → 0.993 | yes (gen 0: no; 34% of gen 20) | 266 | 0.729 (worst 0.067) | 0.563 → 0.667 (4 gens; robust 0.667) | – | no change; high gen 0 but not solved at gen 0 |
 | robo-sensor-docking | BROKEN → FLAT | before 0.697 → 1.000 without success; after 0.753 → 0.800 | no | 207 | 0.546 | 0.753 → 0.800 (20 gens; robust 0.546) | yes (distance ray + Schmitt trigger, 0.997 every variation and "tight") | **Changed:** new "at-rest" objective (ends within 1.5 m with \|v\| < 0.1 m/s): fitness used to saturate at 1.000 for a cart still rolling at 0.63 m/s past the target. Nominal remains open-loop solvable (by design; see issues) |
 | robo-shape-shifter | FLAT | before 0.346 → 0.418; after 0.288 → 0.363 | no | 414 | 0.359 | 0.288 → 0.363 (20 gens; robust 0.359) | yes (folding-mast cart, 1.0 every variation) | **Changed:** added a "peak reach after the passage" objective (stepping stone for raising after driving through). Did not help within 20 gens; the reference proves the brief |
 
@@ -117,4 +117,16 @@ Dexterity "reference notes" tests: `npx vitest run src/challenges/library/dexter
 
 ## Tests
 
-TESTS
+Final run (2026-12-10, after the welded-compound / speculative-contact physics change), `--maxWorkers=1`:
+
+- `npx vitest run src/challenges/library/energy` — 2 files, **34 passed** (incl. 3 reference solutions).
+- `npx vitest run src/challenges/library/dexterity` — 2 files, **44 passed** (incl. 2 reference solutions and the 10
+  "reference notes" checks).
+- `npx vitest run src/challenges/library/robotics` — 2 files, **25 passed** (incl. 3 reference solutions).
+- `npx tsc --noEmit -p .` — no errors in `src/challenges/library/{energy,dexterity,robotics}`.
+
+The re-check column was run after the physics change on a heavily loaded VM (load 11-12, 400-1300 ms/eval), so
+unchanged challenges got only 4 generations (144 evals) and FLAT/obstacle/balance 8: it confirms validity and
+gen-0 behaviour, not final classes. Gen-0 bests are unchanged for most challenges; slow-release (0.321 → 0.168),
+self-righting (0.828 → 0.563), vibration (0.250 → 0.418) and store-spring (0.048 → 0.087) moved with the physics.
+Changed specs got a full 20-generation re-check.
