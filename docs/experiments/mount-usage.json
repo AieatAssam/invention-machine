@@ -168,6 +168,210 @@
     "energy-gain": 10,
     "penetration": 4
    }
+  },
+  "loco-stepping-stones": {
+   "id": "loco-stepping-stones",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 182,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.9,
+   "reasons": {
+    "joint-violation": 4,
+    "energy-gain": 9,
+    "penetration": 5
+   }
+  },
+  "loco-lunar": {
+   "id": "loco-lunar",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 13,
+   "n": 200,
+   "valid": 182,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 0.8,
+   "reasons": {
+    "energy-gain": 14,
+    "penetration": 4
+   }
+  },
+  "loco-slippery": {
+   "id": "loco-slippery",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 181,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.2,
+   "reasons": {
+    "joint-violation": 4,
+    "energy-gain": 10,
+    "penetration": 5
+   }
+  },
+  "loco-descent": {
+   "id": "loco-descent",
+   "category": "locomotion",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 179,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1,
+   "reasons": {
+    "joint-violation": 4,
+    "energy-gain": 12,
+    "penetration": 5
+   }
+  },
+  "handling-pick-place": {
+   "id": "handling-pick-place",
+   "category": "handling",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 174,
+   "genomeValid": 200,
+   "m1": 34,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2,
+   "reasons": {
+    "energy-gain": 8,
+    "penetration": 18
+   }
+  },
+  "handling-irregular-lift": {
+   "id": "handling-irregular-lift",
+   "category": "handling",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 2,
+   "n": 200,
+   "valid": 176,
+   "genomeValid": 200,
+   "m1": 34,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.7,
+   "reasons": {
+    "energy-gain": 6,
+    "penetration": 19
+   }
+  },
+  "handling-stack": {
+   "id": "handling-stack",
+   "category": "handling",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 179,
+   "genomeValid": 200,
+   "m1": 34,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2.3,
+   "reasons": {
+    "energy-gain": 6,
+    "penetration": 15
+   }
+  },
+  "handling-sort-size": {
+   "id": "handling-sort-size",
+   "category": "handling",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 3,
+   "n": 200,
+   "valid": 188,
+   "genomeValid": 200,
+   "m1": 51,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.8,
+   "reasons": {
+    "penetration": 8,
+    "energy-gain": 4
+   }
+  },
+  "handling-sort-mass": {
+   "id": "handling-sort-mass",
+   "category": "handling",
+   "mounts": 3,
+   "sites": 3,
+   "keepOut": 4,
+   "n": 200,
+   "valid": 181,
+   "genomeValid": 200,
+   "m1": 48,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 2,
+   "reasons": {
+    "penetration": 13,
+    "energy-gain": 5,
+    "joint-violation": 1
+   }
+  },
+  "handling-retrieve-alcove": {
+   "id": "handling-retrieve-alcove",
+   "category": "handling",
+   "mounts": 1,
+   "sites": 1,
+   "keepOut": 0,
+   "n": 200,
+   "valid": 168,
+   "genomeValid": 200,
+   "m1": 14,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 3,
+   "reasons": {
+    "penetration": 27,
+    "energy-gain": 4,
+    "joint-violation": 1
+   }
+  },
+  "handling-pit-extract": {
+   "id": "handling-pit-extract",
+   "category": "handling",
+   "mounts": 0,
+   "sites": 0,
+   "keepOut": 1,
+   "n": 200,
+   "valid": 179,
+   "genomeValid": 200,
+   "m1": 0,
+   "m2site": 0,
+   "m2body": 0,
+   "ms": 1.4,
+   "reasons": {
+    "energy-gain": 15,
+    "penetration": 3,
+    "joint-violation": 3
+   }
   }
  }
 }
