@@ -9,6 +9,7 @@ import { realRuntimeDeps } from '../../../runtime/deps.real';
 import { locoLunar } from './lunar';
 import { locoRough } from './rough';
 import { locoStairs } from './stairs';
+import { locoGaps } from './gaps';
 
 const part = (p: Omit<PartGene, 'friction' | 'restitution' | 'density' | 'layer'> & Partial<PartGene>): PartGene =>
   ({ friction: 0.9, restitution: 0.05, density: 40, layer: 1, ...p } as PartGene);
@@ -28,6 +29,8 @@ interface CartOptions {
   /** Motor torque per wheel (N·m) and target wheel speed (rad/s). */
   torque: number;
   speed: number;
+  /** Chassis / axle centre x (absolute); defaults to the spawn x. */
+  centerX?: number;
 }
 
 /**
@@ -37,10 +40,11 @@ interface CartOptions {
 function wheelCart(id: string, o: CartOptions): Genome {
   const wy = o.radius + 0.02;
   const cy = wy + o.chassisHeight / 2;
+  const cx = o.centerX ?? o.spawn.x;
   const rel = (x: number, y: number) => ({ x: +(x - o.spawn.x).toFixed(4), y: +(y - o.spawn.y).toFixed(4) });
-  const cp = rel(o.spawn.x, cy);
-  const w0 = rel(o.spawn.x - o.halfTrack, wy);
-  const w1 = rel(o.spawn.x + o.halfTrack, wy);
+  const cp = rel(cx, cy);
+  const w0 = rel(cx - o.halfTrack, wy);
+  const w1 = rel(cx + o.halfTrack, wy);
   const motor = (controller: string) => ({ mode: 'velocity' as const, maxTorque: o.torque, maxSpeed: o.speed, controller });
   return {
     formatVersion: 1, id, gears: [], sensors: [],
@@ -71,6 +75,14 @@ const LUNAR_CART = wheelCart('ref-lunar-cart', {
  */
 const LIGHT_CART = wheelCart('ref-light-cart', {
   spawn: { x: 1.5, y: 0.7 }, radius: 0.35, halfTrack: 0.45, chassisWidth: 1.0, chassisHeight: 0.12, chassisDensity: 70, wheelDensity: 20, torque: 50, speed: 8,
+});
+
+/**
+ * Long-chassis cart: a 3.3 m chassis carried on two 0.55 m wheels 2.4 m apart (50 kg). Verified in the real simulation to
+ * cross all three gaps (0.4, 0.8 and 1.2 m) without dropping into the pit, in nominal and every robust variation.
+ */
+const GAP_CART = wheelCart('ref-gap-cart', {
+  spawn: { x: 1.6, y: 0.7 }, centerX: 1.8, radius: 0.55, halfTrack: 1.2, chassisWidth: 3.3, chassisHeight: 0.12, chassisDensity: 30, wheelDensity: 20, torque: 150, speed: 8,
 });
 
 describe('locomotion reference solutions', () => {
@@ -106,5 +118,13 @@ describe('locomotion reference solutions', () => {
     expect(robust.score.success).toBe(true);
     expect(check(locoStairs, LIGHT_CART, 'tall-steps').score.success).toBe(true);
     expect(check(locoStairs, LIGHT_CART, 'weak').score.success).toBe(true);
+  }, 240_000);
+
+  it('loco-gaps: the long-chassis cart crosses all three gaps (rear point past the last edge) in nominal and every robust variation', () => {
+    const nominal = check(locoGaps, GAP_CART);
+    expect(nominal.valid, JSON.stringify(nominal.integrity)).toBe(true);
+    expect(nominal.score.success).toBe(true);
+    const robust = evaluateGenome(realRuntimeDeps, locoGaps, GAP_CART, { seed: 1, variation: 'all' });
+    expect(robust.score.success).toBe(true);
   }, 240_000);
 });

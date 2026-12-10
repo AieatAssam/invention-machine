@@ -146,3 +146,18 @@ Changed specs got a full 20-generation re-check.
   knob is about 0.61 m from the mount, and a tangential push at the knob's bottom gives clockwise torque, so the
   contact has to be radial or on a passing wheel. Not solved.
 - Tests: `npx vitest run src/challenges/library/dexterity` — 2 files, **45 passed**.
+
+## Part 4: robotics reference solutions (2026-12-10)
+
+Reference tests: `src/challenges/library/robotics/reference.test.ts` (4 tests, all pass: the three earlier references and
+robo-walker). No spec was changed in this part.
+
+| challenge | proof | measured (reference) | notes |
+|---|---|---|---|
+| robo-walker | reference (nominal and tall) | 8.08 m, mean COM 0.643 m, fitness 0.699, success. `tall` (COM ≥ 55 cm) also succeeds | Planar biped: 1 m torso, two legs (50 cm thigh, 25 cm shin, 67 cm foot), hip and knee servos on sine oscillators. Robust is not met: the same genome gives mean 0.672 and some variations fail. The gait is chaotic: rounding the parameters to 3–4 decimals drops the walk to 2.4 m, so the reference keeps full-precision values |
+| robo-passive-walker | not proven | best 2.36 m with 15 steps, against 8 m needed | Compass walker (heavy hip plate, two pinned legs, optional feet). Random search over ~450 geometries and a hill climb; the walk stalls after 2–3 m. Spec not changed |
+| robo-hopper | not proven | no hop in any run (lift ≈ 0) | Spring-leg hopper with a position-mode pump. Found that springs stiffer than the pump's force (k·travel > motor torque) keep the leg still. Softer springs move the body about 6 cm but the foot never leaves the track. Spec not changed |
+| robo-balance-platform | not proven | not built | Needs closed-loop balancing on the swaying deck (tilt or speed sensors feeding a neuron or threshold controller). This pass only read the spec |
+
+Open: robo-passive-walker needs a gait that keeps stepping on the 4° slope (the 8 m and 10-step conditions); robo-hopper
+needs a pump whose force exceeds the spring's at the working stroke; robo-balance-platform needs a closed-loop design.

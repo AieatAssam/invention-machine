@@ -79,6 +79,6 @@ export const civilFoldingMast = define({
     baselineFitness: 0.034,
     targetFitness: 0.075,
     notes:
-      'challenge-lab 10x24: 0.034 -> 0.075 (peak deployed height 0.59 m of 2.5 m). Requires a timed motor sequence to raise then fold; no success in 10 generations.',
+      'challenge-lab 10x24: 0.034 -> 0.075 (peak deployed height 0.59 m of 2.5 m). Hand-built reference (references.test.ts): telescoping mast, a 0.82 m outer tube on a crossbar welded to both base anchors, and a 0.8 m inner tube on a motor-driven prismatic slide (velocity signal 0.3 of 3 m/s for 1.9 s, hold 1.5 s, reverse at -0.5 for 3 s, 1.7 m stroke). Peak 2.58 m, packed at the end on all 3 gravity variations (fitness 1.0).',
   },
 });

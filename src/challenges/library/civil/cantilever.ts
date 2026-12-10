@@ -91,6 +91,6 @@ export const civilCantilever = define({
     baselineFitness: 0.0056,
     targetFitness: 0.022,
     notes:
-      'challenge-lab 10x24: 0.006 -> 0.018-0.022; evolved structures project ~0.9 m but do not yet catch a block. Hard passive brief (difficulty 3): catching requires a stiff horizontal arm under the blocks from the face anchors.',
+      'challenge-lab 10x24: 0.006 -> 0.018-0.022; evolved structures project ~0.9 m but do not yet catch a block. Hand-built reference (references.test.ts): one 3.4 m, 13.6 kg shelf welded to the high face anchor at y = 1.0 m; all four blocks land on it on every variation (fitness 0.96-0.97, reach 7.85-8.1 m). Hard passive brief (difficulty 3): catching requires a stiff horizontal arm under the blocks from the face anchors.',
   },
 });

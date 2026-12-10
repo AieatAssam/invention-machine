@@ -74,6 +74,12 @@ interface JointRec {
   ax: number; ay: number; bx: number; by: number;
   axisX: number; axisY: number; delta: number;
   handle: ImpulseJoint | null; broken: boolean; breakForce: number;
+  /**
+   * Coulomb joint friction (world joints with `load.coulomb`) when the joint's own Rapier motor is taken by
+   * a spring-damper: a second, unlimited joint of the same kind between the same bodies whose only active
+   * row is the friction motor (its positional rows coincide with the main joint's).
+   */
+  fric: ImpulseJoint | null;
   /** rigid distance joints: the light link body that carries the two-sided (push AND pull) constraint */
   link: RAPIER_NS.RigidBody | null;
   limited: boolean; lo: number; hi: number;
@@ -758,7 +764,7 @@ export class PhysicsSimulation implements Simulation {
     return {
       id, source, kind, a, b,
       ax: num(anchorA?.x), ay: num(anchorA?.y), bx: num(anchorB?.x), by: num(anchorB?.y),
-      axisX: 1, axisY: 0, delta: 0, handle: null, link: null, broken: false, breakForce: Infinity,
+      axisX: 1, axisY: 0, delta: 0, handle: null, fric: null, link: null, broken: false, breakForce: Infinity,
       limited: false, lo: 0, hi: 0, q: 0, qd: 0, raw: 0,
       stiffness: 0, damping: 0, rest: 0, length: 0, rope: false,
       motor: null, drive: null, load: null, driveTau: 0, driveOnlyTau: 0, qStartDrive: 0, driveState: { integ: 0, inv: 0 },
@@ -943,7 +949,7 @@ export class PhysicsSimulation implements Simulation {
       }
     }
     j.internal = j.a >= 0 && j.b >= 0 && this.car[j.a] === this.car[j.b];
-    j.handle = null;
+    j.handle = null; j.fric = null;
     if (j.internal) { this.removeRodLink(j); return; } // one rigid body: rigid by construction, no Rapier joint
     // Rapier anchors / angles live in the CARRIER frames (a weld cluster's body frame is its root part's frame).
     const a1 = this.carrierAnchor(j.a, j.ax, j.ay), a2 = this.carrierAnchor(j.b, j.bx, j.by);
@@ -960,13 +966,17 @@ export class PhysicsSimulation implements Simulation {
     }
     const h = this.world.createImpulseJoint(jd, this.bodyRb(j.a), this.bodyRb(j.b), true);
     const raw = this.world.impulseJoints.raw;
-    if (j.kind === 'revolute') {
-      if (Math.abs(dC) > 0) { const rr = R.RotationOps.intoRaw(dC); raw.jointSetFrameX1(h.handle, rr); rr.free(); }
-    } else if (j.kind === 'prismatic') {
-      const base = Math.atan2(axY, axX);
-      const r1 = R.RotationOps.intoRaw(base); raw.jointSetFrameX1(h.handle, r1); r1.free();
-      const r2 = R.RotationOps.intoRaw(base - dC); raw.jointSetFrameX2(h.handle, r2); r2.free();
-    } else if (j.kind === 'distance' && !j.rope) {
+    const setFrames = (hh: ImpulseJoint): void => {
+      if (j.kind === 'revolute') {
+        if (Math.abs(dC) > 0) { const rr = R.RotationOps.intoRaw(dC); raw.jointSetFrameX1(hh.handle, rr); rr.free(); }
+      } else if (j.kind === 'prismatic') {
+        const base = Math.atan2(axY, axX);
+        const r1 = R.RotationOps.intoRaw(base); raw.jointSetFrameX1(hh.handle, r1); r1.free();
+        const r2 = R.RotationOps.intoRaw(base - dC); raw.jointSetFrameX2(hh.handle, r2); r2.free();
+      }
+    };
+    setFrames(h);
+    if (j.kind === 'distance' && !j.rope) {
       raw.jointSetLimits(h.handle, R.JointAxis.LinX as unknown as Parameters<typeof raw.jointSetLimits>[1], j.length, j.length);
     }
     if (j.kind === 'revolute' || j.kind === 'prismatic') {
@@ -976,10 +986,28 @@ export class PhysicsSimulation implements Simulation {
         if (j.lo > 0) j.lo = 0; if (j.hi < 0) j.hi = 0;
         u.setLimits(j.lo, j.hi);
       }
-      if (j.stiffness > 0 || j.damping > 0) {
+      const spring = j.stiffness > 0 || j.damping > 0;
+      if (spring) {
         u.configureMotorModel(R.MotorModel.ForceBased);
         u.configureMotorPosition(j.rest, j.stiffness, j.damping);
         u.setMotorMaxForce(K.SPRING_MAX_FORCE);
+      }
+      // Coulomb joint friction: a velocity row (target relative speed 0, effectively rigid) whose impulse is
+      // bounded by coulomb·dt, solved by Rapier together with limits, contacts and the other joints. It
+      // holds a joint at rest against any effort ≤ coulomb (static friction) and otherwise removes exactly
+      // coulomb·dt of impulse opposing the motion (kinetic friction); it can never reverse the motion.
+      const fc = j.load ? j.load.coulomb : 0;
+      if (fc > 0) {
+        let f = u;
+        if (spring) {
+          f = this.world.createImpulseJoint(jd, this.bodyRb(j.a), this.bodyRb(j.b), true) as RAPIER_NS.UnitImpulseJoint;
+          setFrames(f);
+          if (contactsOff && !this.hookJoint(j)) f.setContactsEnabled(false); // same contact rule as the main joint
+          j.fric = f;
+        }
+        f.configureMotorModel(R.MotorModel.ForceBased);
+        f.configureMotorVelocity(0, K.JOINT_FRICTION_DAMPING);
+        f.setMotorMaxForce(fc);
       }
     }
     // Directly jointed parts never collide. For two single bodies Rapier's per-body-pair joint flag does exactly
@@ -1348,7 +1376,7 @@ export class PhysicsSimulation implements Simulation {
       const j = this.joints[ji];
       if (j.broken || !((j.a >= 0 && idx.has(j.a)) || (j.b >= 0 && idx.has(j.b)))) continue;
       affected.push(ji);
-      if (j.handle) { try { this.world.removeImpulseJoint(j.handle, true); } catch { /* gone */ } j.handle = null; }
+      this.dropRapierJoint(j);
     }
     for (const comp of comps.values()) {
       const r = comp[0];
@@ -1737,7 +1765,7 @@ export class PhysicsSimulation implements Simulation {
           const r = this.bodies[b];
           for (const j of this.joints) {
             if (j.broken || (j.a !== b && j.b !== b)) continue;
-            j.broken = true; j.handle = null; this.removeRodLink(j); if (j.source === 'machine') this.brokenJoints++;
+            j.broken = true; j.handle = null; j.fric = null; this.removeRodLink(j); if (j.source === 'machine') this.brokenJoints++;
             if (j.group >= 0) this.relock(j.group);
           }
           this.world.removeRigidBody(r.rb!);
@@ -2085,11 +2113,13 @@ export class PhysicsSimulation implements Simulation {
         j.driveOnlyTau = eff;
       }
       if (j.load) {
-        const inv = this.jointInvEff(j);
-        let tl = -(j.load.viscous * j.qd) - j.load.coulomb * Math.sign(j.qd);
-        const cap = inv > 0 ? (0.9 * Math.abs(j.qd)) / (inv * this.dt) : 0;
-        tl = clamp(tl, -cap, cap);
-        eff += tl;
+        // viscous part only (explicit, capped so it cannot reverse the joint on its own); the Coulomb part
+        // is the Rapier friction motor set up in createRapierJoint (stick-slip, solved with everything else)
+        if (j.load.viscous > 0) {
+          const inv = this.jointInvEff(j);
+          const cap = inv > 0 ? (0.9 * Math.abs(j.qd)) / (inv * this.dt) : 0;
+          eff += clamp(-j.load.viscous * j.qd, -cap, cap);
+        }
       }
       j.driveTau = eff;
       if (eff !== 0) this.applyJointEffort(j, eff);
@@ -2528,12 +2558,18 @@ export class PhysicsSimulation implements Simulation {
 
   // ───────────────────────────── reactions & breaking ─────────────────────────────
 
+  /** Remove a record's Rapier joint(s) (main joint and friction joint) from the world. */
+  private dropRapierJoint(j: JointRec): void {
+    if (j.handle) { try { this.world.removeImpulseJoint(j.handle, true); } catch { /* gone */ } }
+    if (j.fric) { try { this.world.removeImpulseJoint(j.fric, true); } catch { /* gone */ } }
+    j.handle = null; j.fric = null;
+  }
+
   private breakJoint(ji: number): void {
     const j = this.joints[ji];
     if (j.broken) return;
     j.broken = true;
-    if (j.handle) { try { this.world.removeImpulseJoint(j.handle, true); } catch { /* gone */ } }
-    j.handle = null;
+    this.dropRapierJoint(j);
     this.removeRodLink(j);
     if (j.group >= 0) this.relock(j.group);
     if (j.motor) j.motor.tau = 0;

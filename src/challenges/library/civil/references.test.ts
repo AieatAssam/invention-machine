@@ -3,13 +3,12 @@
  * real physics stack (and that the scoring rewards the textbook design).
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { ChallengeSpec, Genome } from '../../../core';
+import type { ChallengeSpec, Genome, JointGene } from '../../../core';
 import { validateChallenge } from '../../../challenge';
 import { evaluateGenome, genomeContextFor } from '../../../runtime';
 import { realRuntimeDeps } from '../../../runtime/deps.real';
 import { beam, genome, member, pin, plate, weld } from '../transmission/refkit';
-import type { JointGene } from '../../../core';
-import { civilDeployableBridge, civilImpactBarrier, civilLightTower, civilOffCentreLoad, civilUnevenGap } from './index';
+import { civilCantilever, civilDeployableBridge, civilFoldingMast, civilImpactBarrier, civilLightTower, civilOffCentreLoad, civilUnevenGap } from './index';
 
 function check(spec: ChallengeSpec, g: Genome, variation: number | 'all' = 0, difficulty?: string) {
   const v = validateChallenge(spec);
@@ -100,6 +99,38 @@ function cushionBarrier(): Genome {
   ]);
 }
 
+/** Cantilever shelf: one 3.4 m beam welded to the high face anchor, lying at 1.0 m so the blocks land on it. */
+function cantileverShelf(): Genome {
+  const spawn = { x: 1.2, y: 0.4 }, L = 3.4, X0 = 0.06, Y = 1.0;
+  return genome([beam('shelf', X0 + L / 2 - spawn.x, Y - spawn.y, L, 0.1, { density: 40 })], [
+    weld('root', 'mount:face-high', 'shelf', { x: 0, y: 0 }, { x: -L / 2, y: 0 }),
+  ]);
+}
+
+/**
+ * Telescoping mast: a 0.82 m outer tube welded to a crossbar on both base anchors, and a 0.8 m inner tube that slides on
+ * a prismatic joint driven by a velocity motor (signal 0.3 of 3 m/s, then hold, then reverse). The inner tube rises
+ * 1.7 m (top 2.6 m) and folds back to its stowed position (top 0.9 m) inside the stowage box.
+ */
+function telescopingMast(): Genome {
+  const spawn = { x: 0, y: 0.45 }, D = 40;
+  const cross = plate('cross', 0 - spawn.x, 0.06 - spawn.y, 0.7, 0.04, { density: D });
+  const outer = beam('outer', 0 - spawn.x, 0.49 - spawn.y, 0.82, 0.1, { angle: Math.PI / 2, density: D });
+  const inner = beam('inner', 0 - spawn.x, 0.5 - spawn.y, 0.8, 0.06, { angle: Math.PI / 2, density: D });
+  const slide = {
+    id: 'slide', kind: 'prismatic', a: { part: 'outer' }, b: { part: 'inner' }, anchorA: { x: 0.01, y: 0 }, anchorB: { x: 0, y: 0 }, axis: { x: 1, y: 0 },
+    limits: [0, 1.7], motor: { mode: 'velocity', maxTorque: 300, maxSpeed: 3, controller: 'lift' },
+  } as JointGene;
+  return genome([cross, outer, inner], [
+    weld('base-left', 'mount:base-left', 'cross', { x: 0, y: 0 }, { x: -0.35, y: 0 }),
+    weld('base-right', 'mount:base-right', 'cross', { x: 0, y: 0 }, { x: 0.35, y: 0 }),
+    weld('outer-base', 'cross', 'outer', { x: 0, y: 0.02 }, { x: -0.41, y: 0 }),
+    slide,
+  ], {
+    controllers: [{ id: 'lift', kind: 'sequence', loop: false, steps: [{ duration: 1.9, value: 0.3 }, { duration: 1.5, value: 0 }, { duration: 3.0, value: -0.5 }] }],
+  });
+}
+
 describe('civil reference solutions', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -141,5 +172,17 @@ describe('civil reference solutions', () => {
     const r = check(civilImpactBarrier, cushionBarrier(), 'all');
     expect(r.score.success).toBe(true);
     expect(r.fitness).toBeGreaterThan(0.85);
+  }, 120_000);
+
+  it('civil-cantilever: a single welded shelf off the high face anchor catches all four blocks', () => {
+    const r = check(civilCantilever, cantileverShelf(), 'all');
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.9);
+  }, 120_000);
+
+  it('civil-folding-mast: a motor-driven telescoping mast reaches 2.5 m and folds back into the stowage box', () => {
+    const r = check(civilFoldingMast, telescopingMast(), 'all');
+    expect(r.score.success).toBe(true);
+    expect(r.fitness).toBeGreaterThan(0.95);
   }, 120_000);
 });

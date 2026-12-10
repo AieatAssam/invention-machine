@@ -268,3 +268,21 @@ attempts this round (no spec change was made to any handling challenge):
 - **handling-platform-transfer** (0.13), **handling-pit-extract** (0.06): mobile machines. Not built.
 - **handling-steady-hold** and **handling-pick-place** have no free space under the item at the start (the item sits
   flush on its support, bottom edge at the support's top), so the lift has to be a grip or a pinch, not a scoop.
+
+## Part 4: locomotion reference solutions (2026-12-10)
+
+Reference tests: `src/challenges/library/locomotion/reference.test.ts` (4 tests, all pass). Every reference is a
+two-wheel cart built by `wheelCart()` in that file: a plate chassis on two wheels, one velocity motor per wheel at full
+drive. No spec was changed in this part.
+
+| challenge | proof | measured (reference) | notes |
+|---|---|---|---|
+| loco-lunar | reference | 35.3 m vs 16 m needed, fitness 0.870. Robust: all 4 variations succeed. `deep-craters` succeeds | 1.0 m chassis, 0.35 m wheels, 60 N·m. Tumbles (upright < 0), which the objective penalises but success does not need |
+| loco-rough | reference | 33.5 m vs 14 m, fitness 0.997. Robust: all 4 succeed. `boulder-field` and `small` (25 kg / 2 motors / 50 N·m class) succeed | Light cart (23.8 kg, 50 N·m), the build used for the 25 kg class |
+| loco-stairs | reference | climbs onto the landing, fitness 0.973. Robust: succeeds (0.974). `tall-steps` (0.932) and `weak` (0.973) succeed | Same light cart as loco-rough. The GA record (0.07) is a search result, not evidence that the challenge is infeasible |
+| loco-gaps | reference | 34.4 m, fitness 0.946, no fall into the pit. Robust: all 5 variations succeed | 3.3 m chassis, two 0.55 m wheels 2.4 m apart, 50 kg. `chasm` (1.2 / 1.6 / 2.0 m gaps) is not met (fitness 0.736). `short-frame` is invalid (3.3 m chassis does not fit the 1.6 m envelope) |
+| loco-descent | not proven | best peak COM acceleration 115 m/s² against the 60 m/s² limit | Prismatic-suspension carts (≈ 60 random + 180 climb evaluations over stiffness, damping, travel, wheel size, chassis mass and drive speed). The peak occurs at the first 0.7 m ledge drop and did not fall below ~115 in any run. Spec not changed |
+| loco-slippery | not proven | best plain cart 6.8 m of the ≈ 11 m needed | Driven wheels with friction 2 and 80+ cart sweeps reach 4–7 m; the rollers spin under the wheels. Three-wheel variants were invalid in the sweep. Spec not changed |
+
+Open: loco-descent and loco-slippery need a mechanism other than a driven cart (for slippery, a non-rolling traction
+idea; for descent, a landing that spreads the impact over more travel). Neither was found in this pass.

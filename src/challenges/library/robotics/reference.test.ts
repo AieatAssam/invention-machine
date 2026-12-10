@@ -10,6 +10,7 @@ import { realRuntimeDeps } from '../../../runtime/deps.real';
 import { roboObstacleCourse } from './obstacleCourse';
 import { roboSensorDocking } from './sensorDocking';
 import { roboShapeShifter } from './shapeShifter';
+import { roboWalker } from './walker';
 
 const part = (p: Omit<PartGene, 'friction' | 'restitution' | 'density' | 'layer'> & Partial<PartGene>): PartGene =>
   ({ friction: 0.9, restitution: 0.05, density: 60, layer: 0, ...p } as PartGene);
@@ -80,6 +81,45 @@ const DOCKER: Genome = {
   lineage: { parents: [], generation: 0, operator: 'manual' },
 };
 
+/** Parameters of the walking biped (hand-tuned by a gait search on the real simulation; see the walker test). */
+const WALKER_PARAMS = {
+  lu: 0.5, ll: 0.25, hipY: 0.86, bodyW: 1, bodyH: 0.1, bodyY: 0.91, hipX: 0.40763575926717865,
+  hipAmp: 0.997567953226959, kneeAmp: 1, f: 1.2010812067661942, kneePhase: -1.7639698224508675,
+  hipLo: -0.5268768722843654, hipHi: 0.1570801353431588, kneeLo: -0.28403814706835534, kneeHi: 0.41217533580188936,
+  footW: 0.6683457664338988, hipT: 80, kneeT: 60, dens: 60, lensDens: 40,
+};
+
+/**
+ * Planar biped: a 1 m, 10 cm torso (heaviest body) carrying two identical legs at x = ±0.41 m. Each leg is a 50 cm thigh and
+ * a 25 cm shin with a 67 cm foot plate. Each leg has a hip and a knee servo (position mode, sine oscillators at the same
+ * frequency, the left leg half a cycle ahead). Legs sit on different collision layers, so they pass through each other and the torso.
+ */
+function walkerBiped(p: typeof WALKER_PARAMS): Genome {
+  const parts: PartGene[] = [part({ id: 'body', kind: 'plate', x: 1.5, y: p.bodyY, angle: 0, width: p.bodyW, height: p.bodyH, density: p.dens, friction: 0.9, restitution: 0.05, layer: 0 })];
+  const joints: JointGene[] = [];
+  const controllers: Genome['controllers'] = [];
+  const side = (s: number, layer: number, phase: number) => {
+    const n = s < 0 ? 'L' : 'R';
+    const hx = 1.5 + s * p.hipX, hy = p.hipY;
+    const up = `${n}up`, lo = `${n}lo`, ft = `${n}ft`;
+    const ux = hx, uy = hy - p.lu / 2;
+    parts.push(part({ id: up, kind: 'beam', x: ux, y: uy, angle: -Math.PI / 2, length: p.lu, thickness: 0.05, density: p.lensDens, friction: 0.9, restitution: 0.05, layer }));
+    const kneeX = hx, kneeY = hy - p.lu;
+    parts.push(part({ id: lo, kind: 'beam', x: kneeX, y: kneeY - p.ll / 2, angle: -Math.PI / 2, length: p.ll, thickness: 0.05, density: p.lensDens, friction: 0.9, restitution: 0.05, layer }));
+    parts.push(part({ id: ft, kind: 'plate', x: kneeX, y: kneeY - p.ll, angle: 0, width: p.footW, height: 0.04, density: p.lensDens, friction: 1.0, restitution: 0.05, layer }));
+    controllers.push({ id: `${n}hipC`, kind: 'oscillator', waveform: 'sine', amplitude: p.hipAmp, frequency: p.f, phase, offset: 0 });
+    controllers.push({ id: `${n}kneeC`, kind: 'oscillator', waveform: 'sine', amplitude: p.kneeAmp, frequency: p.f, phase: phase + p.kneePhase, offset: 0 });
+    joints.push({ id: `${n}hip`, kind: 'revolute', a: { part: 'body' }, b: { part: up }, anchorA: { x: s * p.hipX, y: hy - p.bodyY }, anchorB: { x: -p.lu / 2, y: 0 }, limits: [p.hipLo, p.hipHi], motor: { mode: 'position', maxTorque: p.hipT, maxSpeed: 8, controller: `${n}hipC` } } as JointGene);
+    joints.push({ id: `${n}knee`, kind: 'revolute', a: { part: up }, b: { part: lo }, anchorA: { x: p.lu / 2, y: 0 }, anchorB: { x: -p.ll / 2, y: 0 }, limits: [p.kneeLo, p.kneeHi], motor: { mode: 'position', maxTorque: p.kneeT, maxSpeed: 8, controller: `${n}kneeC` } } as JointGene);
+    joints.push({ id: `${n}foot`, kind: 'weld', a: { part: lo }, b: { part: ft }, anchorA: { x: p.ll / 2, y: 0 }, anchorB: { x: 0, y: 0 } } as JointGene);
+  };
+  side(-1, 1, Math.PI);
+  side(1, 2, 0);
+  // Part positions are relative to the spawn point (1.5, 0.8).
+  for (const q of parts) { q.x = +(q.x - 1.5).toFixed(4); q.y = +(q.y - 0.8).toFixed(4); }
+  return { formatVersion: 1, id: 'ref-biped', parts, joints, gears: [], sensors: [], controllers, lineage: { parents: [], generation: 0, operator: 'manual' } };
+}
+
 describe('robotics reference solutions', () => {
   beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
 
@@ -113,5 +153,17 @@ describe('robotics reference solutions', () => {
     expect(robust.fitnessWorst).toBeGreaterThan(0.95);
     const tight = evaluateGenome(realRuntimeDeps, roboSensorDocking, DOCKER, { seed: 1, variation: 'all', difficulty: 'tight' });
     expect(tight.score.success).toBe(true);
+  }, 120_000);
+
+  it('robo-walker: a planar biped walks 8 m with its centre of mass 0.3 m up (nominal and the tall difficulty)', () => {
+    const genome = walkerBiped(WALKER_PARAMS);
+    const nominal = evaluateGenome(realRuntimeDeps, roboWalker, genome, { seed: 1 });
+    expect(nominal.valid, JSON.stringify(nominal.integrity)).toBe(true);
+    expect(nominal.score.success).toBe(true);
+    expect(nominal.score.metrics.distance as number).toBeGreaterThan(8);
+    expect(nominal.fitness).toBeGreaterThan(0.6);
+    // The tall difficulty (COM ≥ 55 cm) is met as well.
+    const tall = evaluateGenome(realRuntimeDeps, roboWalker, genome, { seed: 1, difficulty: 'tall' });
+    expect(tall.score.success).toBe(true);
   }, 120_000);
 });

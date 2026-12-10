@@ -47,6 +47,12 @@ export const WIND_COEF = 0.6;
 export const TOUCH_DIST = 0.005;
 /** Rapier motor force used for idealised joint springs (effectively unbounded). */
 export const SPRING_MAX_FORCE = 1e9;
+/**
+ * Damping of the Rapier velocity motor that implements joint Coulomb friction (ForceBased model,
+ * stiffness 0, target speed 0): constraint softness 1/(dt·D) ≈ 1e-7 at 120 Hz, i.e. effectively rigid
+ * against any effective inverse mass seen in practice; its force is bounded by the Coulomb load.
+ */
+export const JOINT_FRICTION_DAMPING = 1e9;
 
 // ── integrity monitor ──
 export const MAX_SPEED = 150;              // m/s (COM speed + |ω|·bounding radius)

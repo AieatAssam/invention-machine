@@ -96,6 +96,6 @@ export const civilUnevenGap = define({
     baselineFitness: 0.627,
     targetFitness: 0.775,
     notes:
-      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10), economy gated on mid-span: 0.627 -> 0.775 (block held, wheel reaches x = 0.3 m, just short of the low bank: blocked by the deck end), 81% valid, no success. Ungated: 0.619 -> 0.767. Generation-0 fitness is high because the wheel rolls 2.5 m on its own bank before the gap.',
+      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10), economy gated on mid-span: 0.627 -> 0.775 (block held, wheel stops at x = 0.3 m: the old build area (x >= -0.3 m) left no room for a stop on the low bank). Build area widened to x >= -1.5 m. Hand-built reference (references.test.ts): 3.6 m sloped deck welded to both deck anchors, 1.4 m sill on the low-bank deck anchor, 0.4 m stop plate at x = -1.2 m: wheel rests at x = -0.45 to -0.85 m on all 5 variations (success, fitness 0.85-0.88, 65.5 kg).',
   },
 });
