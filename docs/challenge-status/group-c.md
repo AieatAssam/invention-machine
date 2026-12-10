@@ -9,8 +9,9 @@ informative in this code base: a genome with zero parts is rejected as invalid (
 empty machine solves it" can never happen; gen-0 success fractions were checked instead (none of the 30 challenges
 is solved by a random genome).
 
-Hand-built reference solutions live in `src/challenges/library/precision/reference.test.ts` (each test builds the
-machine by hand, asserts `valid`, `success` and a fitness floor on the nominal challenge, seed 1).
+Hand-built reference solutions live in `src/challenges/library/{automation,precision,experimental}/reference.test.ts`
+(each test builds the machine by hand in world coordinates, asserts the genome validates, then `valid`, `success` and
+a fitness floor on the nominal challenge, variation 0, seed 1).
 
 Runs: the main campaign (seed 1, 20 gens, 592 evals) and seed-2 confirmations (20 gens) for every challenge that
 was changed were made before the physics change that turned welded clusters into one compound rigid body (plus the
@@ -25,7 +26,67 @@ Note on the runs: around 10:51 the shared physics module was mid-refactor and ev
 `invalid-genome` for ~2 minutes; the runs made in that window were discarded and repeated after a health check
 (a hand-built genome evaluating as valid) passed.
 
-## Results
+## Campaign 2 — proving the remaining 17 (current physics)
+
+Evolution runs: `npx tsx scripts/challenge-lab.ts <file> --gens N --pop 32 --seed S` (GA, nominal), 30 gens = 992
+evals, 40 gens = 1312 evals. "ref" = hand-built reference genome in the category's `reference.test.ts`.
+
+| id | status | evidence | notes / changes |
+|---|---|---|---|
+| automation/assemble | **unproven** | s1 0.265 @592 (campaign 1) | Peg lies flat 1.3 m from a 0.17 m hole; envelope y ≥ 0.45 keeps the machine above it. No gripper/latch primitive; not attempted further. |
+| automation/corner | **ref** (fit 0.987) | s1 40 gens 0.107 → 0.125, no success | Ref: 45° polygon wedge slide built 1.5 m up and dropped beside the ledge (slack rope to a post welded on the tower), hinged run-out flap that falls outward onto the floor (24° run-out), gantry slider with a gravity-hinged leg pushes the parcel over the edge at 0.25 m/s; parcel rests intact on the pad for 7.8 s. Sensitive: 3 of 8 variations solve, and neighbouring frictions / hinge heights make the parcel tumble and crack (6 N·s). Notes updated. |
+| automation/counter | **unproven** | s2 40 gens 0.068 → 0.362 (8 counted, dial 3.8 rad vs 8.4 needed) | Passive ratchet geometry not designed. |
+| automation/elevator | **unproven** | s1 0.051 @592 (campaign 1) | Not attempted further (needs lifting cans 1.25 m onto a shelf; object mounts would make it tractable). |
+| automation/feeder | **unproven (near)** | s1 40 gens 0.106; s2 40 gens 0.148; s3 40 gens 0.051 → **0.730 (4/6 fed)** | Hand-built paddle wheel on the low post (fan-shaped polygon, ghosts through the infeed because it is jointed to a ground mount) + launch ramp: best **5/6 fed (0.852)**, but the throw is chaotic in phase / speed (neighbouring settings feed 0–3). Not added as a test. |
+| automation/orient | **unproven** | s1 40 gens 0.057 → 0.339 (1/3); s2 40 gens 0.003 → 0.670 (2/3) | Needs an end-for-end flip of each bolt; not designed by hand. |
+| automation/spacing | **ref** (fit 0.83, on-takt 0.937, 6 delivered) | s1 40 gens 0.447 → 0.716 (on-takt 0.874 of 0.9) | Ref: two-pin escapement (position-servo pins on a portal frame) with an open-loop release schedule. |
+| automation/transfer | **evolution** | s1 40 gens 0.178 → **0.961**, success from gen 17 (19 % of pop at gen 40) | Notes updated. |
+| precision/gimbal | **ref** (fit 0.967, rms tilt 0.005 rad) | — | Ref: base plate + post + table on a velocity-servo pivot driven by a neuron reading the table's tilt sensor (6 inputs × −5). |
+| precision/indexing | **ref** (fit 0.913; 7 of 8 variations solve) | s1 40 gens 0.006 → 0.093 | Ref: crank on the upper bracket (one peg kick per 1.5 s turn, one-shot sequence: start at 0.7 s, stop after 8 kicks) + gravity-loaded frictionless detent pad on a lever from the base mount, pre-tilted 0.04 rad, damped by a spring-damper to the drive mount; the detent snaps and holds the turret on station. Notes updated. |
+| precision/speed | **ref** (fit 0.984, rms 0.012 m/s, on-speed 1.00) | — | Ref: two-wheel cart with welded 7.5 kg flywheel weights per wheel (stiffens the PI speed servo against the brake pulses) and a pusher plate. |
+| precision/stage | **evolution** + ref | s1 30 gens 0.000 → **1.000**, success from gen 18 (25 % at gen 30) | Confirms evolution solves it in 20–30 gens. |
+| experimental/changingWorld | **ref** (nominal; variation 3 fails) | — | Ref: 2WD big-wheel (r 0.36) cart, 150 N·m. |
+| experimental/damage | **evolution** + ref | s2 30 gens 0.289 → **1.000**, success from gen 6 (38 % of pop by gen 10); s1 30 gens 0.053 → 0.625 (still climbing) | **Not a physics regression** (see below). Ref: 4WD cart whose wheels each carry four coaxial pins, so the two random joint breaks never free a wheel (2 joints broken, success). |
+| experimental/minimalCarrier | **ref** (area < 0.2 m²) | s1 40 gens 0.094 → 0.780 (area 0.385 of 0.35) | Ref: 0.8 m beam + two r 0.12 driven wheels. |
+| experimental/multitask | **ref** (fit > 0.95) | — | Original (v1) layout kept. Ref: 0.45 m-wheel cart that rams the parked crate twice (push, back off, push again), then climbs over it and onto the step. Description now says the crate blocks the lane in 2D and must be climbed over without shoving it out of the bay; notes updated. |
+| experimental/procedural | **ref** (all 8 variations succeed) | s1 30 gens 0.105 → 0.169 (flat at 3.4 m) | Ref: 2WD big-wheel cart; evolution stays flat — the generated terrain needs large wheels that random genomes rarely have. |
+| experimental/threeParts | **ref** (3 parts, fit > 0.8) | s1 40 gens 0.149 → 0.413 (9.8 m of 12) | Ref: chassis plate + two r 0.35 wheels, one driven. |
+
+### Counts (30 challenges)
+
+- Proven by evolution: **10** (distributor, untangle, stage, comTrace, disturbances, highGravity, threeRoutes,
+  vibrobot, **transfer**, **damage**).
+- Proven by a hand-built reference (and not by evolution): **15** (pressForce, sync, holdAngle, camProfile,
+  isolation, **corner, spacing, gimbal, indexing, speed, changingWorld, minimalCarrier, multitask, procedural,
+  threeParts**). stage and damage have both.
+- **Proven total: 25 / 30** (campaign 1: 13). Reference tests: automation 2, precision 9, experimental 6.
+- Unproven: **5** — assemble, counter, elevator, feeder (best 5/6 by hand, 4/6 by evolution), orient (2/3 by
+  evolution).
+- No SPEC was weakened in this campaign; the only spec text changes are the multitask description sentence and
+  reference notes (multitask, indexing, corner, transfer).
+
+### damage: regression check
+
+Not a regression of the success path: seed 2 solves it at gen 6 and the 4WD reference solves it. But there is a real
+physics side effect worth a fix: when a **weld between two overlapping same-layer parts breaks** (breakJoint event),
+the compound body splits and the two parts — which overlapped as built and were exempt while welded — now collide
+deeply, raise a `penetration` integrity flag and the whole candidate is scored invalid (−10⁶). Minimal repro
+(scratch `weldbreak.mts`): two chassis plates overlapping by 5 cm, joined by one weld; `breakJoint` index 2 (sorted
+ids a0, a1, weldA) at t = 3 s → invalid [penetration]; with a second redundant weld (no split) → valid. Statistic: of
+60 random damage genomes, 53 were valid with and without the break events, 6 were invalid **only** because of the
+break (all `penetration`), 1 invalid either way. Suggested fix (physics owner): after a weld-cluster split, keep the
+as-built overlap exemption (pass-through, like `builtOverlaps`) for pairs that were welded.
+
+### Physics notes found while building references
+
+- A part **directly** jointed to a ground mount (revolute, weld, rope…) never collides with any terrain: the mount's
+  anchor body carries all terrain colliders and "directly jointed parts never collide" applies to it. Parts welded to
+  that part (other members of its weld cluster) still collide with terrain. This is consistent with PHYSICS.md §1
+  but surprising: a wedge tethered to a mount by a slack rope fell straight through the floor. Worth a sentence in
+  PHYSICS.md / CHALLENGE_FORMAT.md §18 (it is also what lets a paddle on a low pivot sweep under an infeed).
+- Polygon vertices must be given relative to the area centroid (validator `polygon-centroid`).
+
+## Campaign 1 (superseded where Campaign 2 has newer evidence)
 
 "final (s1)" = pre-change seed 1, 20 gens / 592 evals. "s2" = seed 2, 20 gens / 592 evals. "rv" = seed 1 on the new
 compound-weld physics (evals in brackets).
@@ -63,7 +124,7 @@ compound-weld physics (evals in brackets).
 | experimental/threeRoutes | SOLVED | 0.470 | s1 1.000 @592 (59 %); rv 0.906 @256 (75 %) | 1 | yes | no | Not changed. |
 | experimental/vibrobot | SOLVED | 0.301 | s1 0.981 @592 (66 %); rv 0.869 @256 (9 %) | 1 | yes | no | Not changed. |
 
-## Counts
+### Campaign 1 counts
 
 - SOLVED by evolution: **8** (distributor, untangle, stage, comTrace, disturbances, highGravity, threeRoutes,
   vibrobot).
@@ -90,6 +151,10 @@ Success is proven for 13 of 30 (8 by evolution, 5 by a reference genome; stage h
 - `precision/stage.ts`: notes only.
 - New test `precision/reference.test.ts`: 6 hand-built reference machines (pressForce, stage, sync, holdAngle,
   camProfile, isolation).
+- Campaign 2: new `automation/reference.test.ts` (spacing, corner) and `experimental/reference.test.ts` (threeParts,
+  procedural, changingWorld, damage, minimalCarrier, multitask); `precision/reference.test.ts` gained speed, gimbal,
+  indexing. `experimental/multitask.ts`: one description sentence + notes (layout unchanged); notes in
+  `precision/indexing.ts`, `automation/corner.ts`, `automation/transfer.ts`.
 - No contract (`src/core/types`) change was needed.
 
 ## Needs an engine / physics / validator change (not made here)
@@ -99,10 +164,11 @@ Success is proven for 13 of 30 (8 by evolution, 5 by a reference genome; stage h
 - There is no force/torque sensor and no torque-mode motor: a stalled PI servo always saturates at maxTorque, so
   force-control challenges (pressForce) are only solvable through mechanical compliance. A torque-mode motor or a
   joint-reaction sensor would make them far more evolvable.
-- `experimental/damage` may have regressed after the weld-break / compound-weld physics changes (earlier notes
-  said it was solved by gen 10; now 0.14 after 20 gens). Worth a check by the physics owner.
+- `experimental/damage`: not regressed (solved by evolution, seed 2, gen 6), but breaking a weld between overlapping
+  parts invalidates the candidate (`penetration`) — see "damage: regression check" above.
 - The physics refactor transiently broke every evaluation (~2 min). A health-check test in CI (a known-valid genome
   must evaluate as valid) would catch this.
 - `assemble` and `elevator` have no proven solution; they probably need a gripper / latch primitive or an
-  object-mount genome feature, or a redesign of the task geometry.
+  object-mount genome feature, or a redesign of the task geometry. `counter`, `orient`, `feeder` are unproven too
+  (feeder is close: 5/6 by hand, 4/6 by evolution).
 - Process: the shared scratchpad led to queue collisions between agents; per-agent scratch dirs are advisable.
