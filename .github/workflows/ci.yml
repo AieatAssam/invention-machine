@@ -6,14 +6,18 @@ on:
     tags-ignore: ['**']
   pull_request:
   workflow_dispatch:
+  # deploy.yml calls this workflow, so a deploy runs exactly these checks and publishes the
+  # dist/ they built and tested (artifact "dist").
+  workflow_call:
+    inputs:
+      caller:
+        description: Name of the calling workflow (informational).
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
-
-# One run per branch / PR; a newer push cancels the older run.
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
 
 env:
   CI: 'true'
@@ -22,14 +26,27 @@ env:
 jobs:
   verify:
     name: Typecheck · unit · build · e2e
+    # Pushes to the DEFAULT branch are verified by deploy.yml (it calls this workflow before
+    # deploying), so the push-triggered copy is skipped there instead of running twice.
+    if: >-
+      github.event_name != 'push' ||
+      inputs.caller == 'deploy' ||
+      github.ref_name != github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # One run per branch / PR; a newer push cancels the older run. The workflow name is part of
+    # the key so a deploy's call never cancels (or is cancelled by) an ordinary CI run.
+    concurrency:
+      group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -47,11 +64,11 @@ jobs:
       - name: Build (base './', relative asset URLs)
         run: npx vite build
 
-      - name: Audit dist (relative URLs, no 3rd-party hosts, no eval, SW precache, size budget)
+      - name: Audit dist (relative URLs, no 3rd-party hosts, no eval, SW precache, docs rules, size budget)
         run: npm run check:dist
 
       - name: Upload dist
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
@@ -72,7 +89,7 @@ jobs:
 
       - name: Upload Playwright report
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
           path: |

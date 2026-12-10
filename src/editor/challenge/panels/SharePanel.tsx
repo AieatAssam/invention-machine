@@ -4,7 +4,7 @@ import type { ChallengeSpec } from '@/core';
 import { CHALLENGE_LIMITS } from '@/core';
 import { downloadFile, MIME } from '@/export';
 import { Dialog, FileButton, Icon, IssueList } from '../../shared/ui';
-import { db, ensureChallenge, openInLab } from '../../shared/services';
+import { db, ensureChallenge, isBuiltInId, openInLab, saveCustomChallenge, withoutBuiltInId } from '../../shared/services';
 import { buildPack, cloneId, importChallengeText, importPackText, makeShareLink, readFileText, URL_HARD_LIMIT, URL_SOFT_LIMIT, type PackImport } from '../io';
 import { useEditor } from '../store';
 import { useEd } from '../context';
@@ -45,7 +45,7 @@ export function SharePanel() {
     if (raw && typeof raw === 'object' && 'packFormatVersion' in raw) { setPackImport(importPackText(t.text)); return; }
     const r = importChallengeText(t.text);
     if (r.status === 'invalid') { setImportErr({ title: f.name, issues: r.issues }); return; }
-    useEditor.getState().load(r.spec, { kind: 'import', id: r.spec.id, title: r.spec.title });
+    useEditor.getState().load(withoutBuiltInId(r.spec, (library?.custom ?? []).map((c) => c.id)), { kind: 'import', id: r.spec.id, title: r.spec.title });
     toast(`Imported “${r.spec.title}”${r.warnings.length ? ` with ${r.warnings.length} warning(s)` : ''}. Save it to keep it.`);
   };
 
@@ -148,7 +148,7 @@ function PackExportDialog({ current, library, onClose }: { current: ChallengeSpe
 }
 
 function PackImportDialog({ report, onClose, onDone }: { report: PackImport; onClose: () => void; onDone: () => void }) {
-  const { toast, library } = useEd();
+  const { toast, library, services } = useEd();
   const okRows = report.rows.filter((r) => r.ok && r.spec);
   const [sel, setSel] = useState<Set<number>>(() => new Set(okRows.map((r) => r.index)));
   const [open, setOpen] = useState<number | null>(null);
@@ -156,15 +156,15 @@ function PackImportDialog({ report, onClose, onDone }: { report: PackImport; onC
   const doImport = async () => {
     try {
       const d = await db();
-      const taken = new Set([...builtInIds, ...(library?.custom ?? []).map((c) => c.id)]);
+      const taken = new Set([...builtInIds, ...ALL_CHALLENGES.map((c) => c.id), ...(library?.custom ?? []).map((c) => c.id)]);
       let n = 0;
       for (const r of okRows) {
         if (!sel.has(r.index) || !r.spec) continue;
         let spec = r.spec;
-        if (builtInIds.has(spec.id)) { spec = { ...spec, id: cloneId(spec.id, taken) }; }
+        if (builtInIds.has(spec.id) || isBuiltInId(spec.id)) { spec = { ...spec, id: cloneId(spec.id, taken) }; }
         taken.add(spec.id);
-        await d.saveChallenge(spec, 'import');
-        n++;
+        const saved = await saveCustomChallenge(services, spec, 'import');
+        if (saved.ok) n++;
       }
       if (report.header && n > 0) {
         await d.savePack({ packFormatVersion: 1, id: report.header.id, title: report.header.title, ...(report.header.description ? { description: report.header.description } : {}), ...(report.header.author ? { author: report.header.author } : {}), challenges: okRows.filter((r) => sel.has(r.index)).map((r) => r.spec!) }).catch(() => undefined);

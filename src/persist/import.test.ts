@@ -3,6 +3,7 @@
  * fail with SnapshotError (D16), leaving the database untouched on failure.
  */
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { DEFAULT_EVOLUTION_CONFIG, Rng, type EngineState, type EvalResult, type Genome, type Individual } from '@/core';
 import { validateChallenge } from '@/challenge';
 import { parseGenome } from '@/genome';
@@ -174,5 +175,98 @@ describe('importSnapshot fuzz (D16): only SnapshotError, never a TypeError; stor
     }
     expect(accepted).toBeGreaterThan(10);
     expect(refused).toBeGreaterThan(10);
+  });
+});
+
+describe('M2: render-hostile records are rebuilt field by field', () => {
+  // The crafted backup from docs/reviews/SECURITY_DEPLOYMENT_REVIEW.md (M2): a valid genome with
+  // `summary: {}` used to be stored as-is and blanked the Gallery (summary.physical.partCount).
+  const crafted = readFileSync(new URL('./fixtures/crafted-backup-empty-summary.json', import.meta.url), 'utf8');
+
+  it('the review\'s crafted backup imports with a complete, typed summary', async () => {
+    const db = await fresh();
+    const r = await db.importSnapshot(crafted);
+    expect(r.counts.inventions).toBe(1);
+    const [inv] = await db.inventions.list();
+    expect(inv.summary.physical.partCount).toBe(0);
+    expect(inv.summary.physical.displacement).toEqual({ x: 0, y: 0 });
+    expect(typeof inv.summary.fitness).toBe('number');
+    expect(inv.summary.valid).toBe(false);
+    expect(inv.summary.objectives).toEqual({});
+    expect(inv.summary.integrity).toEqual([]);
+  });
+
+  it('objects / strings where numbers are expected never reach the stores', async () => {
+    const db = await fresh();
+    const snap = JSON.parse(crafted);
+    snap.inventions[0].summary = {
+      fitness: { $: 1 }, fitnessWorst: 'x', valid: 'yes', success: 1, integrity: ['nan', { a: 1 }, 'bogus', 'nan'],
+      objectives: { a: 2, b: { c: 1 }, __proto__: 5, c: Infinity }, normalized: [], penalties: null, metrics: 'm',
+      physical: { partCount: { x: 1 }, mass: '3', displacement: 'far', efficiency: 0.5 },
+    };
+    snap.inventions[0].lineage = [{ id: 'l1', parents: ['p', 3], generation: 'two', operator: { op: 1 }, fitness: null }, 'junk', { noId: true }];
+    snap.inventions[0].thumbnail = 'data:image/png;base64,AAAA"><script>';
+    snap.experiments = [{
+      id: 'e1', name: 'E'.repeat(500), challengeId: 'sprint', status: 'running', perfMode: 'max', robust: 'yes', parentId: 5,
+      config: { algorithm: 'evil', populationSize: { n: 1 }, seed: 7, mutationStrength: 'high', mapElitesDims: [1, { z: 1 }], paretoObjectives: ['a', 2], future: { deep: 1 }, futureFlag: true },
+      history: [{ generation: 0, best: { v: 1 }, mean: 'x', bestEver: 3 }, { best: 1 }, null, 'g', { generation: 1, best: 2, bestEver: 3, std: NaN }],
+      bestFitness: { f: 1 }, createdAt: 1, updatedAt: 'late',
+    }];
+    snap.checkpoints = [{
+      id: 'cp', experimentId: 'e1', generation: 1, createdAt: 1, bytes: 10,
+      state: { ...state(), config: { ...DEFAULT_EVOLUTION_CONFIG, populationSize: '32', algorithm: 'nsga2' }, history: [{ generation: 0, best: { o: 1 } }, 7] },
+    }];
+    const r = await db.importSnapshot(JSON.stringify(snap));
+    expect(r.counts).toMatchObject({ inventions: 1, experiments: 1, checkpoints: 1 });
+
+    const [inv] = await db.inventions.list();
+    expect(inv.summary.fitness).toBe(-1e308);
+    expect(inv.summary.valid).toBe(false);
+    expect(inv.summary.success).toBe(false);
+    expect(inv.summary.integrity).toEqual(['nan']);
+    expect(inv.summary.objectives).toEqual({ a: 2 });
+    expect(Object.getPrototypeOf(inv.summary.objectives)).toBe(Object.prototype);
+    expect(inv.summary.physical.partCount).toBe(0);
+    expect(inv.summary.physical.mass).toBe(0);
+    expect(inv.summary.physical.efficiency).toBe(0.5);
+    expect(inv.lineage).toEqual([{ id: 'l1', parents: ['p'], generation: 0, operator: '', fitness: -1e308 }]);
+    expect(inv.thumbnail).toBeUndefined();
+
+    const [exp] = await db.experiments.list();
+    expect(exp.name).toBe('E'.repeat(200));
+    expect(exp.robust).toBe(false);
+    expect(exp.parentId).toBeNull();
+    expect(exp.bestFitness).toBe(-1e308);
+    expect(exp.config.algorithm).toBe(DEFAULT_EVOLUTION_CONFIG.algorithm);
+    expect(exp.config.populationSize).toBe(DEFAULT_EVOLUTION_CONFIG.populationSize);
+    expect(exp.config.seed).toBe(7);
+    expect(exp.config.mutationStrength).toBe(DEFAULT_EVOLUTION_CONFIG.mutationStrength);
+    expect(exp.config.mapElitesDims).toEqual(DEFAULT_EVOLUTION_CONFIG.mapElitesDims);
+    expect(exp.config.paretoObjectives).toEqual(['a']);
+    expect((exp.config as unknown as Record<string, unknown>).future).toBeUndefined();
+    expect((exp.config as unknown as Record<string, unknown>).futureFlag).toBe(true);
+    expect(exp.history.map((h) => h.generation)).toEqual([0, 1]);
+    expect(exp.history[0].best).toBe(0);
+    expect(exp.history[0].bestEver).toBe(3);
+    expect(exp.history[1].std).toBe(0);
+    for (const h of exp.history) for (const v of Object.values(h)) expect(Number.isFinite(v)).toBe(true);
+
+    const [cp] = await db.checkpoints.list();
+    expect(cp.state.config.populationSize).toBe(DEFAULT_EVOLUTION_CONFIG.populationSize);
+    expect(cp.state.config.algorithm).toBe('nsga2');
+    expect(cp.state.history).toHaveLength(1);
+    expect(cp.state.history[0].best).toBe(0);
+  });
+
+  it('a settings row keyed __proto__ cannot replace the settings prototype (I1)', async () => {
+    const db = await fresh();
+    // JSON.parse creates an OWN "__proto__" key, so saveSettings stores a row keyed "__proto__"
+    await db.saveSettings(JSON.parse('{"__proto__":{"polluted":true},"perfMode":"max","checkpointEvery":"often"}'));
+    expect((await db.getSettings().then(() => 'ok'))).toBe('ok');
+    const s = await db.getSettings();
+    expect(Object.getPrototypeOf(s)).toBe(Object.prototype);
+    expect((s as unknown as Record<string, unknown>).polluted).toBeUndefined();
+    expect(s.perfMode).toBe('max');
+    expect(s.checkpointEvery).toBe(10);
   });
 });

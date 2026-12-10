@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 // @ts-ignore — plain ESM script without type declarations
-import { auditDist, findDynamicCode, findThirdPartyUrls, findAbsoluteAssetRefs } from '../../scripts/check-dist.mjs';
+import { auditDist, auditDocument, findDynamicCode, findThirdPartyUrls, findAbsoluteAssetRefs } from '../../scripts/check-dist.mjs';
 
 let dir: string;
 const put = (rel: string, content: string) => {
@@ -82,5 +82,83 @@ describe('check-dist', () => {
     expect(findAbsoluteAssetRefs('assets/a.css', 'a{background:url(./x.png)}').length).toBe(0);
     expect(findAbsoluteAssetRefs('manifest.webmanifest', '{"start_url": "/"}').length).toBe(1);
     expect(findAbsoluteAssetRefs('manifest.webmanifest', '{"start_url": "./"}').length).toBe(0);
+  });
+
+  describe('documentation rules', () => {
+    const prose = [
+      '# Deployment',
+      '',
+      'The audit fails on absolute URLs such as `/assets/x.js` or "/assets/y.js", and it scans every chunk for `eval(` and `new Function(` calls.',
+      'Serve it locally at http://127.0.0.1:4173/invention-machine/ and open it in a browser of your choice.',
+      '',
+    ].join('\n');
+
+    it('lets prose in dist/docs mention /assets/, eval( and localhost URLs', () => {
+      put('index.html', goodIndex);
+      put('assets/index-abc123.js', 'fetch(new URL("docs/DEPLOYMENT.md",document.baseURI))');
+      put('docs/DEPLOYMENT.md', prose);
+      put('THIRD_PARTY_LICENSES.txt', 'Apache License 2.0 http://www.apache.org/licenses/LICENSE-2.0');
+      put('sw.js', sw(['index.html', 'assets/index-abc123.js', 'docs/DEPLOYMENT.md', 'THIRD_PARTY_LICENSES.txt']));
+      const r = auditDist(dir);
+      expect(r.errors).toEqual([]);
+    });
+
+    it('still applies the code rules to the same text when it is bundled into a JS chunk', () => {
+      put('index.html', goodIndex);
+      put('assets/index-abc123.js', 'ok()');
+      put('assets/DEPLOYMENT-abc123.js', `const e=${JSON.stringify(prose)};export{e as default};`);
+      put('docs/DEPLOYMENT.md', prose);
+      put('sw.js', sw(['index.html', 'assets/index-abc123.js', 'assets/DEPLOYMENT-abc123.js', 'docs/DEPLOYMENT.md']));
+      const r = auditDist(dir);
+      const kinds = r.errors.map((e: string) => e.slice(0, e.indexOf(']') + 1));
+      expect(kinds).toContain('[abs-url]');
+      expect(kinds).toContain('[eval]');
+      expect(kinds).toContain('[3rd-party]');
+      // and the dedicated guard names the leak
+      expect(r.errors.some((e: string) => e.startsWith('[doc] text of docs/DEPLOYMENT.md is bundled into code chunk assets/DEPLOYMENT-abc123.js'))).toBe(true);
+    });
+
+    it('only exempts docs/*.md and the licence file — other prose-looking files are audited as code', () => {
+      put('index.html', goodIndex);
+      put('assets/index-abc123.js', 'ok()');
+      put('assets/notes.txt', 'see http://127.0.0.1:4173/');
+      put('docs/nested/x.md', 'link to http://cdn.example.com/x');
+      put('sw.js', sw(['index.html', 'assets/index-abc123.js', 'assets/notes.txt', 'docs/nested/x.md']));
+      const r = auditDist(dir);
+      expect(r.errors.filter((e: string) => e.startsWith('[3rd-party]')).length).toBe(2);
+    });
+
+    it('forbids remote images and script links in documentation', () => {
+      expect(auditDocument('docs/A.md', '![logo](https://cdn.example.com/a.png)').length).toBe(1);
+      expect(auditDocument('docs/A.md', '![logo](//cdn.example.com/a.png)').length).toBe(1);
+      expect(auditDocument('docs/A.md', '[click](javascript:alert(1))').length).toBe(1);
+      expect(auditDocument('docs/A.md', '![diagram](./diagram.png) [ok](https://example.org) `eval(x)` "/assets/a.js"')).toEqual([]);
+    });
+  });
+
+  describe('on-demand (not precached) chunks', () => {
+    const swWith = (pre: string[], lazy: string[]) => `${sw(pre)}const ON_DEMAND = ${JSON.stringify(lazy)};\n`;
+
+    it('accepts a hashed JS chunk the SW declares on-demand, and reports it', () => {
+      put('index.html', goodIndex);
+      put('assets/index-abc123.js', 'ok()');
+      put('assets/deps.real-h7tHpWXh.js', 'big()');
+      put('sw.js', swWith(['index.html', 'assets/index-abc123.js'], ['assets/deps.real-h7tHpWXh.js']));
+      const r = auditDist(dir);
+      expect(r.errors).toEqual([]);
+      expect(r.warnings.some((w: string) => w.includes('assets/deps.real-h7tHpWXh.js') && w.includes('on demand'))).toBe(true);
+    });
+
+    it('rejects on-demand entries that are not hashed chunks, are missing, or are also precached', () => {
+      put('index.html', goodIndex);
+      put('assets/index-abc123.js', 'ok()');
+      put('icon.svg', '<svg/>');
+      put('sw.js', swWith(['index.html', 'assets/index-abc123.js'], ['icon.svg', 'assets/gone-abcdef12.js', 'assets/index-abc123.js']));
+      const r = auditDist(dir);
+      expect(r.errors).toContain('[sw] on-demand entry icon.svg is not a hashed JS chunk under assets/ — only such chunks may skip the precache');
+      expect(r.errors).toContain('[sw] on-demand list names missing file assets/gone-abcdef12.js');
+      expect(r.errors).toContain('[sw] assets/index-abc123.js is both precached and on-demand');
+      expect(r.errors).toContain("[sw] icon.svg is not in the precache manifest (won't work offline)");
+    });
   });
 });

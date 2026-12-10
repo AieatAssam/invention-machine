@@ -3,7 +3,7 @@ import type { Genome } from '@/core';
 import {
   DISCLAIMER_SHORT, downloadFile, encodeReplay, exportGenomeJson, genomeToGlb, genomeToStlZip, genomeToSvg, importGenomeJson, MIME, rowsToCsv,
 } from '@/export';
-import type { InventionRecord } from '@/persist';
+import { cleanInventionRecord, type InventionRecord } from '@/persist';
 import { describeOperator } from '../charts/LineageTimeline';
 import { Icon } from '../components/Icon';
 import { MenuButton } from '../components/MenuButton';
@@ -19,6 +19,7 @@ import { safeGenome, safeImageUrl } from '../state/safeImport';
 import { useUi } from '../state/uiStore';
 
 const fileBase = (s: string) => s.replace(/[^\w-]+/g, '_').slice(0, 60) || 'invention';
+const fmtDate = (t: number) => { const d = new Date(t); return Number.isFinite(d.getTime()) ? d.toLocaleDateString() : '—'; };
 
 /** Re-simulate a genome on a challenge and show it in the Lab viewport (does not touch a running experiment). */
 async function showInLab(services: LabServices, genome: Genome, challengeId: string): Promise<void> {
@@ -34,6 +35,7 @@ async function showInLab(services: LabServices, genome: Genome, challengeId: str
 export function GalleryScreen() {
   const [items, setItems] = useState<InventionRecord[] | null>(null);
   const [persistent, setPersistent] = useState(true);
+  const [hidden, setHidden] = useState(0);
   const challenges = useLab((s) => s.challenges);
   const labChallenge = useLab((s) => s.challengeId);
   const services = useServices();
@@ -42,7 +44,12 @@ export function GalleryScreen() {
   const reload = useCallback(async () => {
     const db = await getDb();
     setPersistent(db.persistent);
-    setItems((await db.inventions.list()).sort((a, b) => b.createdAt - a.createdAt));
+    // Stored records are untrusted (older builds, devtools, other pages of a shared origin): render
+    // only the sanitised copy, and hide records that are not usable at all instead of crashing.
+    const raw = await db.inventions.list();
+    const clean = raw.map(cleanInventionRecord).filter((r): r is InventionRecord => r !== null);
+    setHidden(raw.length - clean.length);
+    setItems(clean.sort((a, b) => b.createdAt - a.createdAt));
   }, []);
   useEffect(() => { void reload(); }, [reload]);
   const title = (id: string) => challenges.find((c) => c.id === id)?.title ?? id;
@@ -78,6 +85,7 @@ export function GalleryScreen() {
       </header>
       <div className="page__body">
         {!persistent && <div className="notice" style={{ marginBottom: 16 }}><Icon name="warn" /><span>Browser storage is unavailable (private mode?). Saved inventions last until this tab closes — export them from Settings to keep them.</span></div>}
+        {hidden > 0 && <div className="notice" role="status" style={{ marginBottom: 16 }}><Icon name="warn" /><span>{hidden} stored {hidden === 1 ? 'record is' : 'records are'} unreadable (no valid design) and hidden. Export your data from Settings before clearing anything.</span></div>}
         {items === null ? <div className="loader-line" /> : items.length === 0 ? (
           <div className="empty">
             <h2>No inventions saved yet</h2>
@@ -132,7 +140,7 @@ function GalleryCard({ it, title, reload }: { it: InventionRecord; title: (id: s
       <div className="gal__body">
         <input className="input" aria-label="Invention name" defaultValue={it.name} style={{ fontWeight: 600 }}
           onBlur={async (e) => { if (e.target.value !== it.name) { await (await getDb()).updateInvention(it.id, { name: e.target.value.slice(0, 120) }); void reload(); } }} />
-        <div className="faint" style={{ fontSize: 'var(--fs-xs)' }}>{title(it.challengeId)} · {new Date(it.createdAt).toLocaleDateString()}{it.tags.includes('auto') ? ' · auto-saved champion' : ''}</div>
+        <div className="faint" style={{ fontSize: 'var(--fs-xs)' }}>{title(it.challengeId)} · {fmtDate(it.createdAt)}{it.tags.includes('auto') ? ' · auto-saved champion' : ''}</div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <span className="num" title="Fitness on its own challenge">{fmtFit(it.summary.fitness)}</span>
           {it.summary.success ? <span className="badge badge--good"><Icon name="check" />Solved</span> : <span className="badge">Not solved</span>}

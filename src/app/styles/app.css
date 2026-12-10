@@ -496,3 +496,8 @@ legend { padding: 0; }
 .resume-banner { position: fixed; z-index: 60; top: 64px; left: 50%; transform: translateX(-50%); width: min(720px, calc(100vw - 24px)); align-items: center; flex-wrap: wrap; box-shadow: 0 8px 32px rgba(0,0,0,.45); }
 .resume-banner .btn { flex: none; }
 .update-banner { position: fixed; z-index: 70; bottom: 16px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 24px)); align-items: center; box-shadow: 0 8px 32px rgba(0,0,0,.45); }
+
+/* per-route error boundary (components/RouteErrorBoundary.tsx) */
+.route-error { max-width: 640px; margin: 24px auto; }
+.route-error__detail { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.route-error__actions { display: flex; flex-wrap: wrap; gap: 8px; }

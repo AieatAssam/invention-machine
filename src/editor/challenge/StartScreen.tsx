@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import type { ChallengeSpec } from '@/core';
 import { createBlankChallenge } from '@/challenge';
 import { Dialog, FileButton, Icon, IssueList } from '../shared/ui';
-import { db } from '../shared/services';
+import { db, withoutBuiltInId } from '../shared/services';
 import { cloneId, importChallengeText, readFileText } from './io';
 import { DRAFT_KEY, useEditor } from './store';
 import { textToSpec } from './jsonSync';
@@ -62,7 +62,7 @@ export function StartScreen({ library, onRefresh, toast }: { library: { builtIn:
           <Icon name="editor" /><strong>New blank challenge</strong><span>Flat floor, a spawn point and one “distance” objective.</span>
         </button>
         {draft && (
-          <button type="button" className="estart__card estart__card--draft" onClick={() => load(draft.spec, { kind: 'restored', id: draft.origin?.id, title: draft.spec.title })}>
+          <button type="button" className="estart__card estart__card--draft" onClick={() => load(withoutBuiltInId(draft.spec, taken), { kind: 'restored', id: draft.origin?.id, title: draft.spec.title })}>
             <Icon name="reset" /><strong>Restore draft</strong><span>“{draft.spec.title}” · autosaved {new Date(draft.at).toLocaleString()}</span>
           </button>
         )}
@@ -73,7 +73,7 @@ export function StartScreen({ library, onRefresh, toast }: { library: { builtIn:
             if (!t.ok) { toast(t.message); return; }
             const r = importChallengeText(t.text);
             if (r.status === 'invalid') { setImportErr(r.issues); return; }
-            load(r.spec, { kind: 'import', id: r.spec.id, title: r.spec.title });
+            load(withoutBuiltInId(r.spec, taken), { kind: 'import', id: r.spec.id, title: r.spec.title });
           }} />
         </div>
       </div>

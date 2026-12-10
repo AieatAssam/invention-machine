@@ -34,6 +34,7 @@ import {
 } from '@/runtime';
 import { createFrame, sampleReplay } from '@/viz';
 import { vizMiniRenderer } from './vizRenderers';
+import { ReplayCache, replayBudgetBytes } from './replayCache';
 import { getDb } from '../state/persistence';
 import type {
   ChampionEvent, ComparisonHandle, ComparisonProgress, ComparisonRun, ComparisonSetup, ExperimentControl,
@@ -47,12 +48,14 @@ const PREVIEW_FPS = 8;
 const PREVIEW_CACHE = 600;
 const REPLAY_CACHE = 24;
 
-class Lru<V> {
-  private m = new Map<string, V>();
-  constructor(private readonly cap: number) {}
-  get(k: string): V | undefined { const v = this.m.get(k); if (v !== undefined) { this.m.delete(k); this.m.set(k, v); } return v; }
-  set(k: string, v: V): void { this.m.delete(k); this.m.set(k, v); while (this.m.size > this.cap) this.m.delete(this.m.keys().next().value as string); }
-  deleteWhere(pred: (k: string) => boolean): void { for (const k of [...this.m.keys()]) if (pred(k)) this.m.delete(k); }
+/** A key-prefixed view of the shared byte-budgeted replay cache (one LRU + one byte budget for both kinds). */
+function cacheView(cache: ReplayCache, prefix: string, group: string) {
+  return {
+    get: (k: string) => cache.get(`${prefix}${k}`),
+    /** Returns the cached copy (shared scene) — prefer it over the original. */
+    set: (k: string, r: Replay) => cache.set(`${prefix}${k}`, r, group),
+    deleteWhere: (pred: (k: string) => boolean) => cache.deleteWhere((k) => k.startsWith(prefix) && pred(k.slice(prefix.length))),
+  };
 }
 
 function previewStride(spec: ChallengeSpec): number {
@@ -184,8 +187,11 @@ export async function createLabServices(): Promise<LabServices> {
   }
 
   // ── backends ──
-  const previews = new Lru<Replay>(PREVIEW_CACHE);
-  const replays = new Lru<Replay>(REPLAY_CACHE);
+  // Previews and full replays share one byte budget (≈96 MiB desktop, less on low-memory/mobile
+  // devices) with LRU eviction; identical scenes are stored once (see replayCache.ts, M3).
+  const replayCache = new ReplayCache({ maxBytes: replayBudgetBytes(), maxEntries: { preview: PREVIEW_CACHE, replay: REPLAY_CACHE } });
+  const previews = cacheView(replayCache, 'p|', 'preview');
+  const replays = cacheView(replayCache, 'r|', 'replay');
   const rawBackend = createDefaultBackend('balanced');
   // within-generation progress: genomes submitted by the engine since the generation began vs. completed by the pool
   const genProgress = { index: 0, submitted: 0, base: 0, startedAt: 0, active: false };
@@ -393,8 +399,7 @@ export async function createLabServices(): Promise<LabServices> {
     if (hit) return hit;
     const r = await evaluateOne(genome, spec, { seed, variation, difficulty, record: true });
     if (!r.replay) throw new Error(r.score.disqualified?.label ?? 'The simulation produced no replay');
-    replays.set(key, r.replay);
-    return r.replay;
+    return replays.set(key, r.replay);
   }
 
   async function previewReplay(genome: Genome, challengeId: string): Promise<Replay> {
@@ -406,8 +411,7 @@ export async function createLabServices(): Promise<LabServices> {
       seed: playbackSeed(), variation: 0, difficulty: playbackDifficulty(challengeId), record: true, recordStride: previewStride(spec),
     }, 'low');
     if (!r.replay) throw new Error(r.score.disqualified?.label ?? 'The simulation produced no replay');
-    previews.set(key, r.replay);
-    return r.replay;
+    return previews.set(key, r.replay);
   }
 
   // ── live sessions: one shared LiveSimulation; the newest session is the active one ──

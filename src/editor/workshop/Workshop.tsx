@@ -14,7 +14,7 @@ import { fitView, MAX_SCALE, MIN_SCALE, type Size, type View } from '../shared/C
 import { clamp, toWorld } from '../shared/geom';
 import { FileButton, Icon, Tabs } from '../shared/ui';
 import { ScoreView, Transport, useLiveSession } from '../shared/sim';
-import { db, ensureChallenge, findChallenge, goto, loadLibrary, sendToLab } from '../shared/services';
+import { db, ensureChallenge, findChallenge, getInvention, goto, loadLibrary, sendToLab } from '../shared/services';
 import { consumeWorkshopHandoff, useEditorHandoff } from '../shared/handoff';
 import { readFileText } from '../challenge/io';
 import { WorkshopCanvas } from './WorkshopCanvas';
@@ -88,7 +88,7 @@ export function Workshop({ services, route }: EditorHostProps) {
       const inv = q.get('invention');
       if (inv) {
         try {
-          const rec = await (await db()).inventions.get(inv);
+          const rec = await getInvention(inv);
           if (rec) { useWorkshop.getState().load(rec.genome, { kind: 'gallery', inventionId: rec.id, label: rec.name }); await setChallengeById(rec.challengeId); return; }
           toast('Invention not found in the gallery.');
         } catch { /* no storage */ }

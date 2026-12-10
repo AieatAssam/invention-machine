@@ -4,7 +4,7 @@
  */
 import type { ChallengeSpec, EngineState, EvolutionConfig, Individual } from '@/core';
 import { decodeSnapshot, downloadFile, encodeSnapshot, MIME, type SnapshotGalleryEntry } from '@/export';
-import type { ExperimentRecord } from '@/persist';
+import { cleanEvolutionConfig, cleanHistory, cleanInventionRecord, type ExperimentRecord } from '@/persist';
 import type { LabServices } from '../services/LabServices';
 import { useLab } from './labStore';
 import { getDb } from './persistence';
@@ -19,7 +19,7 @@ export async function experimentSnapshotBytes(services: LabServices, exp: Experi
   if (!cp) throw new Error('This experiment has no checkpoint yet — let it run a generation first.');
   const challenge = await services.getChallenge(exp.challengeId);
   if (!challenge) throw new Error(`Challenge “${exp.challengeId}” is not available.`);
-  const inventions = (await db.inventions.list()).filter((i) => i.experimentId === exp.id);
+  const inventions = (await db.inventions.list()).map(cleanInventionRecord).filter((i): i is NonNullable<typeof i> => i !== null && i.experimentId === exp.id);
   const gallery: SnapshotGalleryEntry[] = inventions.slice(0, 200).map((i) => ({ genome: i.genome, label: i.name, note: i.notes, savedAt: i.createdAt }));
   return encodeSnapshot({
     challenge, config: { ...cp.state.config } as EvolutionConfig & Record<string, unknown>, engineState: cp.state, gallery,
@@ -69,7 +69,11 @@ export async function importExperimentSnapshot(services: LabServices, bytes: Uin
   const bestGenome = st.bestEver ? safeGenome(st.bestEver.genome) : null;
   const dropped = (st.population?.length ?? 0) - population.length + (st.archive?.length ?? 0) - archive.length;
   if (!population.length) throw new Error('No valid genomes in this snapshot.');
-  const state: EngineState = { ...st, population, archive, bestEver: st.bestEver && bestGenome ? { ...st.bestEver, genome: bestGenome } : null };
+  // config and history are rendered (charts, Runs drawer) and resumed: rebuild them field by field
+  const state: EngineState = {
+    ...st, population, archive, bestEver: st.bestEver && bestGenome ? { ...st.bestEver, genome: bestGenome } : null,
+    config: cleanEvolutionConfig(st.config), history: cleanHistory(st.history),
+  };
   const name = typeof snap.meta.name === 'string' ? snap.meta.name.slice(0, 120) : `${spec.title} · imported`;
   const exp = await db.createExperiment({
     name: `${name} (imported)`, challengeId: spec.id, config: { ...state.config },

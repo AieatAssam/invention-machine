@@ -2,6 +2,11 @@
 
 /** Rapier solver iterations per step (Rapier default is 4). */
 export const SOLVER_ITERATIONS = 6;
+/** Speculative-contact (prediction) distance per step: SAFETY × the two largest body surface sweeps
+ *  (|v| + |ω|·r)·dt, clamped to [MIN, MAX] m (Rapier's default is a fixed 0.02 m). */
+export const PREDICTION_SAFETY = 1.25;
+export const PREDICTION_MIN = 0.02;
+export const PREDICTION_MAX = 0.5;
 /** Bodies with a smallest dimension below this (m) get continuous collision detection. */
 export const CCD_MIN_DIM = 0.25;
 

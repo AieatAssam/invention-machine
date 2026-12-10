@@ -155,7 +155,7 @@ export async function findResumable(): Promise<{ experiment: ExperimentRecord; g
 /** Continue a persisted experiment from its latest checkpoint. */
 export async function resumeExperiment(services: LabServices, experimentId: string): Promise<void> {
   const db = await getDb();
-  const exp = await db.experiments.get(experimentId);
+  const exp = await db.getExperiment(experimentId);
   const cp = exp ? await db.latestCheckpoint(exp.id) : undefined;
   if (!exp || !cp) throw new Error('That experiment has no saved checkpoint.');
   if (['running', 'paused', 'starting'].includes(services.experiment.status())) await services.experiment.stop();
@@ -192,7 +192,7 @@ export async function branchSavedExperiment(services: LabServices, experimentId:
 /** Show a saved experiment (history + best) without running it. */
 export async function openExperiment(services: LabServices, experimentId: string): Promise<void> {
   const db = await getDb();
-  const exp = await db.experiments.get(experimentId);
+  const exp = await db.getExperiment(experimentId);
   if (!exp) throw new Error('Experiment not found.');
   const cp = await db.latestCheckpoint(exp.id);
   if (['running', 'paused', 'starting'].includes(services.experiment.status())) await services.experiment.stop();

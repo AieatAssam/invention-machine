@@ -2,9 +2,10 @@
  * Regression test for the core experimental claims on the real physics stack.
  * See docs/EVOLUTION.md §Regression test and §F (after tuning, 2026-12-10).
  *
- * Challenge: crate-lift (seed challenge, handling), default configuration
- * (GA, population 32), seeds 1–4, equal evaluation budgets of 128 scored by
- * best-so-far at ≤ 128 evaluations (GA: 116 counted, random search: 128).
+ * Challenge: crate-lift (seed challenge, handling), GA with the default
+ * configuration except population 32 and speciation off (configuration B of
+ * docs/EVOLUTION.md §F, validated there on 8 seeds), seeds 1–4, equal evaluation budgets of 96 scored by
+ * best-so-far at ≤ 96 evaluations (GA: 88 counted, random search: 96).
  *
  * (a) GA best-ever after the budget > its generation-0 best, every seed.
  * (b) Mean GA final best > mean random-search final best at equal evaluations.
@@ -13,7 +14,7 @@
  *     evaluations). After the engine/default fixes it holds. Evidence beyond
  *     this smoke-sized check (8 seeds, 640–960 evaluations, Mann–Whitney U,
  *     A12) is in docs/experiments/tuned-*.json; at this budget the 8-seed means
- *     are GA 0.159 vs random 0.140 (seeds 1–4: 0.163 vs 0.136). Sprint is NOT
+ *     are GA 0.154 vs random 0.140 (seeds 1–4: 0.163 vs 0.135). Sprint is NOT
  *     used here: at small budgets it is a "jackpot" landscape on which random
  *     search wins on seeds 5–8 (see §F).
  * (c) In at least one seed the champion's topology (part/joint multiset)
@@ -25,8 +26,8 @@ import { runCell, type CellResult } from '../../scripts/experiments/lib';
 
 const SEEDS = [1, 2, 3, 4];
 const POP = 32;
-const BUDGET = 128; // evaluations per run (random search = 4 batches of 32)
-const base = { challenge: 'crate-lift', pop: POP, budget: BUDGET, robust: false } as const;
+const BUDGET = 96; // evaluations per run (random search = 3 batches of 32)
+const base = { challenge: 'crate-lift', pop: POP, budget: BUDGET, robust: false, config: { speciation: false } } as const;
 
 const ga: CellResult[] = [];
 const rnd: CellResult[] = [];

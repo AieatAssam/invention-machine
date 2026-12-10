@@ -121,6 +121,36 @@ describe('integrity monitor — crafted exploits', () => {
   });
 });
 
+describe('speculative contacts cover the per-step motion (no transient wall penetration)', () => {
+  // Rapier only creates contacts between colliders closer than its prediction distance at the start of a step
+  // (fixed 0.02 m by default). A body whose surface moves further than that in one step entered static walls
+  // before the solver saw the contact: a 0.69 × 0.51 m plate (too thick for CCD) swung at 3 m/s + 9 rad/s by a
+  // motor ended 6.5 cm inside the wall of the adversarial sealed box. The distance now follows the step's sweep.
+  // A 0.7 × 0.5 m box (thicker than the CCD threshold) thrown and spun at a wall face (x = 2), zero gravity, from a
+  // grid of start offsets (the result depends on where the step boundaries fall). With the fixed 0.02 m distance
+  // these reached x = 2.023 (3 m/s, 9 rad/s), 2.045 (10 m/s, 40 rad/s, dt 1/240) and 2.050 (6 m/s, no spin).
+  const cases: [number, number, number][] = [[3, -9, 1 / 60], [3, 9, 1 / 60], [6, 0, 1 / 60], [5, -20, 1 / 60], [10, -40, 1 / 240]];
+  for (const [v, w, dt] of cases) {
+    it(`box at ${v} m/s, ${w} rad/s (dt 1/${Math.round(1 / dt)}) never enters the wall by more than 2 mm`, () => {
+      let worst = -Infinity;
+      for (let y0 = 1.5; y0 <= 2.501; y0 += 0.1) for (const x0 of [0.9, 1.0, 1.1]) {
+        const spec = challenge({
+          world: { bounds: { min: { x: -10, y: -10 }, max: { x: 10, y: 10 } }, gravity: { x: 0, y: 0 } },
+          terrain: [{ id: 'wall', shape: { type: 'box', width: 1, height: 6 }, pose: { x: 2.5, y: 2, angle: 0 }, material: 'ground' }],
+          objects: [{ id: 'p', body: 'dynamic', material: 'box', shapes: [{ type: 'box', width: 0.7, height: 0.5 }], pose: { x: x0, y: y0, angle: 0 }, velocity: { x: v, y: 0, angular: w } }],
+          simulation: { duration: 0.6, timestep: dt, settleTime: 0 },
+        });
+        const sim = createSimulation(spec, null, { seed: 1 });
+        while (!sim.done) { if (!sim.step()) break; const b = sim.probe.bounds('object:p'); if (b) worst = Math.max(worst, b[2]); }
+        expect(sim.integrity).toEqual([]);
+        sim.dispose();
+      }
+      expect(worst).toBeGreaterThan(1.99); // it reached the wall
+      expect(worst).toBeLessThan(2.002);
+    });
+  }
+});
+
 describe('integrity monitor — no false positives on legitimate scenes', () => {
   const legit: [string, () => [ChallengeSpec, Genome | null]][] = [
     ['car 10 s', () => { const s = challenge(); s.simulation.duration = 10; return [s, carGenome(-1, 200)]; }],

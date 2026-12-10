@@ -1,0 +1,4 @@
+/* First-paint colours (loaded by index.html before the app bundle) — kept out of an inline
+   <style> so the CSP can be plain style-src 'self' (no hashes that a minifier could change). */
+html, body { background: #0e1114; color: #dde3e8; margin: 0; }
+.nojs { padding: 24px; font-family: system-ui, sans-serif; }

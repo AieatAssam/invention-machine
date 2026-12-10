@@ -53,13 +53,28 @@ where it is served. Traces are off by default (`--trace on` to enable).
 ## Deploying to GitHub Pages
 
 1. Push the repository to GitHub.
-2. **Settings → Pages → Build and deployment → Source: _GitHub Actions_.**
-3. Push to `main` (or run the *Deploy to GitHub Pages* workflow manually).
-   The site appears at `https://<owner>.github.io/<repo>/`.
+2. **One-time, by hand: Settings → Pages → Build and deployment → Source: _GitHub Actions_.**
+   The workflow never enables Pages itself; until you do this, a deploy run finishes green with
+   a notice ("GitHub Pages is not enabled — nothing deployed") and CI still runs.
+3. Push to the repository's **default branch** (whatever it is called), or run the
+   *Deploy to GitHub Pages* workflow manually from the default branch. The site appears at
+   `https://<owner>.github.io/<repo>/`.
 
-No repository name is hard-coded: the build uses relative asset URLs (`base: './'`), so the
-same `dist/` works at any sub-path or on a custom domain. Routing is hash-based
-(`#/challenges/...`), and `404.html` redirects stray deep links onto the hash route.
+`deploy.yml` first runs the whole CI workflow (typecheck, unit tests, build, `check:dist`,
+e2e) and publishes exactly the `dist/` that CI built and tested. No repository name is
+hard-coded: the build uses relative asset URLs (`base: './'`), so the same `dist/` works at any
+sub-path or on a custom domain. Routing is hash-based (`#/challenges/...`), and `404.html`
+redirects stray deep links onto the hash route.
+
+**Shared-origin caveat.** All project sites of one owner share the origin
+`https://<owner>.github.io`, and browsers isolate storage per *origin*, not per path. Any other
+Pages site of the same owner can therefore read and modify this app's IndexedDB, localStorage
+and service-worker caches. The app treats all stored data as untrusted (it is validated on
+read) and the service worker verifies cached files against SHA-256 hashes from the build
+before serving them. That protects against planted *data*, not against a same-origin page
+scripting this app directly (nothing in the app can prevent that), so if you (or your
+organisation) host other, less trusted Pages sites,
+**use a custom domain** (Settings → Pages → Custom domain) so the app gets an origin of its own.
 
 Details, CSP, caching and troubleshooting: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
@@ -69,16 +84,24 @@ Details, CSP, caching and troubleshooting: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.
 Vitest → build → `check:dist` → Playwright (desktop 1440×900 + Pixel 7 emulation) against the
 built site served under `/invention-machine/`. Every request is asserted to be same-origin and
 inside the sub-path, so a CDN, telemetry beacon, or absolute `/assets/` URL fails the build.
-The Playwright report is uploaded when a run fails.
+The Playwright report is uploaded when a run fails. (On the default branch the same workflow
+runs as the first stage of `deploy.yml` instead of a second time.)
 
-## Offline behaviour
+## Offline behaviour and updates
 
-- The first visit installs a service worker (`sw.js`) that precaches **every** file of the
-  build — HTML, hashed JS/CSS chunks, Web Worker chunks, WebAssembly, fonts, icons.
-- Hashed assets are served cache-first; the page itself is network-first with a cached
-  fallback, so you get the newest version when online and the last installed one offline.
-- When a new version is deployed, it downloads in the background and the app offers an
-  **update** prompt; nothing is swapped mid-experiment without your confirmation.
+- The first visit installs a service worker (`sw.js`) that precaches the build — HTML, hashed
+  JS/CSS chunks, Web Worker chunks, WebAssembly, fonts, icons and the in-app docs. One chunk is
+  deliberately *not* precached: a second copy of the physics engine used only by browsers
+  without module Web Workers (none of the supported ones); it is fetched if ever needed.
+- Hashed assets are served cache-first (after checking their SHA-256 against the build
+  manifest). The page itself is network-first with a cached fallback (4 s timeout).
+- When a new version is deployed, the browser downloads it in the background and the app shows
+  an **update** prompt. Until you accept, already-open tabs keep running the version they
+  loaded. But because the page is fetched network-first, **a reload or a newly opened tab while
+  online already runs the new version** (its files come from the network); offline, you get the
+  last installed version. Accepting the prompt switches every open tab's service worker to the
+  new version; other open tabs then show "updated in another tab — reload". A running experiment
+  survives a reload: resume it from its last checkpoint.
 - Your data (experiments, gallery, custom challenges) is in IndexedDB and is unaffected by
   updates. Clearing site data in the browser removes it — export what you want to keep.
 
@@ -94,4 +117,5 @@ are required — which is why it runs on GitHub Pages.
 - [SPEC.md](SPEC.md) — requirements and acceptance criteria
 - [ARCHITECTURE.md](ARCHITECTURE.md) — design decisions, module seams, threads
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — build, Pages, service worker, CSP, troubleshooting
+- `THIRD_PARTY_LICENSES.txt` (generated into every build, linked from Docs → About) — licences of the bundled open-source packages and fonts
 - [CLAUDE.md](CLAUDE.md) — working agreement for contributors

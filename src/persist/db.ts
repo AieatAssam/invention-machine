@@ -1,7 +1,11 @@
 import type { ChallengePack, ChallengeSpec, EngineState, EvalResult, Genome, Individual, LineageRecord } from '@/core';
 import { createMemoryBackend, DB_VERSION, openIdbBackend, type Backend, type StoreName } from './backend';
 import { decodeSnapshot, encodeSnapshot, SnapshotError } from './snapshot';
-import { sanitizeLabSnapshot, type ImportRejection } from './sanitize';
+import {
+  cleanEvolutionConfig, cleanExperimentRecord, cleanHistory, cleanInventionSummary, cleanSettings, sanitizeLabSnapshot, type ImportRejection,
+} from './sanitize';
+
+const finite = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 import { validateChallenge } from '@/challenge';
 import {
   DEFAULT_SETTINGS, SNAPSHOT_FORMAT,
@@ -124,8 +128,13 @@ export class LabDb {
     await this.experiments.delete(id);
   }
 
+  /** Stored experiments, newest first — sanitised on read (render-safe config/history; unusable records skipped). */
   async listExperiments(): Promise<ExperimentRecord[]> {
-    return (await this.experiments.list()).sort((a, b) => b.updatedAt - a.updatedAt);
+    return (await this.experiments.list()).map(cleanExperimentRecord).filter((e): e is ExperimentRecord => e !== null).sort((a, b) => b.updatedAt - a.updatedAt);
+  }
+  /** One experiment, sanitised on read (see listExperiments). */
+  async getExperiment(id: string): Promise<ExperimentRecord | undefined> {
+    return cleanExperimentRecord(await this.experiments.get(id)) ?? undefined;
   }
 
   // ── checkpoints ──
@@ -140,9 +149,13 @@ export class LabDb {
     return rec;
   }
 
+  /** Newest checkpoint of an experiment; its config and history are sanitised on read (they are rendered). */
   async latestCheckpoint(experimentId: string): Promise<CheckpointRecord | undefined> {
     const cps = await this.checkpoints.byIndex('byExperiment', experimentId);
-    return cps.sort((a, b) => b.generation - a.generation || b.createdAt - a.createdAt)[0];
+    const cp = cps.filter((c) => c && typeof c === 'object' && c.state && typeof c.state === 'object')
+      .sort((a, b) => finite(b.generation) - finite(a.generation) || finite(b.createdAt) - finite(a.createdAt))[0];
+    if (!cp) return undefined;
+    return { ...cp, generation: finite(cp.generation), state: { ...cp.state, config: cleanEvolutionConfig(cp.state.config), history: cleanHistory(cp.state.history) } };
   }
 
   /** Quota-aware pruning. Returns ids of deleted checkpoints. */
@@ -180,7 +193,7 @@ export class LabDb {
     const t = this.now();
     const rec: InventionRecord = {
       id: newId('inv', t), name: input.name ?? input.genome.name ?? `Invention ${input.genome.id.slice(-6)}`, genome: input.genome, challengeId: input.challengeId,
-      summary: summarizeResult(input.result), thumbnail: input.thumbnail, tags: input.tags ?? [], lineage: input.lineage ?? [], notes: input.notes ?? '',
+      summary: cleanInventionSummary(summarizeResult(input.result)), thumbnail: input.thumbnail, tags: input.tags ?? [], lineage: input.lineage ?? [], notes: input.notes ?? '',
       experimentId: input.experimentId, createdAt: t, updatedAt: t,
     };
     await this.inventions.put(rec);
@@ -212,9 +225,11 @@ export class LabDb {
   // ── settings ──
   async getSettings(): Promise<AppSettings> {
     const rows = await this.backend.getAll<SettingRow>('settings');
-    const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
-    for (const r of rows) if (r.key in DEFAULT_SETTINGS || r.key === 'lastChallengeId') out[r.key] = r.value;
-    return out as unknown as AppSettings;
+    const stored: Record<string, unknown> = {};
+    // Object.hasOwn, not `in`: a row keyed "__proto__"/"toString" must never touch the prototype chain.
+    for (const r of rows) if (typeof r?.key === 'string' && (Object.hasOwn(DEFAULT_SETTINGS, r.key) || r.key === 'lastChallengeId')) stored[r.key] = r.value;
+    // stored rows are untrusted too: same key/type/enum filter as a backup import
+    return { ...DEFAULT_SETTINGS, ...cleanSettings(stored) } as AppSettings;
   }
   async saveSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
     await this.backend.putMany<SettingRow>('settings', Object.entries(patch).map(([key, value]) => ({ key, value })));
@@ -287,6 +302,11 @@ export class LabDb {
       else invalid.push({ id: r.id, reason: v.issues.find((i) => i.severity === 'error')?.message ?? 'invalid' });
     }
     return { valid, invalid };
+  }
+
+  /** Empty some stores (error recovery: "reset this store"). Other stores are untouched. */
+  async clearStores(stores: readonly ('experiments' | 'checkpoints' | 'inventions' | 'challenges' | 'packs' | 'settings')[]): Promise<void> {
+    for (const s of stores) await this.backend.clear(s);
   }
 
   async clearAll(): Promise<void> {

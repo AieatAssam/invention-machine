@@ -191,6 +191,7 @@ test.describe('lab flows (real engine)', () => {
   });
 
   test('landing, camera chrome and within-generation progress', async ({ page, issues }) => {
+    test.setTimeout(300_000);
     await page.goto('./');
     await waitForBoot(page);
     // first visit: guided landing below an idle drawing of the selected challenge
@@ -214,6 +215,8 @@ test.describe('lab flows (real engine)', () => {
     await expect.poll(async () => Number(await bar.getAttribute('aria-valuenow')), { timeout: 60_000 }).toBeGreaterThan(0);
     expect(await bar.getAttribute('aria-valuetext')).toMatch(/of \d+/);
     await expect(follow).toHaveAttribute('aria-pressed', 'true');
+    // the one-click start really evolves: at least one full generation completes
+    await waitForGeneration(page, 1, 150_000);
     expectClean(issues);
   });
 
@@ -236,6 +239,33 @@ test.describe('lab flows (real engine)', () => {
     await select.selectOption(other!);
     await select.selectOption('sprint');
     await expect(robust).toHaveAttribute('aria-checked', 'false');
+    expectClean(issues);
+  });
+
+  test('robust evaluation ON: a challenge with variations evolves for two generations', async ({ page, issues }) => {
+    test.setTimeout(300_000);
+    const sprint = ALL_CHALLENGES.find((c) => c.id === 'sprint')!;
+    expect(sprint.variations?.count ?? 0, 'sprint must define variations for this test').toBeGreaterThan(1);
+    await page.goto('./');
+    await waitForBoot(page);
+    const select = page.getByLabel('Challenge', { exact: true });
+    await expect(select.locator('option[value="sprint"]')).toBeAttached({ timeout: 20_000 });
+    await select.selectOption('sprint');
+    await openPanel(page, 'Setup');
+    await page.getByLabel('Population size').fill('8');
+    await expect(page.getByLabel('Population size')).toHaveValue('8');
+    const robust = page.getByRole('switch', { name: 'Robust evaluation' });
+    if ((await robust.getAttribute('aria-checked')) !== 'true') await robust.click();
+    await expect(robust).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('.robust-hint')).toContainText(/×\d+ simulations per candidate/);
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await expect(statusBox(page)).toHaveAttribute('data-status', 'running', { timeout: 20_000 });
+    await waitForGeneration(page, 2, 170_000);
+    await expect(statusBox(page)).toHaveAttribute('data-status', 'running');
+    // a champion exists and its score is a real number
+    await openPanel(page, 'Candidate');
+    const best = await bestSoFar(page);
+    expect(Number.isFinite(best)).toBe(true);
     expectClean(issues);
   });
 

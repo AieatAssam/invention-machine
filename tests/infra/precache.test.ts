@@ -48,4 +48,27 @@ describe('precache manifest', () => {
     expect(() => renderServiceWorker('const PRECACHE = [];', entries, 'v')).toThrow();
     expect(() => renderServiceWorker(template, entries, "x';alert(1)//")).toThrow();
   });
+
+  it('embeds on-demand files and SHA-256 integrity for every listed file', () => {
+    const h = (c: string) => sha(c);
+    const pre = [{ url: 'index.html', hash: h('i'), size: 1 }, { url: 'assets/a-1.js', hash: h('a'), size: 1 }];
+    const lazy = [{ url: 'assets/deps.real-x1y2z3.js', hash: h('d'), size: 1 }];
+    const out = renderServiceWorker(template, pre, 'v1', lazy);
+    expect(JSON.parse(out.match(/const PRECACHE = (\[[^\n]*\]);/)![1])).toEqual(['index.html', 'assets/a-1.js']);
+    expect(JSON.parse(out.match(/const ON_DEMAND = (\[[^\n]*\]);/)![1])).toEqual(['assets/deps.real-x1y2z3.js']);
+    const integrity = JSON.parse(out.match(/const INTEGRITY = (\{[^\n]*\});/)![1]);
+    expect(integrity).toEqual({ 'index.html': h('i'), 'assets/a-1.js': h('a'), 'assets/deps.real-x1y2z3.js': h('d') });
+    expect(() => renderServiceWorker(template, pre, 'v1', [pre[1]])).toThrow(/both precached and on-demand/);
+    expect(() => renderServiceWorker(template, [{ url: '../x.js', hash: h('x'), size: 1 }], 'v1')).toThrow(/unsafe/);
+  });
+
+  it('the worker template races navigation preload against the timeout and keeps the previous precache', () => {
+    // L4: a stalled preloadResponse must not hang navigations
+    expect(template).toMatch(/withTimeout\(\s*preload\.then\(\(r\) => r \|\| fetch\(event\.request\)\),\s*NAV_TIMEOUT_MS/);
+    expect(template).not.toMatch(/await event\.preloadResponse;/);
+    // lazy chunks of tabs on the previous version survive activation
+    expect(template).toMatch(/keep\.add\(previous\)/);
+    // cached bytes are verified against the manifest before being served cache-first
+    expect(template).toMatch(/matchesManifest\(url, cached\)/);
+  });
 });

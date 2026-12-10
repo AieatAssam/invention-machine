@@ -84,7 +84,7 @@ describe('quality diversity', () => {
   it('novelty search escapes a deceptive trap that fitness-driven GA falls into', async () => {
     const nsBest: number[] = [], gaBest: number[] = [];
     for (let seed = 1; seed <= 10; seed++) {
-      // population 48 (the default when this property was established; the default is now 32)
+      // population 48 pinned (the default value; the property was established with it)
       const ns = await runOnce({ algorithm: 'novelty', seed, noveltyWeight: 1, populationSize: 48 }, 'deceptive', 8, 80);
       const ga = await runOnce({ algorithm: 'ga', seed, populationSize: 48 }, 'deceptive', 8, 80);
       nsBest.push(ns.reports[80].stats.bestEver);

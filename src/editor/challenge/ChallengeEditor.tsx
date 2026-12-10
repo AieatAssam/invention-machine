@@ -11,13 +11,13 @@ import type { EditorHostProps } from '@/app/screens/ExternalModule';
 import { fitView, MAX_SCALE, MIN_SCALE, type Size, type View } from '../shared/CadCanvas';
 import { clamp, emptyAabb, growAabb, toWorld } from '../shared/geom';
 import { Dialog, Icon, IssueList, Tabs } from '../shared/ui';
-import { db, findChallenge, loadLibrary } from '../shared/services';
+import { findChallenge, isBuiltInId, loadLibrary, saveCustomChallenge } from '../shared/services';
 import { EditorCanvas } from './EditorCanvas';
 import { EdCtx, useEd, useJsonNav, type EdContext } from './context';
 import {
   deleteEntity, duplicateEntity, entityAngle, listEntities, moveEntity, sameSel, setEntityAngle, shapePoints, type Sel,
 } from './entities';
-import { decodeShared } from './io';
+import { cloneId, decodeShared } from './io';
 import { useEditor, type EdTool } from './store';
 import { clearDraft, cloneSpec, newBlank, StartScreen, writeDraft } from './StartScreen';
 import { Inspector, Outline } from './panels/Inspector';
@@ -128,11 +128,9 @@ export function ChallengeEditor({ services, route }: EditorHostProps) {
 
   const save = useCallback(async (): Promise<boolean> => {
     const cur = useEditor.getState().history.present;
-    const v = validateChallenge(cur);
-    if (!v.ok || !v.spec) { toast('Cannot save: fix the validation errors first (JSON tab lists them).'); return false; }
-    if (ALL_CHALLENGES.some((c) => c.id === cur.id)) { toast(`“${cur.id}” is a built-in challenge id — choose another id in the Brief tab.`); return false; }
     try {
-      await (await db()).saveChallenge(v.spec, 'user');
+      const r = await saveCustomChallenge(services, cur, 'user');
+      if (!r.ok) { toast(r.reason); return false; }
       useEditor.getState().markSaved(cur);
       clearDraft();
       toast(`Saved “${cur.title}” to My challenges.`);
@@ -142,7 +140,7 @@ export function ChallengeEditor({ services, route }: EditorHostProps) {
       toast(`Save failed: ${e instanceof Error ? e.message : String(e)}`);
       return false;
     }
-  }, [toast, refreshLibrary]);
+  }, [toast, refreshLibrary, services]);
 
   const [tab, setTab] = useState<TabId>('inspect');
   const [sim, setSim] = useState<{ scene: SceneDescription; frame: Frame | null } | null>(null);
@@ -171,6 +169,7 @@ export function ChallengeEditor({ services, route }: EditorHostProps) {
 
 function SharedDialog({ shared, onClose }: { shared: { status: 'ok'; spec: ChallengeSpec; warnings: ValidationIssue[] } | { status: 'invalid'; issues: ValidationIssue[] }; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
+  const { services, library, toast } = useEd();
   if (shared.status === 'invalid') {
     return (
       <Dialog title="This shared link does not contain a valid challenge" onClose={onClose} actions={<button type="button" className="btn" onClick={onClose}>Close</button>}>
@@ -180,13 +179,19 @@ function SharedDialog({ shared, onClose }: { shared: { status: 'ok'; spec: Chall
     );
   }
   const s = shared.spec;
-  const clash = ALL_CHALLENGES.some((c) => c.id === s.id);
+  const clash = isBuiltInId(s.id);
   const open = (andSave: boolean) => async () => {
     setBusy(true);
     let spec = s;
-    if (clash) spec = { ...s, id: `${s.id}-shared`.slice(0, 64) };
+    // never keep a built-in id: the engine would run the original instead of this copy
+    if (clash) spec = { ...s, id: cloneId(s.id, new Set([...ALL_CHALLENGES, ...(library?.builtIn ?? []), ...(library?.custom ?? [])].map((c) => c.id))) };
     useEditor.getState().load(spec, { kind: 'shared', id: s.id, title: s.title });
-    if (andSave) { try { await (await db()).saveChallenge(spec, 'import'); useEditor.getState().markSaved(spec); } catch { /* storage unavailable */ } }
+    if (andSave) {
+      try {
+        const r = await saveCustomChallenge(services, spec, 'import');
+        if (r.ok) useEditor.getState().markSaved(spec); else toast(r.reason);
+      } catch { /* storage unavailable */ }
+    }
     setBusy(false); onClose();
   };
   return (

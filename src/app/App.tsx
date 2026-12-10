@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrandMark, Icon, type IconName } from './components/Icon';
+import { RouteErrorBoundary } from './components/RouteErrorBoundary';
 import { LabScreen } from './lab/LabScreen';
 import { href, ROUTES, useRoute, type Route } from './router';
 import { ChallengesScreen } from './screens/ChallengesScreen';
@@ -104,7 +105,8 @@ function Shell() {
             <div className="mobile-top__brand"><BrandMark /><span>{label}</span></div>
           </div>
         )}
-        <Screen route={route} />
+        {/* one boundary per route (keyed): a crash in one screen never blanks the app */}
+        <RouteErrorBoundary key={route.name} route={route.name}><Screen route={route} /></RouteErrorBoundary>
       </main>
       {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}
     </div>

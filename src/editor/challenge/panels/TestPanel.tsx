@@ -10,7 +10,7 @@ import { createEmptyGenome } from '@/genome';
 import { importGenomeJson } from '@/export';
 import { FileButton, Icon } from '../../shared/ui';
 import { ScoreView, Transport, useLiveSession } from '../../shared/sim';
-import { db, ensureChallenge, type EnsureResult } from '../../shared/services';
+import { ensureChallenge, listInventions, type EnsureResult } from '../../shared/services';
 import { openInWorkshop, useEditorHandoff } from '../../shared/handoff';
 import { readFileText } from '../io';
 import { useEditor } from '../store';
@@ -49,7 +49,7 @@ export function TestPanel({ active }: { active: boolean }) {
       (spec.reference?.genomes ?? []).forEach((g, i) => out.push({ key: `spec:${i}`, label: `Spec reference #${i + 1}${g.name ? ` · ${g.name}` : ''}`, genome: g, source: 'spec' }));
       if (handoff && handoff.challengeId === spec.id) out.push({ key: 'workshop', label: `From Workshop${handoff.genome.name ? ` · ${handoff.genome.name}` : ''}`, genome: handoff.genome, source: 'workshop' });
       try {
-        const inv = (await (await db()).inventions.list()).filter((r) => r.challengeId === spec.id).sort((a, b) => b.summary.fitness - a.summary.fitness).slice(0, 20);
+        const inv = (await listInventions()).filter((r) => r.challengeId === spec.id).sort((a, b) => b.summary.fitness - a.summary.fitness).slice(0, 20);
         for (const r of inv) out.push({ key: `inv:${r.id}`, label: `Gallery · ${r.name} (${(r.summary.fitness ?? 0).toFixed(3)})`, genome: r.genome, source: 'gallery' });
       } catch { /* no storage */ }
       if (alive) { setRefs(out); setRefKey((k) => (k && out.some((o) => o.key === k) ? k : out[0]?.key ?? '')); }

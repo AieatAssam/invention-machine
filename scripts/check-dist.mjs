@@ -10,17 +10,22 @@
 //      declares ON_DEMAND are exempt, but must exist and be hashed JS chunks under assets/);
 //   5. total dist size exceeds the budget (DIST_BUDGET_KB env, default 12288 kB),
 //      or a single file exceeds DIST_FILE_BUDGET_KB (default 6144 kB);
-//   6. documentation files break the DOCUMENTATION rules (see DOC_FILES / auditDocument):
+//   6. an HTML page lacks a Content-Security-Policy <meta>, allows 'unsafe-inline' / 'unsafe-eval'
+//      scripts or 'unsafe-inline' style elements, or has an inline <script>/<style> whose
+//      SHA-256 is not listed in its policy (a hash that drifted would silently break the page);
+//   7. documentation files break the DOCUMENTATION rules (see DOC_FILES / auditDocument):
 //      prose (dist/docs/*.md, THIRD_PARTY_LICENSES.txt) may MENTION "/assets/", "eval(",
 //      localhost URLs or other hosts — it is never executed or fetched — but it may not
 //      embed remote images or javascript: links, and documentation text must never be
 //      bundled into a code chunk (that is what made the docs route trip rules 1–3).
+//      Rules 1–3 never apply to documentation files; rule 3 applies to every code chunk.
 // Always prints a size table (raw + gzip).
 //
 // Usage: node scripts/check-dist.mjs [distDir] [--json]
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative, sep, extname, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 /** Hosts that may appear as literal strings. Each needs a reason; none are fetched at runtime. */
@@ -136,6 +141,39 @@ export function auditDocument(rel, src) {
   return errors;
 }
 
+/** Parse a CSP string into { directive: [sources] }. */
+export function parseCsp(policy) {
+  const out = {};
+  for (const part of policy.split(';')) {
+    const [name, ...sources] = part.trim().split(/\s+/);
+    if (name) out[name.toLowerCase()] = sources;
+  }
+  return out;
+}
+
+/** CSP audit of one HTML page (rule 6). */
+export function auditHtmlCsp(rel, html) {
+  const errors = [];
+  const metas = [...html.matchAll(/<meta\s+http-equiv=["']Content-Security-Policy["']\s+content=(["'])(.*?)\1/gi)].map((m) => m[2]);
+  const inline = [...html.matchAll(/<(script|style)\b([^>]*)>([\s\S]*?)<\/\1>/gi)]
+    .filter((m) => !(m[1].toLowerCase() === 'script' && /\bsrc\s*=/.test(m[2])) && m[3].length > 0)
+    .map((m) => ({ kind: m[1].toLowerCase(), hash: `'sha256-${createHash('sha256').update(m[3], 'utf8').digest('base64')}'` }));
+  if (metas.length !== 1) {
+    errors.push(`[csp] ${rel}: expected exactly one Content-Security-Policy <meta>, found ${metas.length}`);
+    return errors;
+  }
+  const csp = parseCsp(metas[0]);
+  const scriptSrc = csp['script-src'] ?? csp['default-src'] ?? [];
+  const styleSrc = csp['style-src-elem'] ?? csp['style-src'] ?? csp['default-src'] ?? [];
+  if (scriptSrc.includes("'unsafe-inline'") || scriptSrc.includes("'unsafe-eval'")) errors.push(`[csp] ${rel}: script-src allows 'unsafe-inline'/'unsafe-eval'`);
+  if (styleSrc.includes("'unsafe-inline'")) errors.push(`[csp] ${rel}: style-src allows 'unsafe-inline' for <style> elements — list the inline style's hash instead`);
+  for (const b of inline) {
+    const allowed = b.kind === 'script' ? scriptSrc : styleSrc;
+    if (!allowed.includes(b.hash)) errors.push(`[csp] ${rel}: inline <${b.kind}> hash ${b.hash} is not in its ${b.kind}-src (the browser would block it)`);
+  }
+  return errors;
+}
+
 /** Distinctive lines of a document (used to prove prose did not end up inside a code chunk). */
 export function docFingerprints(src, max = 3) {
   return src
@@ -180,6 +218,7 @@ export function auditDist(distDir, opts = {}) {
       continue;
     }
     if (CODE_EXT.has(ext)) code.push({ rel, src });
+    if (ext === '.html') errors.push(...auditHtmlCsp(rel, src));
 
     for (const h of findAbsoluteAssetRefs(rel, src)) errors.push(`[abs-url] ${rel}: ${h}`);
 
@@ -217,14 +256,17 @@ export function auditDist(distDir, opts = {}) {
     else if (!onDemand) errors.push('[sw] could not parse ON_DEMAND list from sw.js');
     else {
       const listed = new Set(list);
-      const lazy = new Set(onDemand);
+      const lazy = new Set(); // only VALID on-demand entries exempt a file from the precache
       for (const u of onDemand) {
         if (!/^assets\/[\w.-]+-[\w-]{6,}\.js$/.test(u)) errors.push(`[sw] on-demand entry ${u} is not a hashed JS chunk under assets/ — only such chunks may skip the precache`);
         else if (listed.has(u)) errors.push(`[sw] ${u} is both precached and on-demand`);
         else {
           const row = rows.find((r) => r.file === u);
           if (!row) errors.push(`[sw] on-demand list names missing file ${u}`);
-          else warnings.push(`[sw] ${u} (${fmtKb(row.bytes).trim()} kB) is served on demand, not precached (unavailable offline until first use)`);
+          else {
+            lazy.add(u);
+            warnings.push(`[sw] ${u} (${fmtKb(row.bytes).trim()} kB) is served on demand, not precached (unavailable offline until first use)`);
+          }
         }
       }
       for (const { file } of rows) {

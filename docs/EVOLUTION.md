@@ -148,13 +148,13 @@ From `CONFIG_FIELDS` (`src/evolution/config.ts`); defaults from
 |---|---|---|---|---|
 | `algorithm` | `ga` | ga, es, novelty, map-elites, nsga2, random | all | optimisation strategy |
 | `seed` | 1 | 0 … 2³²−1 | all | random seed; same seed + config + challenge reproduces a run exactly |
-| `populationSize` | 32 (was 48 until 2026-12-10) | 4 … 1000 | all | candidates per generation (λ for ES, batch size for MAP-Elites and random) |
+| `populationSize` | 48 | 4 … 1000 | all | candidates per generation (λ for ES, batch size for MAP-Elites and random) |
 | `elitism` | 4 | 0 … pop−1 | ga, es, novelty | GA/novelty: elites copied unchanged; ES: number of parents μ |
 | `tournamentSize` | 3 | 1 … 64 | ga, novelty | contestants per tournament (selection pressure) |
 | `crossoverRate` | 0.3 | 0 … 1 | ga, novelty, map-elites, nsga2 | probability an offspring is recombined (then mutated) |
 | `mutationStrength` | 0.35 | 0.01 … 1 | evolving | base step size / topology-operator probability |
 | `adaptiveMutation` | true | bool | evolving | adaptive strength, ES self-adaptation + 1/5th rule, adaptive operator selection, crossover gate, GA mating restriction and adaptive random immigrants |
-| `speciation` | false (was true until 2026-12-10) | bool | ga | species, fitness sharing, young-species protection (recommended for long runs with pop ≳ 40) |
+| `speciation` | true | bool | ga | species, fitness sharing, young-species protection (turn off for populations ≲ 40) |
 | `speciesThreshold` | 0.35 | 0.001 … 100 | ga | initial species distance threshold (auto-tuned) |
 | `islands` | 1 | 1 … 16 | ga | number of sub-populations |
 | `migrationInterval` | 8 | 1 … 1000 | ga | generations between ring migrations |
@@ -519,16 +519,16 @@ instance, so throughput scales with the worker count up to the core count.
 ### Regression test
 
 `tests/experiments/improvement.test.ts` (vitest, real physics). **Since
-2026-12-10** it runs *crate-lift* with the default configuration (GA,
-population 32), seeds 1–4, 128 evaluations per run (scored at ≤ 128: GA 116,
-random 128 counted):
+2026-12-10** it runs *crate-lift* with GA configuration B of §F (defaults
+with population 32 and speciation off), seeds 1–4, 96 evaluations per run
+(scored at ≤ 96: GA 88, random 96 counted):
 
 - (a) GA best-ever after the budget > generation-0 best for every seed.
 - (b) **mean GA final best > mean random-search final best at equal
   evaluations — now a real, passing assertion** (it was pinned as a known
   negative result with `it.fails` before; see history below). At this budget
-  the 8-seed means from `tuned-crate-lift.runs.jsonl` are GA 0.159 vs random
-  0.140 (seeds 1–4: 0.163 vs 0.136); the statistical evidence is §F at 640
+  the 8-seed means from `tuned-crate-lift.runs.jsonl` are GA 0.154 vs random
+  0.140, GA ahead on 5 of 8 seeds (seeds 1–4: 0.163 vs 0.135); the statistical evidence is §F at 640
   evaluations. *Sprint* is deliberately not used for (b): at test-sized
   budgets it is a "jackpot" landscape on which random search wins on seeds 5–8
   (§F), so a sprint assertion on seeds 1–4 would be seed luck.

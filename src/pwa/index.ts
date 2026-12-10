@@ -11,6 +11,8 @@
 // The SW is at ./sw.js relative to the page, so its scope is the app's sub-path
 // (e.g. /<repo>/ on GitHub Pages). New versions wait until `apply()` is called —
 // the page then posts SKIP_WAITING and reloads once the new worker takes control.
+// Every OTHER open tab gets `onControllerChange(reload)`: it is still running the old
+// version, whose lazy chunks may no longer be on the server, so it should reload soon.
 
 export interface RegisterServiceWorkerOptions {
   /** A new version is installed and waiting. Call `apply()` (after user confirm) to activate + reload. */
@@ -22,6 +24,12 @@ export interface RegisterServiceWorkerOptions {
   force?: boolean;
   /** Re-check for updates when the tab becomes visible again (throttled). Default true. */
   checkOnVisible?: boolean;
+  /**
+   * A new version took control because the update was applied in ANOTHER tab (or the browser
+   * replaced the worker). This tab still runs the old code: prompt the user to `reload()`.
+   * Default: reload immediately.
+   */
+  onControllerChange?: (reload: () => void) => void;
 }
 
 export interface ServiceWorkerHandle {
@@ -40,7 +48,7 @@ export function isServiceWorkerSupported(): boolean {
 export async function registerServiceWorker(
   options: RegisterServiceWorkerOptions = {},
 ): Promise<ServiceWorkerHandle | undefined> {
-  const { onUpdate, onOfflineReady, onError, force = false, checkOnVisible = true } = options;
+  const { onUpdate, onOfflineReady, onError, force = false, checkOnVisible = true, onControllerChange } = options;
   if (!(import.meta.env.PROD || force) || !isServiceWorkerSupported()) return undefined;
 
   try {
@@ -52,16 +60,29 @@ export async function registerServiceWorker(
     });
 
     let reloading = false;
+    let applying = false;
+    const reload = () => {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
+    };
     const apply = () => {
       const waiting = registration.waiting;
       if (!waiting) return;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (reloading) return;
-        reloading = true;
-        window.location.reload();
-      });
+      applying = true;
       waiting.postMessage({ type: 'SKIP_WAITING' });
     };
+    // One listener for every tab. The first install also fires controllerchange (clients.claim()
+    // with no previous controller) — that is not a version change, so it is ignored.
+    let hadControllerAtStart = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      const wasControlled = hadControllerAtStart;
+      hadControllerAtStart = true;
+      if (applying) return reload();
+      if (!wasControlled) return;
+      if (onControllerChange) onControllerChange(reload);
+      else reload();
+    });
 
     const tracked = new WeakSet<ServiceWorker>();
     const track = (worker: ServiceWorker | null) => {

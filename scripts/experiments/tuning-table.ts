@@ -1,7 +1,8 @@
 /**
  * tuning-table — before/after table for docs/EVOLUTION.md §F from the
  * tuned-*.runs.jsonl (current defaults: GA vs random) and before-*.runs.jsonl
- * (old default configuration on the same engine) result files. Pure post-processing.
+ * (GA with the old default values — pop 48, speciation — on the same, fixed
+ * engine) result files. Pure post-processing.
  *
  *   npx tsx scripts/experiments/tuning-table.ts
  */
@@ -11,7 +12,7 @@ import { readCells } from './lib';
 
 const D = 'docs/experiments';
 const rows: string[] = [
-  '| challenge (budget) | configuration | seeds | final best mean ± sd | median | paired wins vs random | vs random: p (MWU) | A12 vs random |',
+  '| challenge (budget) | configuration | seeds | final best mean ± sd | median | wins vs random (same seed) | vs random: p (MWU) | A12 vs random |',
   '|---|---|---|---|---|---|---|---|',
 ];
 const f3 = (x: number) => x.toFixed(3);
@@ -29,8 +30,8 @@ for (const [tag, ch] of [['sprint', 'sprint'], ['crate-lift', 'crate-lift'], ['s
     const t = label === 'random search' ? null : mannWhitneyU(f, rf);
     rows.push(`| ${ch} (${budget}) | ${label} | ${cs.length} | ${f3(mean(f))} ± ${f3(std(f, true))} | ${f3(median(f))} | ${t ? `${wins}/${cs.length}` : '—'} | ${t ? (t.p < 0.001 ? t.p.toExponential(1) : t.p.toFixed(3)) : '—'} | ${t ? t.a12.toFixed(2) : '—'} |`);
   };
-  line('GA, old defaults (pop 48, speciation, crossover 0.3)', before);
-  line('**GA, new defaults (pop 32)**', bySeed(tuned, 'ga'));
+  line('GA A: pop 48, speciation on (the old default values)', before);
+  line('GA B: pop 32, speciation off', bySeed(tuned, 'ga'));
   line('random search', rnd);
 }
 console.log(rows.join('\n'));

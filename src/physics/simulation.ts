@@ -283,7 +283,10 @@ export class PhysicsSimulation implements Simulation {
 
     this.world = new R.World({ x: this.gx, y: this.gy });
     this.world.timestep = this.dt;
-    this.world.numSolverIterations = K.SOLVER_ITERATIONS;
+    this.world.numSolverIterations = Number(process.env.DBG_ITER ?? K.SOLVER_ITERATIONS);
+    if (process.env.DBG_PRED) this.world.integrationParameters.normalizedPredictionDistance = Number(process.env.DBG_PRED);
+    if (process.env.DBG_CNF) this.world.integrationParameters.contact_natural_frequency = Number(process.env.DBG_CNF);
+    if (process.env.DBG_PGS) this.world.integrationParameters.numInternalPgsIterations = Number(process.env.DBG_PGS);
     this.anchorBody = this.world.createRigidBody(R.RigidBodyDesc.fixed());
 
     try {
@@ -380,6 +383,7 @@ export class PhysicsSimulation implements Simulation {
     if (!this.gearsSolved) this.applyGears();
     this.trackMotors();
     this.flushImpulses();
+    if (!process.env.DBG_NOPRED) this.updatePrediction();
 
     this.world.step();
     this.stepIndex++;
@@ -1000,7 +1004,8 @@ export class PhysicsSimulation implements Simulation {
     const spawn: Pose = { x: num(this.spec.build?.spawn?.x), y: num(this.spec.build?.spawn?.y), angle: num(this.spec.build?.spawn?.angle) };
     const wp = composePose(spawn, { x: p.x, y: p.y, angle: p.angle });
     const desc = R.RigidBodyDesc.dynamic().setTranslation(wp.x, wp.y).setRotation(wp.angle).setCanSleep(false);
-    if (geo.minDim < K.CCD_MIN_DIM) desc.setCcdEnabled(true);
+    if (geo.minDim < K.CCD_MIN_DIM && !process.env.DBG_NOCCD) desc.setCcdEnabled(true);
+    if (process.env.DBG_SOFT) desc.setSoftCcdPrediction(Number(process.env.DBG_SOFT));
     const rb = this.world.createRigidBody(desc);
     const rec: BodyRec = {
       id: p.id, source: 'machine', rb, colliders: [], type: 'dynamic', alive: true,
@@ -1919,6 +1924,33 @@ export class PhysicsSimulation implements Simulation {
       this.forced[b] = 1;
     }
   }
+
+  /**
+   * Speculative-contact distance for this step: Rapier only generates contacts between colliders closer than the
+   * prediction distance at the start of a step, so a body whose surface moves further than that in one step can
+   * enter a static wall before the solver sees the contact (a 0.5 m plate swung at 3 m/s + 9 rad/s ends 6.5 cm deep).
+   * The distance therefore covers the largest closing motion of any pair this step: the two largest per-body
+   * surface sweeps (|v| + |ω|·r)·dt, with the step's pending impulses and gravity included, × a safety factor.
+   */
+  private updatePrediction(): void {
+    const dt = this.dt, gdt = Math.hypot(this.gx, this.gy) * dt;
+    let s1 = 0, s2 = 0;
+    for (let b = 0; b < this.bodies.length; b++) {
+      const r = this.bodies[b];
+      if (!r.alive || r.type === 'static' || !r.rb) continue;
+      let v: number, w: number;
+      if (r.type === 'dynamic') {
+        v = Math.hypot(this.vx[b] + this.ix[b] * this.im[b], this.vy[b] + this.iy[b] * this.im[b]) + gdt;
+        w = Math.abs(this.w[b] + this.ia[b] * this.iI[b]);
+      } else { v = Math.hypot(this.vx[b], this.vy[b]); w = Math.abs(this.w[b]); }
+      const sw = (v + w * r.br) * dt;
+      if (!(sw <= s1)) { s2 = s1; s1 = sw; } else if (sw > s2) s2 = sw;
+    }
+    const d = clamp(Number(process.env.DBG_SAF ?? K.PREDICTION_SAFETY) * (process.env.DBG_S1 ? s1 : s1 + s2), K.PREDICTION_MIN, K.PREDICTION_MAX);
+    const d1 = finite(d) ? d : K.PREDICTION_MAX;
+    if (d1 !== this.predDist) { this.predDist = d1; this.world.integrationParameters.normalizedPredictionDistance = d1; }
+  }
+  private predDist = -1;
 
   private accountMotors(scored: boolean): void {
     let p = 0;

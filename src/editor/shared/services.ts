@@ -4,7 +4,8 @@
  */
 import type { ChallengeSpec, Genome } from '@/core';
 import { useLab } from '@/app/state/labStore';
-import type { LabDb } from '@/persist';
+import { startExperiment } from '@/app/state/labActions';
+import { cleanInventionRecord, type CustomChallengeRecord, type InventionRecord, type LabDb } from '@/persist';
 import type { LabServices } from '@/app/services/LabServices';
 import { getDb } from '@/app/state/persistence';
 import { ALL_CHALLENGES } from '@/challenges';
@@ -48,23 +49,77 @@ export async function ensureChallenge(services: LabServices, spec: ChallengeSpec
   return { ok: false, needsSave: true, reason: known ? 'The engine has an older saved version of this challenge.' : `The engine does not know “${spec.id}” yet.` };
 }
 
-/** Built-in + engine + custom challenges, deduplicated by id (custom wins). */
+const BUILT_IN_IDS = new Set(ALL_CHALLENGES.map((c) => c.id));
+/** True for ids of the built-in library: a user's copy must never be stored under one. */
+export const isBuiltInId = (id: string): boolean => BUILT_IN_IDS.has(id);
+
+/**
+ * The user's stored challenges, RE-VALIDATED on read (`db.listValidChallenges()`): only records that
+ * pass the validator, as the validator's clean copy. Records stored under a built-in id are skipped
+ * (the engine always runs the built-in for such an id). IndexedDB is untrusted: older builds,
+ * devtools or another page of a shared origin may have written it.
+ */
+async function validCustom(): Promise<CustomChallengeRecord[]> {
+  try {
+    const { valid } = await (await db()).listValidChallenges();
+    return valid.filter((r) => r.id === r.spec.id && !isBuiltInId(r.id));
+  } catch { return []; /* no storage */ }
+}
+
+/** Built-in + engine + custom challenges, deduplicated by id (custom wins over engine copies, never over built-ins). */
 export async function loadLibrary(services: LabServices | null): Promise<{ builtIn: ChallengeSpec[]; custom: ChallengeSpec[] }> {
   const byId = new Map<string, ChallengeSpec>();
   for (const c of ALL_CHALLENGES) byId.set(c.id, c);
   if (services) { try { for (const c of await services.listChallenges()) if (!byId.has(c.id)) byId.set(c.id, c); } catch { /* engine offline */ } }
-  let custom: ChallengeSpec[] = [];
-  try { custom = (await (await db()).challenges.list()).map((r) => r.spec).sort((a, b) => a.title.localeCompare(b.title)); } catch { /* no storage */ }
+  const custom = (await validCustom()).map((r) => r.spec).sort((a, b) => a.title.localeCompare(b.title));
   const customIds = new Set(custom.map((c) => c.id));
   return { builtIn: [...byId.values()].filter((c) => !customIds.has(c.id)), custom };
 }
 
+/** A challenge by id: built-in first, then the validated stored copy, then the engine (drafts / packs). */
 export async function findChallenge(services: LabServices | null, id: string): Promise<ChallengeSpec | null> {
-  try { const r = await (await db()).challenges.get(id); if (r) return r.spec; } catch { /* ignore */ }
   const b = ALL_CHALLENGES.find((c) => c.id === id);
   if (b) return b;
+  const stored = (await validCustom()).find((r) => r.id === id);
+  if (stored) return stored.spec;
   if (services) { try { return await services.getChallenge(id); } catch { /* ignore */ } }
   return null;
+}
+
+/**
+ * An editable copy never keeps a built-in id (the engine would keep running the original): a spec
+ * whose id is a built-in one gets a fresh "<id>-copy" id. Other specs are returned unchanged.
+ */
+export function withoutBuiltInId(spec: ChallengeSpec, taken: Iterable<string> = []): ChallengeSpec {
+  if (!isBuiltInId(spec.id)) return spec;
+  let id = `${spec.id.replace(/-copy(-\d+)?$/, '')}-copy`.slice(0, 60);
+  const used = new Set([...BUILT_IN_IDS, ...taken]);
+  for (let i = 2; used.has(id) && i < 1000; i++) id = `${id.replace(/-\d+$/, '')}-${i}`;
+  return { ...spec, id };
+}
+
+export type SaveChallengeResult = { ok: true; spec: ChallengeSpec } | { ok: false; reason: string };
+
+/**
+ * Store a challenge in "My challenges": validated first (only the validator's clean copy is stored),
+ * never under a built-in id, and the engine's cached copy / replays / previews of that id are
+ * invalidated so the Lab simulates the saved version.
+ */
+export async function saveCustomChallenge(services: LabServices | null, spec: ChallengeSpec, source: 'user' | 'import' = 'user'): Promise<SaveChallengeResult> {
+  const v = validateChallenge(spec);
+  if (!v.ok || !v.spec) return { ok: false, reason: 'Cannot save: fix the validation errors first (JSON tab lists them).' };
+  if (isBuiltInId(v.spec.id)) return { ok: false, reason: `“${v.spec.id}” is a built-in challenge id — choose another id in the Brief tab.` };
+  await (await db()).saveChallenge(v.spec, source);
+  try { services?.invalidateChallenge?.(v.spec.id); } catch { /* engine offline */ }
+  return { ok: true, spec: v.spec };
+}
+
+/** Saved inventions, sanitised on read (render-safe summary; unusable records skipped). */
+export async function listInventions(): Promise<InventionRecord[]> {
+  return (await (await db()).inventions.list()).map(cleanInventionRecord).filter((r): r is InventionRecord => r !== null);
+}
+export async function getInvention(id: string): Promise<InventionRecord | null> {
+  return cleanInventionRecord(await (await db()).inventions.get(id));
 }
 
 /**
@@ -89,19 +144,10 @@ export async function sendToLab(services: LabServices, challengeId: string, geno
   try { lab.setChallenges(await services.listChallenges()); } catch { /* keep the old list */ }
   lab.setChallengeId(challengeId);
   const s = useLab.getState();
-  const config = { ...s.config };
   const title = s.challenges.find((c) => c.id === challengeId)?.title ?? challengeId;
-  let experimentId: string | undefined;
-  try {
-    const d = await db();
-    const rec = await d.createExperiment({ name: `${title} · ${config.algorithm.toUpperCase()} · seeded from Workshop`, challengeId, config, perfMode: s.perfMode, robust: s.robust });
-    await d.saveSettings({ lastChallengeId: challengeId });
-    experimentId = rec.id;
-  } catch { /* storage unavailable: run unrecorded */ }
-  s.resetRun();
-  s.setExperimentId(experimentId ?? null);
   useEditorHandoff.getState().setLab({ challengeId, seeds: genomes, mode: 'seed', at: Date.now() });
-  await services.experiment.start({ challengeId, config, perfMode: s.perfMode, robust: s.robust, seeds: genomes, experimentId });
+  // The Lab's own Start path: records the experiment, resets the run state, checkpoints, seeds.
+  await startExperiment(services, { seeds: genomes, name: `${title} · ${s.config.algorithm.toUpperCase()} · seeded from Workshop` });
   goto(`#/lab?challenge=${encodeURIComponent(challengeId)}`);
   return 'started';
 }

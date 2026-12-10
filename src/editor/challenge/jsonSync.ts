@@ -10,6 +10,22 @@ import { CHALLENGE_LIMITS, type ChallengeSpec } from '@/core';
 import { validateStructure } from '@/challenge';
 
 const CHALLENGE_LIMITS_BYTES = CHALLENGE_LIMITS.maxJsonBytes;
+/** Largest text the JSON tab will parse at all (pretty-printed / hand-formatted JSON of a max-size challenge fits easily). */
+export const MAX_JSON_TEXT_CHARS = CHALLENGE_LIMITS_BYTES * 8;
+
+/** Size of a parsed value as compact UTF-8 JSON — the unit of the challenge size limit. */
+export function compactJsonBytes(value: unknown): number {
+  const s = JSON.stringify(value) ?? '';
+  let bytes = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) bytes += 1;
+    else if (c < 0x800) bytes += 2;
+    else if (c >= 0xd800 && c <= 0xdbff) { bytes += 4; i++; }
+    else bytes += 3;
+  }
+  return bytes;
+}
 
 export interface Span { start: number; end: number; keyStart?: number }
 
@@ -124,7 +140,8 @@ export function jsonErrorOffset(text: string, message: string): number | null {
 
 export type TextParse =
   | { kind: 'syntax'; message: string; offset: number | null }
-  | { kind: 'too-large' }
+  /** `bytes`: size as compact UTF-8 JSON (what the 512 KiB limit is measured on), when it parsed. */
+  | { kind: 'too-large'; bytes?: number }
   | { kind: 'structural'; issues: { path: string; message: string; hint?: string }[] }
   | { kind: 'ok'; spec: ChallengeSpec };
 
@@ -134,12 +151,16 @@ export type TextParse =
  * allowed — they are shown as validation issues, as for visual edits).
  */
 export function textToSpec(text: string): TextParse {
-  if (text.length > CHALLENGE_LIMITS_BYTES) return { kind: 'too-large' };
+  // The tab shows 2-space-indented JSON, which is 2–3× the compact size: the 512 KiB limit is
+  // measured on COMPACT JSON (as the validator does). The raw cap only bounds JSON.parse work.
+  if (text.length > MAX_JSON_TEXT_CHARS) return { kind: 'too-large' };
   let raw: unknown;
   try { raw = JSON.parse(text); } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     return { kind: 'syntax', message, offset: jsonErrorOffset(text, message) };
   }
+  const bytes = compactJsonBytes(raw);
+  if (bytes > CHALLENGE_LIMITS_BYTES) return { kind: 'too-large', bytes };
   const { value, issues } = validateStructure(raw);
   const errors = issues.filter((x) => x.severity === 'error');
   if (!value || errors.length) return { kind: 'structural', issues: errors };

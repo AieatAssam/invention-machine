@@ -240,6 +240,23 @@ describe('JSON ↔ visual sync', () => {
     expect(st.kind).toBe('structural');
     expect(st.kind === 'structural' && st.issues[0].path).toMatch(/^\$\.world/);
   });
+  it('the size limit is measured on compact JSON, not on the pretty-printed text (L7)', () => {
+    // ≈ 300 KiB compact, > 512 KiB as the 2-space-indented text the tab shows
+    const base = createBlankChallenge();
+    const pts = (k: number) => Array.from({ length: 400 }, (_, i) => ({ x: Math.round((i * 0.0123456 + k) * 1e6) / 1e6, y: Math.round(Math.sin(i + k) * 1e6) / 1e6 }));
+    const terrain = Array.from({ length: 22 }, (_, k) => ({ id: `t${k}`, shape: { type: 'polyline' as const, points: pts(k) }, material: base.terrain[0]?.material ?? 'ground' }));
+    const big = { ...base, terrain: [...base.terrain, ...terrain] };
+    const pretty = specToText(big as ChallengeSpec);
+    const compact = JSON.stringify(big).length;
+    expect(compact).toBeLessThan(512 * 1024);
+    expect(pretty.length).toBeGreaterThan(512 * 1024);
+    expect(textToSpec(pretty).kind).toBe('ok');
+    // over the limit as compact JSON → too-large, with the measured size
+    const huge = { ...big, terrain: [...big.terrain, ...terrain.map((t) => ({ ...t, id: `${t.id}b` })), ...terrain.map((t) => ({ ...t, id: `${t.id}c` }))] };
+    const r = textToSpec(JSON.stringify(huge));
+    expect(r.kind).toBe('too-large');
+    expect(r.kind === 'too-large' && r.bytes).toBeGreaterThan(512 * 1024);
+  });
   it('semantic problems still sync (they are reported by validation)', () => {
     const s = createBlankChallenge();
     const broken = { ...s, objectives: [{ ...s.objectives[0], expr: { op: 'posX', ref: 'object:nope' } }] };

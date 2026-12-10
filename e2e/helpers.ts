@@ -6,19 +6,21 @@ export { expect };
 export const BASE_PATH = process.env.E2E_BASE_PATH ?? '/invention-machine/';
 
 /**
- * Proposed Content-Security-Policy for index.html (as a <meta http-equiv>, since
- * GitHub Pages cannot set response headers). Kept in sync with docs/DEPLOYMENT.md.
- *  - 'wasm-unsafe-eval' is required for Rapier's WebAssembly.instantiate; it does NOT
- *    allow JS eval/new Function.
- *  - style-src 'unsafe-inline': React `style` props are CSSOM (not affected) but some
- *    libraries inject <style> elements; revisit once the UI settles.
+ * The Content-Security-Policy shipped in index.html (as a <meta http-equiv>, since GitHub Pages
+ * cannot set response headers). Kept in sync with docs/DEPLOYMENT.md §5.
+ *  - 'wasm-unsafe-eval' is required for Rapier's WebAssembly.instantiate; it does NOT allow JS
+ *    eval/new Function.
+ *  - style-src 'self': index.html has no inline <style> (first-paint colours are in a stylesheet),
+ *    and React `style={…}` props are applied through the CSSOM, which CSP does not govern — so
+ *    neither 'unsafe-inline' nor hashes nor style-src-attr are needed. Every e2e test runs under
+ *    this policy and fails on any violation (see the auto `cspViolations` fixture below).
  *  - frame-ancestors / report-uri are ignored in <meta> CSP and are omitted.
  */
-export const PROPOSED_CSP = [
+export const SHIPPED_CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "worker-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
+  "style-src 'self'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
   "connect-src 'self' data: blob:",
@@ -28,6 +30,8 @@ export const PROPOSED_CSP = [
   "base-uri 'self'",
   "form-action 'none'",
 ].join('; ');
+/** Former name (the policy used to be a proposal; it is shipped now). */
+export const PROPOSED_CSP = SHIPPED_CSP;
 
 export interface PageIssues {
   consoleErrors: string[];
@@ -102,9 +106,28 @@ export function pngSize(buf: Buffer): { width: number; height: number } {
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
 }
 
-/** `test` with an auto-attached `issues` recorder for the page. */
-export const test = base.extend<{ issues: PageIssues }>({
+/**
+ * `test` with an `issues` recorder for the page, and an AUTOMATIC CSP check: every test, on every
+ * route it visits (including 404.html), fails if the browser reports a Content-Security-Policy
+ * violation. A test that provokes one on purpose must empty `cspViolations` afterwards.
+ */
+export const test = base.extend<{ issues: PageIssues; cspViolations: string[] }>({
   issues: async ({ page, baseURL }, use) => {
     await use(watchPage(page, new URL(baseURL!).origin));
   },
+  cspViolations: [
+    async ({ page }, use) => {
+      const list: string[] = [];
+      await page.exposeFunction('__imReportCsp', (v: string) => { list.push(v); });
+      await page.addInitScript(() => {
+        document.addEventListener('securitypolicyviolation', (e) => {
+          const report = (window as unknown as { __imReportCsp?: (v: string) => void }).__imReportCsp;
+          report?.(`${e.violatedDirective} | blocked=${e.blockedURI} | ${e.sourceFile}:${e.lineNumber} | ${(e.sample ?? '').slice(0, 80)} | at ${location.hash || location.pathname}`);
+        });
+      });
+      await use(list);
+      expect(list, 'Content-Security-Policy violations (shipped policy)').toEqual([]);
+    },
+    { auto: true },
+  ],
 });

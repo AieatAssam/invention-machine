@@ -61,6 +61,32 @@ test.describe('service worker', () => {
     }
   });
 
+  test('docs and licences ship as static, precached files; the fallback physics chunk is on-demand', async ({ page, request, issues }) => {
+    const sw = await (await request.get('sw.js')).text();
+    const precache = new Set<string>(JSON.parse(sw.match(/const PRECACHE = (\[[^\n]*\]);/)![1]));
+    const onDemand: string[] = JSON.parse(sw.match(/const ON_DEMAND = (\[[^\n]*\]);/)![1]);
+    for (const f of ['docs/PHYSICS.md', 'docs/DEPLOYMENT.md', 'docs/ARCHITECTURE.md', 'THIRD_PARTY_LICENSES.txt']) expect(precache.has(f), f).toBe(true);
+    const lic = await (await request.get('THIRD_PARTY_LICENSES.txt')).text();
+    for (const name of ['@dimforge/rapier2d-compat', 'Apache License', 'react', 'three', '@fontsource-variable/ibm-plex-sans', 'SIL OPEN FONT LICENSE']) expect(lic, name).toContain(name);
+    // integrity manifest covers every precached file
+    const integrity = JSON.parse(sw.match(/const INTEGRITY = (\{[^\n]*\});/)![1]);
+    for (const f of precache) expect(integrity[f], f).toMatch(/^[0-9a-f]{64}$/);
+    // the docs route fetches the .md at runtime (no doc text in JS)
+    await page.goto('./#/docs/deployment');
+    await waitForBoot(page);
+    await expect(page.locator('.md h2').first()).toBeVisible({ timeout: 20_000 });
+    expect(issues.requests.some((r) => r.url().endsWith('/docs/DEPLOYMENT.md'))).toBe(true);
+    // the About page links the licence file
+    await page.goto('./#/docs');
+    const link = page.getByRole('link', { name: 'Read the third-party licences' });
+    await expect(link).toHaveAttribute('href', './THIRD_PARTY_LICENSES.txt');
+    // with module workers available, the main-thread physics fallback is never downloaded
+    await page.goto('./');
+    await waitForBoot(page);
+    await page.waitForTimeout(1500);
+    for (const f of onDemand) expect(issues.requests.some((r) => r.url().endsWith(f)), `${f} loaded`).toBe(false);
+  });
+
   test('the app registers the service worker itself', async ({ page }) => {
     await page.goto('./');
     await waitForBoot(page);
@@ -111,6 +137,9 @@ test.describe('service worker', () => {
       // Hash-route deep link also works offline (navigation fallback -> cached index.html).
       await page.goto('./#/gallery');
       await waitForBoot(page);
+      // the docs are static .md files fetched at runtime — precached, so they work offline too
+      await page.goto('./#/docs/physics');
+      await expect(page.locator('.md h2').first()).toBeVisible({ timeout: 20_000 });
     } finally {
       await context.setOffline(false);
     }
