@@ -22,6 +22,7 @@ export class LabelFactory {
     let mat = this.materials.get(key);
     let entry = this.textures.get(key);
     if (!entry) {
+      if (this.textures.size > 400) this.prune();
       entry = this.render(t, style);
       this.textures.set(key, entry);
     }
@@ -36,6 +37,19 @@ export class LabelFactory {
     s.userData.aspect = entry.aspect;
     this.sprites.add(s);
     return s;
+  }
+
+  /** Free textures/materials not used by any live sprite. */
+  prune(): void {
+    const live = new Set<THREE.Material>();
+    for (const s of this.sprites) live.add(s.material);
+    for (const [k, m] of this.materials) {
+      if (live.has(m)) continue;
+      m.dispose();
+      this.materials.delete(k);
+      const e = this.textures.get(k);
+      if (e) { e.tex.dispose(); this.textures.delete(k); }
+    }
   }
 
   release(s: THREE.Sprite): void { this.sprites.delete(s); s.removeFromParent(); }

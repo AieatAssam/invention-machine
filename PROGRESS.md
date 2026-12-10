@@ -8,3 +8,4 @@
 - W1-B genome, W1-D challenge, W1-F app shell + persist done. Headless pipeline verified: `npx tsx scripts/challenge-lab.ts src/challenges/seed/index.ts sprint` evolves (fitness 0.425→0.440 in 8 gens, 43 ms/eval).
 - Integration seams: real engine = `src/app/services/realServices.ts` exporting `createLabServices()` (auto-discovered); renderers injected in `src/main.tsx` via `<App renderers={{main, mini}}/>`; editor = `src/editor/index.ts` exporting `Workshop`, `ChallengeEditor`.
 - Wave 2 launched: 4 challenge-library agents, integration agent, editor/workshop agent. Registry: `src/challenges/index.ts` (ALL_CHALLENGES).
+- W1-E viz done (LabViewport, Canvas2D fallback, MiniViewport, renderThumbnail, sceneFromGenome). Added optional render hints to SceneBody/SceneJoint (teeth, axis, limits, restLength, rope, maxTorque) — physics should emit them (follow-up).

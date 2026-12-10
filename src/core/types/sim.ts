@@ -107,6 +107,8 @@ export interface SceneBody {
   /** Index into frame transform arrays. */
   index: number;
   id: string;
+  /** Optional render hint: gear tooth count. */
+  teeth?: number;
   source: 'machine' | 'object' | 'terrain';
   /** For machine parts. */
   partKind?: PartKind;
@@ -128,6 +130,15 @@ export interface SceneJoint {
   anchorA: Vec2; anchorB: Vec2;
   motorised: boolean;
   idealised: boolean;
+  /** Optional render hints (emit when known). Prismatic slide axis, unit vector in body A's local frame. */
+  axis?: Vec2;
+  /** Prismatic travel limits (m) / revolute limits (rad). */
+  limits?: [number, number];
+  /** Spring rest length / distance-joint length (m). */
+  restLength?: number;
+  rope?: boolean;
+  /** Motor torque/force limit after clamping — normalises power glow. */
+  maxTorque?: number;
 }
 export interface SceneDescription {
   challengeId: string;

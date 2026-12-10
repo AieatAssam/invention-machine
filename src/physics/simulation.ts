@@ -203,6 +203,7 @@ export class PhysicsSimulation implements Simulation {
   private vecA = { x: 0, y: 0 };
   private vecB = { x: 0, y: 0 };
   private normalTmp = { x: 0, y: 0 };
+  private readVec = { x: 0, y: 0 };
   private pairMemo = new Map<string, number>();
   private refCache = new Map<string, ResolvedRef>();
   private sceneBodyCount = 0;
@@ -235,6 +236,22 @@ export class PhysicsSimulation implements Simulation {
     this.world.numSolverIterations = K.SOLVER_ITERATIONS;
     this.anchorBody = this.world.createRigidBody(R.RigidBodyDesc.fixed());
 
+    try {
+      this.build(spec, genome);
+    } catch (e) {
+      // Only an unusable ChallengeSpec can get here (genome problems are caught below).
+      try { this.world.free(); } catch { /* ignore */ }
+      this.disposed = true;
+      throw e;
+    }
+    this.scene = this.buildScene();
+    this.probe = new Probe(this);
+    if (this.pendingInvalid) { this.invalidReason = this.pendingInvalid; this.flag('invalid-genome'); }
+  }
+
+  private pendingInvalid: string | null = null;
+
+  private build(spec: ChallengeSpec, genome: Genome | null): void {
     // ── challenge ──
     this.buildTerrain();
     const objCount = this.buildObjectsPre();
@@ -270,8 +287,6 @@ export class PhysicsSimulation implements Simulation {
     for (const g of this.gears) g.phi0 = this.joints[g.jb].q - g.ratio * this.joints[g.ja].q;
     this.computeMachineCom();
     this.startCom = { x: this.comX, y: this.comY };
-    this.scene = this.buildScene();
-    this.probe = new Probe(this);
     // energy baseline
     const e0 = this.totalEnergy();
     this.eAllowed = e0;
@@ -279,7 +294,7 @@ export class PhysicsSimulation implements Simulation {
     this.eScaleBase = Math.abs(e0) + mg * Math.hypot(this.gx, this.gy) * K.ENERGY_HEIGHT_SCALE;
     this.objEnergy0 = this.objectsEnergy();
     if (this.settleSteps === 0) this.comAtScoreStart = { x: this.comX, y: this.comY };
-    if (invalid) { this.invalidReason = invalid; this.flag('invalid-genome'); }
+    this.pendingInvalid = invalid;
   }
 
   // ───────────────────────────── public API ─────────────────────────────
@@ -471,17 +486,17 @@ export class PhysicsSimulation implements Simulation {
     for (const t of this.spec.terrain ?? []) {
       const pose: Pose = { x: num(t.pose?.x), y: num(t.pose?.y), angle: num(t.pose?.angle) };
       const mat = this.material(t.material);
+      const o = shapeOutline([t.shape]);
+      const box = [Infinity, Infinity, -Infinity, -Infinity];
+      accumulateAabb(o.polys, o.circles, pose.x, pose.y, pose.angle, box);
       for (const d of this.shapeDescs(t.shape, pose)) {
         d.setFriction(mat.friction).setRestitution(mat.restitution).setDensity(0)
           .setCollisionGroups(K.groups(K.ENV_BIT, 0xffff));
         const c = this.world.createCollider(d, this.anchorBody);
         this.colliderOwner.set(c.handle, TERRAIN);
         this.terrainColliders.push(c.handle);
+        this.terrainAabbs.push(box);
       }
-      const o = shapeOutline([t.shape]);
-      const box = [Infinity, Infinity, -Infinity, -Infinity];
-      accumulateAabb(o.polys, o.circles, pose.x, pose.y, pose.angle, box);
-      this.terrainAabbs.push(box);
       this.terrainPoses.push(pose);
     }
   }
@@ -963,8 +978,7 @@ export class PhysicsSimulation implements Simulation {
         return null;
       };
       for (let t = 0; t < this.terrainColliders.length; t++) {
-        // terrain AABBs are per terrain item; colliders map 1:1 except for empty shapes — check all with a generous box.
-        const res = check(this.terrainColliders[t], this.terrainAabbs[Math.min(t, this.terrainAabbs.length - 1)] ?? [-Infinity, -Infinity, Infinity, Infinity]);
+        const res = check(this.terrainColliders[t], this.terrainAabbs[t]);
         if (res) return res;
       }
       for (let b = this.nParts; b < this.bodies.length; b++) {
@@ -1007,14 +1021,14 @@ export class PhysicsSimulation implements Simulation {
       if (!initial && r.type === 'static') continue;
       this.pcx[b] = this.cx[b]; this.pcy[b] = this.cy[b]; this.pvx[b] = this.vx[b]; this.pvy[b] = this.vy[b]; this.pw[b] = this.w[b];
       const rb = r.rb;
-      const t = rb.translation();
+      const t = rb.translation(this.readVec);
       const a = rb.rotation();
       this.px[b] = t.x; this.py[b] = t.y; this.pa[b] = a;
       const c = Math.cos(a), s = Math.sin(a);
       this.cx[b] = t.x + c * this.lcx[b] - s * this.lcy[b];
       this.cy[b] = t.y + s * this.lcx[b] + c * this.lcy[b];
       if (r.type !== 'static') {
-        const v = rb.linvel();
+        const v = rb.linvel(this.readVec);
         this.vx[b] = v.x; this.vy[b] = v.y; this.w[b] = rb.angvel();
       }
       if (initial) {

@@ -88,12 +88,14 @@ function installHatch(mat: THREE.MeshStandardMaterial, spacing: { value: number 
       .replace('#include <common>', '#include <common>\nvarying vec3 vHatchPos;\nvarying float vHatchFacing;\nuniform float uHatch;')
       .replace('#include <color_fragment>', `#include <color_fragment>
       {
-        float u = (vHatchPos.x + vHatchPos.y) / uHatch;
+        float u0 = (vHatchPos.x + vHatchPos.y) / uHatch;
+        // keep the on-screen spacing >= ~7px by doubling the pitch as we zoom out
+        float lvl = max(0.0, ceil(log2(max(fwidth(u0), 1e-5) * 7.0)));
+        float u = u0 / exp2(lvl);
         float fw = max(fwidth(u), 1e-4);
         float d = abs(fract(u) - 0.5) * 2.0;
-        float line = (1.0 - smoothstep(1.0 - 2.2 * fw, 1.0 - 0.6 * fw, d)) ;
-        line = 1.0 - line;
-        float fade = 1.0 - smoothstep(0.25, 0.6, fw);
+        float line = smoothstep(1.0 - 2.2 * fw, 1.0 - 0.6 * fw, d);
+        float fade = 1.0;
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 2.1 + vec3(0.015), line * fade * step(0.5, vHatchFacing) * 0.55);
       }`);
   };

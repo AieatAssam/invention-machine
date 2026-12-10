@@ -128,7 +128,7 @@ export function writeCoil(
       const env = Math.min(1, Math.min(u, 1 - u) * 12); // ease into the coil
       px = ax + dx * t + nx * Math.sin(ph) * radius * env;
       py = ay + dy * t + ny * Math.sin(ph) * radius * env;
-      pz = z + Math.cos(ph) * radius * env - radius * env * 0;
+      pz = z + Math.cos(ph) * radius * env;
     }
     out[i * 3] = px; out[i * 3 + 1] = py; out[i * 3 + 2] = pz;
   }
