@@ -161,3 +161,17 @@ robo-walker). No spec was changed in this part.
 
 Open: robo-passive-walker needs a gait that keeps stepping on the 4° slope (the 8 m and 10-step conditions); robo-hopper
 needs a pump whose force exceeds the spring's at the working stroke; robo-balance-platform needs a closed-loop design.
+
+## Part 5: dexterity turn-handle and ball-course proofs (2026-12-10)
+
+- **dexterity-turn-handle: proven, spec redesigned.** The crank is now a 0.5 m drum with a 0.4 m arm and knob inside
+  its rim (the old 0.5 m arm stuck out and hit any rolling wheel). The mount moved from the floor (0.25, 0.03) to the
+  wall at (0.05, 0.66), 0.8 m left of the axle. A motor-driven wheel (r 0.308 m, 8 mm overlap, friction 0.9) pinned there
+  rolls on the drum as a friction drive. Reference (`reference.test.ts`): wheel at −6 rad/s gives 8.8 turns nominal,
+  success, fitness 1.0; success on all 4 variations; success on the stiff difficulty level. A do-nothing machine fails.
+  GA 20 gen × 32, seed 1: best 0.058 at gen 0 → 0.612 at gen 20 (success 0%; a second run gave 0.54 at the same seed,
+  so the GA is not deterministic under this physics). The solution is a single wheel with one motor, so the redesign
+  makes the problem easier than the original.
+- **dexterity-ball-course: proven (unchanged spec).** The reference in `reference.test.ts` passes under the current
+  physics: nominal valid, success, fitness 1.000; all variations success, fitness 0.962, clearance 1.77 m.
+- Tests: `npx vitest run src/challenges/library/dexterity` — 2 files, **46 passed** (was 45; one new turn-handle test).

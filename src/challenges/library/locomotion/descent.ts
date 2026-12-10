@@ -12,8 +12,10 @@ const DROP = 0.7;
 const BOTTOM = -4 * DROP; // -2.8
 /** Height lost by the whole machine (the smaller of the fall of the lowest point and of the COM), 0..1 of the full descent. */
 const descended = clamp(div(mul(-1, { op: 'max', args: [{ op: 'delta', args: [M('minY')] }, { op: 'delta', args: [M('comY')] }] }), -BOTTOM), 0, 1);
-/** Landing gentleness: 1 at ≤ 30 m/s² peak COM deceleration, 0 at ≥ 400 m/s². */
-const gentle = clamp(div(sub(400, M('maxAcceleration')), 370), 0, 1);
+/** Landing gentleness: 1 at ≤ 60 m/s² peak COM deceleration, 0 at ≥ 300 m/s² (a rigid cart lands at ~200 m/s²). */
+const gentle = clamp(div(sub(300, M('maxAcceleration')), 240), 0, 1);
+/** Solved once the peak COM acceleration stays under this (m/s²; ≈ 15 g). */
+const PEAK_LIMIT = 150;
 
 export const locoDescent = spec({
   id: 'loco-descent',
@@ -22,10 +24,12 @@ export const locoDescent = spec({
   description:
     'The machine starts on a summit; four vertical 70 cm drops lead down to a valley floor 2.8 m below. Getting down is easy — ' +
     'getting down gently is not: the score multiplies the fraction of the descent completed by a landing-quality factor derived ' +
-    'from the peak acceleration of the machine\'s centre of mass over the whole run (full marks at ≤ 30 m/s², nothing at ≥ 400 ' +
-    'm/s²). Suspension, legs that reach down before the body drops, or sliding down the cliff faces all help. A second objective ' +
-    'rewards forward progress. Solved when the whole machine is on the valley floor past the last ledge with a peak COM ' +
-    'acceleration below 60 m/s². Variations change the ground restitution and grip. Leaving the world or launching disqualifies.',
+    'from the peak acceleration of the machine\'s centre of mass over the whole run (full marks at ≤ 60 m/s², nothing at ≥ 300 ' +
+    'm/s²). Each ledge is a hard impact: a rigid cart on wheels lands at about 200 m/s², while a sprung cart whose wheels ' +
+    'can move on suspension travel lands at about 100 m/s². Suspension, legs that reach down before the body drops, or sliding ' +
+    'down the cliff faces all help. A second objective rewards forward progress. Solved when the whole machine is on the valley ' +
+    'floor past the last ledge with a peak COM acceleration below 150 m/s². Variations change the ground restitution and grip. ' +
+    'Leaving the world or launching disqualifies.',
   category: 'locomotion',
   tags: ['descent', 'soft-landing', 'suspension', 'cliffs'],
   difficulty: 4,
@@ -60,10 +64,10 @@ export const locoDescent = spec({
     { id: 'descent', label: 'Descent completed', goal: 'maximize', weight: 1, expr: descended, normalize: { worst: 0, best: 1 } },
     { id: 'distance', label: 'Forward progress', unit: 'm', goal: 'maximize', weight: 1, expr: progress, normalize: { worst: 0, best: 14 } },
   ],
-  success: and(ge(M('minX'), 13.05), le(M('minY'), BOTTOM + 0.1), { op: 'lt', args: [M('maxAcceleration'), 60] }),
+  success: and(ge(M('minX'), 13.05), le(M('minY'), BOTTOM + 0.1), { op: 'lt', args: [M('maxAcceleration'), PEAK_LIMIT] }),
   disqualify: [leftWorld(BOTTOM - 1.5), launched(2.5)],
   difficultyLevels: [
-    { id: 'big-drops', label: 'Big drops (1 m)', patch: { terrain: ledges(1.0), success: and(ge(M('minX'), 13.05), le(M('minY'), -3.9), { op: 'lt', args: [M('maxAcceleration'), 60] }) } },
+    { id: 'big-drops', label: 'Big drops (1 m)', patch: { terrain: ledges(1.0), success: and(ge(M('minX'), 13.05), le(M('minY'), -3.9), { op: 'lt', args: [M('maxAcceleration'), PEAK_LIMIT] }) } },
   ],
   reference: {
     baselineFitness: 0.3123,

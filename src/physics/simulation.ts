@@ -1006,17 +1006,23 @@ export class PhysicsSimulation implements Simulation {
       // opposing the motion (kinetic friction). The anchor follows the joint as soon as it slips (> FRICTION_SLIP).
       const fc = j.load ? j.load.coulomb : 0;
       if (fc > 0) {
-        let f = u;
-        if (spring) {
-          f = this.world.createImpulseJoint(jd, this.bodyRb(j.a), this.bodyRb(j.b), true) as RAPIER_NS.UnitImpulseJoint;
+        let f: ImpulseJoint = u;
+        if (j.kind === 'revolute') {
+          // a free joint (a rope that never goes taut) carrying only the angular friction row: Rapier solves it
+          // after the pin's own rows, so the pin's corrections cannot leave a residual spin (creep) behind it
+          f = this.world.createImpulseJoint(R.JointData.rope(1e6, a1, a2), this.bodyRb(j.a), this.bodyRb(j.b), true);
+          j.fric = f;
+        } else if (spring) {
+          f = this.world.createImpulseJoint(jd, this.bodyRb(j.a), this.bodyRb(j.b), true);
           setFrames(f);
-          if (contactsOff && !this.hookJoint(j)) f.setContactsEnabled(false); // same contact rule as the main joint
           j.fric = f;
         }
-        f.configureMotorModel(R.MotorModel.ForceBased);
-        f.setMotorMaxForce(fc);
+        if (j.fric && contactsOff && !this.hookJoint(j)) j.fric.setContactsEnabled(false); // same contact rule as the main joint
+        const ax = (j.kind === 'revolute' ? R.JointAxis.AngX : R.JointAxis.LinX) as unknown as Parameters<typeof raw.jointSetMotorMaxForce>[1];
+        raw.jointConfigureMotorModel(f.handle, ax, R.MotorModel.ForceBased as unknown as Parameters<typeof raw.jointConfigureMotorModel>[2]);
+        raw.jointSetMotorMaxForce(f.handle, ax, fc);
         j.fz = rebuild ? j.q : 0; j.fvt = NaN;
-        this.setFrictionTarget(j, f);
+        this.setFrictionTarget(j);
       }
     }
     // Directly jointed parts never collide. For two single bodies Rapier's per-body-pair joint flag does exactly
@@ -2572,11 +2578,15 @@ export class PhysicsSimulation implements Simulation {
    * stick anchor, −FRICTION_RETURN·(q − fz)/dt (|q − fz| ≤ FRICTION_SLIP), which cancels the solver's slow
    * creep under a sustained load. The anchor is tracked in JS in our own (unwrapped) joint coordinate.
    */
-  private setFrictionTarget(j: JointRec, f: RAPIER_NS.UnitImpulseJoint): void {
+  private setFrictionTarget(j: JointRec): void {
+    const f = j.fric ?? j.handle;
+    if (!f) return;
     const vt = j.fslip ? 0 : (-K.FRICTION_RETURN * (j.q - j.fz)) / this.dt;
     if (vt === j.fvt) return;
     j.fvt = vt;
-    f.configureMotorVelocity(vt, K.JOINT_FRICTION_DAMPING);
+    const raw = this.world.impulseJoints.raw, R = this.R;
+    const ax = (j.kind === 'revolute' ? R.JointAxis.AngX : R.JointAxis.LinX) as unknown as Parameters<typeof raw.jointConfigureMotorVelocity>[1];
+    raw.jointConfigureMotorVelocity(f.handle, ax, vt, K.JOINT_FRICTION_DAMPING);
   }
 
   /**
@@ -2589,13 +2599,12 @@ export class PhysicsSimulation implements Simulation {
   private updateFrictionAnchors(): void {
     for (const j of this.joints) {
       if (!j.load || !(j.load.coulomb > 0) || j.broken || (j.kind !== 'revolute' && j.kind !== 'prismatic')) continue;
-      const f = (j.fric ?? j.handle) as RAPIER_NS.UnitImpulseJoint | null;
-      if (!f) continue;
+      if (!j.fric && !j.handle) continue;
       // slipping: moving, or pushed out of the band → the anchor follows the joint (no pull-back)
       const off = j.q - j.fz;
       j.fslip = Math.abs(off) > K.FRICTION_SLIP || (off * j.qd > 0 && Math.abs(j.qd) > K.FRICTION_STICK_SPEED);
       if (j.fslip) j.fz = j.q;
-      this.setFrictionTarget(j, f);
+      this.setFrictionTarget(j);
     }
   }
 
