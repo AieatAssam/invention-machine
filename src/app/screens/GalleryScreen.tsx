@@ -101,7 +101,7 @@ function GalleryCard({ it, title, reload }: { it: InventionRecord; title: (id: s
   const [compatible, setCompatible] = useState<string[] | null>(null);
   const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const thumb = safeImageUrl(it.thumbnail);
+  const url = safeImageUrl(it.thumbnail); // data:image/(png|jpeg|webp) only
   const ph = it.summary.physical;
   const guard = async (f: () => Promise<void> | void) => { setBusy(true); try { await f(); } catch (e) { showToast(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); } };
 
@@ -128,7 +128,7 @@ function GalleryCard({ it, title, reload }: { it: InventionRecord; title: (id: s
 
   return (
     <li className="gal">
-      {thumb ? <img src={thumb} alt={`Drawing of ${it.name}`} /> : <div className="gal__ph" />}
+      {url ? <img src={url} alt={`Drawing of ${it.name}`} /> : <div className="gal__ph" />}
       <div className="gal__body">
         <input className="input" aria-label="Invention name" defaultValue={it.name} style={{ fontWeight: 600 }}
           onBlur={async (e) => { if (e.target.value !== it.name) { await (await getDb()).updateInvention(it.id, { name: e.target.value.slice(0, 120) }); void reload(); } }} />

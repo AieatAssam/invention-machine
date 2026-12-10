@@ -26,6 +26,26 @@ export const defaultLinks: LinkResolver = (href) => {
 
 const INLINE = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([\s\S]+?)~~|\*([^*\s][\s\S]*?)\*|(?<![\w])_([^_\s][\s\S]*?)_(?![\w])|!?\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|<(https?:\/\/[^>\s]+)>/;
 
+/**
+ * Final scheme gate for every rendered link, whatever the resolver returned:
+ * only in-app hash routes / anchors, https: (and http: for external docs links) and
+ * plain relative paths survive. Anything else (javascript:, data:, vbscript:, //host…) → null.
+ */
+export function safeLinkUrl(href: string): string | null {
+  const h = href.trim();
+  if (/[\u0000-\u001f\s]/.test(h)) return null;
+  if (h.startsWith('#')) return h;
+  if (/^https?:\/\/[^\s/]/i.test(h)) return h;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(h) || h.startsWith('//') || h.startsWith('\\')) return null;
+  return /^\.{0,2}\/?[\w\-./?=&%]+$/.test(h) ? h : null;
+}
+
+function linkEl(k: string, href: string, external: boolean, label: ReactNode): ReactNode {
+  const url = safeLinkUrl(href);
+  if (!url) return <span key={k} className="md-deadlink">{label}</span>;
+  return <a key={k} href={url} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{label}</a>;
+}
+
 export function renderInline(text: string, links: LinkResolver, key = 'i'): ReactNode[] {
   const out: ReactNode[] = [];
   let rest = text, n = 0;
@@ -42,11 +62,11 @@ export function renderInline(text: string, links: LinkResolver, key = 'i'): Reac
       const isImage = m[0].startsWith('!');
       const target = isImage ? null : links(m[9]);
       const label = renderInline(m[8] ?? '', links, k);
-      if (target) out.push(<a key={k} href={target.href} {...(target.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{label}</a>);
+      if (target) out.push(linkEl(k, target.href, target.external, label));
       else out.push(<span key={k} className="md-deadlink">{isImage ? `[image: ${m[8]}]` : label}</span>);
     } else if (m[10]) {
       const target = links(m[10]);
-      out.push(target ? <a key={k} href={target.href} target="_blank" rel="noopener noreferrer">{m[10]}</a> : m[10]);
+      out.push(target ? linkEl(k, target.href, true, m[10]) : m[10]);
     }
     rest = rest.slice(m.index + m[0].length);
   }

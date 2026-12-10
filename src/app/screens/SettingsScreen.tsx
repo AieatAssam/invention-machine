@@ -7,7 +7,7 @@ import { PERF_LABELS } from '../lab/ExperimentControls';
 import type { PerfMode } from '../services/LabServices';
 import { useLab } from '../state/labStore';
 import { getDb } from '../state/persistence';
-import { describeRejected, importValidatedSnapshot } from '../state/safeImport';
+import { describeRejected, importValidatedSnapshot, type SafeImportReport } from '../state/safeImport';
 import { useUi } from '../state/uiStore';
 import { useServices } from '../services/context';
 import { getRendererPreference, rendererDiagnostics, setRendererPreference, type RendererPreference } from '../services/vizRenderers';
@@ -32,8 +32,11 @@ export function SettingsScreen() {
   const [renderer, setRenderer] = useState<RendererPreference>(() => getRendererPreference());
   const diag = useState(() => { try { return rendererDiagnostics(); } catch { return { webgl: false, softwareGL: true, auto: '2d' as const }; } })[0];
 
+  const [lastImport, setLastImport] = useState<SafeImportReport | null>(null);
+  const [invalidStored, setInvalidStored] = useState<{ id: string; reason: string }[]>([]);
   const refresh = async () => {
     const db = await getDb();
+    setInvalidStored((await db.listValidChallenges().catch(() => ({ invalid: [] as { id: string; reason: string }[] }))).invalid);
     setPersistent(db.persistent);
     setEst(await db.estimate());
     setCounts({ experiments: await db.experiments.count(), checkpoints: await db.checkpoints.count(), inventions: await db.inventions.count(), challenges: await db.challenges.count() });
@@ -58,6 +61,7 @@ export function SettingsScreen() {
     try {
       const text = await file.text();
       const r = await importValidatedSnapshot(await getDb(), text, 'merge');
+      setLastImport(r);
       showToast(`Imported ${r.counts.inventions} inventions, ${r.counts.experiments} experiments, ${r.counts.challenges} challenges.${describeRejected(r.rejected)}`);
       setSettings(await (await getDb()).getSettings());
       void refresh();
@@ -136,7 +140,34 @@ export function SettingsScreen() {
                 <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void importAll(f); e.target.value = ''; }} />
                 <button type="button" className="btn btn--danger" onClick={async () => { if (confirm('Delete all experiments, inventions and custom challenges stored in this browser?')) { await (await getDb()).clearAll(); showToast('All local data deleted.'); void refresh(); } }}><Icon name="trash" />Delete all data</button>
               </div>
-              <p className="field__hint" style={{ margin: 0 }}>Imports are merged with what you have. Files are read as data only.</p>
+              <p className="field__hint" style={{ margin: 0 }}>Imports are merged with what you have. Files are read as data only; every challenge, pack and design is validated and anything that fails is skipped.</p>
+              {lastImport && lastImport.rejected.length > 0 && (
+                <div className="notice" role="status">
+                  <Icon name="warn" />
+                  <div>
+                    <strong>{lastImport.rejected.length} record{lastImport.rejected.length === 1 ? ' was' : 's were'} not imported</strong>
+                    <ul className="rejected-list">
+                      {lastImport.rejected.slice(0, 50).map((x, i) => (
+                        <li key={i}><span className="faint">{x.store}</span> <code>{x.id}</code> — {x.reason}</li>
+                      ))}
+                      {lastImport.rejected.length > 50 && <li className="faint">…and {lastImport.rejected.length - 50} more</li>}
+                    </ul>
+                    <button type="button" className="btn btn--sm btn--ghost" onClick={() => setLastImport(null)}>Dismiss</button>
+                  </div>
+                </div>
+              )}
+              {invalidStored.length > 0 && (
+                <div className="notice">
+                  <Icon name="warn" />
+                  <div>
+                    <strong>{invalidStored.length} stored custom challenge{invalidStored.length === 1 ? ' is' : 's are'} invalid and hidden</strong>
+                    <ul className="rejected-list">
+                      {invalidStored.slice(0, 50).map((x) => <li key={x.id}><code>{x.id}</code> — {x.reason}</li>)}
+                    </ul>
+                    <span className="faint">They are never simulated or shown. Open them in the Challenge editor to fix them, or delete all data.</span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
           <div className="settings-row">

@@ -36,7 +36,7 @@ export function ChallengesScreen() {
   const [customIds, setCustomIds] = useState<Set<string>>(new Set());
   useEffect(() => {
     let alive = true;
-    void getDb().then((db) => db.challenges.list()).then((l) => { if (alive) setCustomIds(new Set(l.map((r) => r.id))); }).catch(() => undefined);
+    void getDb().then((db) => db.listValidChallenges()).then(({ valid }) => { if (alive) setCustomIds(new Set(valid.map((r) => r.id))); }).catch(() => undefined);
     return () => { alive = false; };
   }, [challenges]);
 

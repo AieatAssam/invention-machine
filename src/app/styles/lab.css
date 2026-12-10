@@ -251,3 +251,4 @@
 
 .robust-hint { margin-top: 4px; }
 .robust-hint[data-on='false'] strong { color: var(--amber); }
+.rejected-list { margin: 6px 0; padding-left: 18px; font-size: var(--fs-sm); max-height: 220px; overflow: auto; overflow-wrap: anywhere; }

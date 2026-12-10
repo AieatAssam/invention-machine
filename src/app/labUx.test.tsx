@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { EvalResult, Individual, LineageRecord } from '@/core';
 import { fitDomain } from './charts/ArchiveCharts';
 import { describeOperator, lineageChain } from './charts/LineageTimeline';
-import { renderMarkdown } from './docs/markdown';
+import { renderMarkdown, safeLinkUrl } from './docs/markdown';
 import { analyse } from './lab/explain';
 import { featuredByCategory } from './lab/LabLanding';
 import { mockChallenges } from './services/mockServices';
@@ -38,6 +38,13 @@ describe('docs markdown renderer', () => {
     expect(html).toContain('<table');
     expect(html).toContain('&lt;b&gt;code&lt;/b&gt;');
     expect(headings.map((h) => h.text)).toEqual(['Title']);
+  });
+});
+
+describe('link scheme gate', () => {
+  it('keeps hash routes, https and relative paths; drops script-capable schemes', () => {
+    for (const ok of ['#/docs/physics?h=x', '#top', 'https://example.org/a', 'docs/X.md']) expect(safeLinkUrl(ok)).toBe(ok);
+    for (const bad of ['javascript:alert(1)', 'JaVaScRiPt:x', 'data:text/html,x', 'vbscript:x', '//evil.example', ' java\tscript:x', 'file:///etc/passwd']) expect(safeLinkUrl(bad)).toBeNull();
   });
 });
 

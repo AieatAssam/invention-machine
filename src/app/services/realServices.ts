@@ -145,17 +145,17 @@ export async function createLabServices(): Promise<LabServices> {
   async function loadUserChallenges(): Promise<ChallengeSpec[]> {
     const db = await getDb().catch(() => null);
     if (!db) return [];
-    const recs = await db.challenges.list().catch(() => []);
+    // Stored data is untrusted too: persist re-validates every record on read and returns the
+    // validator's normalised copy; invalid records are never simulated or rendered.
+    const { valid } = await db.listValidChallenges().catch(() => ({ valid: [] as Awaited<ReturnType<typeof db.listValidChallenges>>['valid'] }));
     const out: ChallengeSpec[] = [];
-    for (const r of recs) {
-      if (builtIn.has(r.id)) continue;
+    for (const r of valid) {
+      if (builtIn.has(r.id) || r.spec.id !== r.id) continue;
       const cached = userSpecs.get(r.id);
+      // keep one stable object per (id, version): the worker pool sends each spec object once per worker
       if (cached && cached.updatedAt === r.updatedAt) { out.push(cached.spec); continue; }
-      // Stored data is untrusted too: only the validator's normalised object is ever used.
-      const v = validateChallenge(r.spec);
-      if (!v.ok || !v.spec || v.spec.id !== r.id) continue;
-      userSpecs.set(r.id, { updatedAt: r.updatedAt, spec: v.spec });
-      out.push(v.spec);
+      userSpecs.set(r.id, { updatedAt: r.updatedAt, spec: r.spec });
+      out.push(r.spec);
     }
     return out;
   }

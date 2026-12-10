@@ -9,7 +9,7 @@
 import type { ChallengeSpec, Genome, Individual } from '@/core/types';
 import { validateChallenge, validatePack } from '@/challenge';
 import { parseGenome } from '@/genome';
-import { decodeSnapshot, type CheckpointRecord, type InventionRecord, type LabDb, type LabSnapshot } from '@/persist';
+import { decodeSnapshot, type CheckpointRecord, type ImportRejection, type InventionRecord, type LabDb, type LabSnapshot } from '@/persist';
 
 /** Only inline raster images are allowed as thumbnails (no http(s), javascript:, svg, blob…). */
 export function safeImageUrl(url: unknown): string | undefined {
@@ -64,37 +64,46 @@ function safeInvention(r: InventionRecord): InventionRecord | null {
 
 export interface SafeImportReport {
   counts: Record<string, number>;
-  rejected: { challenges: number; packs: number; inventions: number; checkpoints: number };
+  /** Every record that was not imported, with the reason (app pre-check + persist's own validation). */
+  rejected: ImportRejection[];
 }
 
 /** Decode + validate a snapshot (throws on a malformed file); drops every record that fails. */
-export function sanitizeSnapshot(text: string): { snapshot: LabSnapshot; rejected: SafeImportReport['rejected'] } {
+export function sanitizeSnapshot(text: string): { snapshot: LabSnapshot; rejected: ImportRejection[] } {
   const snap = decodeSnapshot(text);
-  const rejected = { challenges: 0, packs: 0, inventions: 0, checkpoints: 0 };
+  const rejected: ImportRejection[] = [];
+  const drop = (store: ImportRejection['store'], id: unknown, reason: string) => rejected.push({ store, id: String(id ?? '?').slice(0, 200), reason });
   const challenges = snap.challenges.flatMap((c) => {
-    const spec = safeChallenge(c.spec);
-    if (!spec) { rejected.challenges++; return []; }
-    return [{ ...c, id: spec.id, spec }];
+    const v = validateChallenge(c.spec);
+    if (!v.ok || !v.spec) { drop('challenges', c.id, v.issues.find((x) => x.severity === 'error')?.message ?? 'invalid challenge'); return []; }
+    return [{ ...c, id: v.spec.id, spec: v.spec }];
   });
   const packs = snap.packs.flatMap((p) => {
     const v = validatePack(p.pack);
-    if (!v.pack) { rejected.packs++; return []; }
-    rejected.challenges += v.rejected.length;
+    if (!v.pack) { drop('packs', p.id, 'invalid challenge pack'); return []; }
+    for (const r of v.rejected) drop('packs', `${p.id}/${r.id ?? `#${r.index}`}`, 'invalid challenge inside the pack');
     return [{ ...p, pack: v.pack }];
   });
-  const inventions = snap.inventions.flatMap((r) => { const s = safeInvention(r); if (!s) rejected.inventions++; return s ? [s] : []; });
-  const checkpoints = snap.checkpoints.flatMap((c) => { const s = safeCheckpoint(c); if (!s) rejected.checkpoints++; return s ? [s] : []; });
+  const inventions = snap.inventions.flatMap((r) => { const s = safeInvention(r); if (!s) drop('inventions', r.id, 'invalid genome'); return s ? [s] : []; });
+  const checkpoints = snap.checkpoints.flatMap((c) => { const s = safeCheckpoint(c); if (!s) drop('checkpoints', c.id, 'invalid checkpoint'); return s ? [s] : []; });
   return { snapshot: { ...snap, challenges, packs, inventions, checkpoints }, rejected };
 }
 
-/** Import a backup file into the database after validating every record. */
+/** Import a backup file into the database after validating every record (persist re-validates too). */
 export async function importValidatedSnapshot(db: LabDb, text: string, mode: 'merge' | 'replace' = 'merge'): Promise<SafeImportReport> {
   const { snapshot, rejected } = sanitizeSnapshot(text);
-  const r = await db.importSnapshot(snapshot, { mode, acceptChallenge: (spec) => validateChallenge(spec).ok });
-  return { counts: r.counts, rejected: { ...rejected, challenges: rejected.challenges + r.rejectedChallenges.length } };
+  const r = await db.importSnapshot(snapshot, { mode });
+  const seen = new Set(rejected.map((x) => `${x.store}:${x.id}`));
+  return { counts: r.counts, rejected: [...rejected, ...r.rejected.filter((x) => !seen.has(`${x.store}:${x.id}`))] };
 }
 
-export function describeRejected(r: SafeImportReport['rejected']): string {
-  const parts = Object.entries(r).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`);
+export function countRejected(r: ImportRejection[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const x of r) out[x.store] = (out[x.store] ?? 0) + 1;
+  return out;
+}
+
+export function describeRejected(r: ImportRejection[]): string {
+  const parts = Object.entries(countRejected(r)).map(([k, n]) => `${n} ${k}`);
   return parts.length ? ` Skipped ${parts.join(', ')} that failed validation.` : '';
 }

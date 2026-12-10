@@ -5,7 +5,7 @@ import { Rng } from '@/core/rng';
 import { genomeOps } from '@/genome';
 import { genomeContextFor } from '@/runtime';
 import { encodeSnapshot, SNAPSHOT_FORMAT, type LabSnapshot } from '@/persist';
-import { safeChallenge, safeGenome, safeImageUrl, sanitizeSnapshot } from './state/safeImport';
+import { countRejected, safeChallenge, safeGenome, safeImageUrl, sanitizeSnapshot } from './state/safeImport';
 
 describe('safe import', () => {
   it('only allows inline raster thumbnails', () => {
@@ -38,7 +38,7 @@ describe('safe import', () => {
     expect(snapshot.challenges.map((c) => c.id)).toEqual(['custom-ok']);
     expect(snapshot.inventions.map((i) => i.id)).toEqual(['i1']);
     expect(snapshot.inventions[0]!.thumbnail).toBeUndefined();
-    expect(rejected.challenges).toBe(1);
-    expect(rejected.inventions).toBe(1);
+    expect(countRejected(rejected)).toMatchObject({ challenges: 1, inventions: 1 });
+    expect(rejected.every((r) => r.reason.length > 0)).toBe(true);
   });
 });
