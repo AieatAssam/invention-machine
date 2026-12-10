@@ -51,7 +51,7 @@ export const roboBalancePlatform = spec({
     envelope: { min: { x: -0.44, y: 1.02 }, max: { x: 0.44, y: 2.8 } },
     allowedParts: ALL_PARTS, allowedJoints: ALL_JOINTS, allowedControllers: ALL_CONTROLLERS,
     allowMotors: true, allowSensors: true, allowGears: true,
-    limits: { maxParts: 14, maxJoints: 20, maxMass: 50, maxMotors: 4, maxMotorTorque: 100, maxMotorSpeed: 10, maxPower: 1000 },
+    limits: { maxParts: 14, maxJoints: 20, maxMass: 50, maxMaterialArea: 0.3, maxMotors: 4, maxMotorTorque: 100, maxMotorSpeed: 10, maxPower: 1000 },
   },
   simulation: { duration: 18, timestep: 1 / 120, settleTime: 0.5 },
   events: [
