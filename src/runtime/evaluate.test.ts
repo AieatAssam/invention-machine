@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { BEHAVIOR_DIMS, DISQUALIFIED_FITNESS } from '../core';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { BEHAVIOR_DIMS, DISQUALIFIED_FITNESS, type ChallengeSpec, type Genome } from '../core';
+import { sprint } from '../challenges/seed';
+import { realRuntimeDeps } from './deps.real';
 import { evaluateGenome, evaluateGenomeSteps, withResolveCache } from './evaluate';
 import { createFakeDeps, fakeGenome, fakeSpec } from './testing/fakes';
 
@@ -205,6 +207,197 @@ describe('evaluateGenome', () => {
     expect(r.fitness).toBe(DISQUALIFIED_FITNESS);
     expect(r.fitnessWorst).toBe(DISQUALIFIED_FITNESS);
     expect(deps.counters.created).toBe(1);
+  });
+});
+
+/**
+ * Robust evaluation with per-variation failures. Faults are injected per variation index by handing the fake
+ * physics a genome in a failing mode (or tripping an integrity flag) for chosen variations only; the fake fitness
+ * per variation of x = 3 is 0, −0.5, −1 (see testing/fakes.ts).
+ */
+type Fault = 'energy-gain' | 'dq' | 'explode' | 'slow-clock';
+function faultyDeps(faults: Record<number, Fault>, clock?: { t: number }) {
+  const base = createFakeDeps();
+  const deps = {
+    ...base,
+    createSimulation: (s: Parameters<typeof base.createSimulation>[0], g: Parameters<typeof base.createSimulation>[1], o: Parameters<typeof base.createSimulation>[2]) => {
+      const fault = faults[o.variationIndex];
+      const mode = fault === 'dq' || fault === 'explode' ? fault : undefined;
+      const sim = base.createSimulation(s, mode ? { ...g, meta: { ...g.meta, mode } } : g, o);
+      const step = sim.step.bind(sim);
+      if (fault === 'energy-gain') {
+        sim.step = () => {
+          const ok = step();
+          if (sim.time > 0.2 && !sim.integrity.length) { sim.integrity.push('energy-gain'); return false; }
+          return ok;
+        };
+      } else if (fault === 'slow-clock') {
+        sim.step = () => { clock!.t += 50; return step(); };
+      }
+      return sim;
+    },
+  };
+  return deps;
+}
+
+describe("robust evaluation (variation 'all') with failing variations", () => {
+  it('(a) an integrity flag in a non-nominal variation keeps the result valid; that variation scores the floor', () => {
+    const deps = faultyDeps({ 1: 'energy-gain' });
+    const r = evaluateGenome(deps, spec, fakeGenome(3), { seed: 1, variation: 'all' });
+    expect(r.valid).toBe(true);
+    // completed variations: 0 → 0, 2 → −1; the failed variation counts as min(0, worst completed) = −1
+    expect(r.fitness).toBeCloseTo((0 - 1 - 1) / 3);
+    expect(r.score.fitness).toBeCloseTo(r.fitness);
+    expect(r.fitnessWorst).toBeCloseTo(-1);
+    expect(r.fitness).toBeGreaterThan(-2); // never the sentinel
+    expect(r.score.success).toBe(false);
+    expect(r.score.disqualified).toBeNull();
+    // which variation failed, and why
+    expect(r.integrity).toEqual(['energy-gain']);
+    expect(r.score.metrics['robust:variations']).toBe(3);
+    expect(r.score.metrics['robust:failed']).toBe(1);
+    expect(r.score.metrics['robust:failed:1:integrity:energy-gain']).toBe(1);
+  });
+
+  it('(a) simulates every variation and averages measurements over the completed ones only', () => {
+    const base = faultyDeps({ 1: 'energy-gain' });
+    const r = evaluateGenome(base, spec, fakeGenome(3), { seed: 1, variation: 'all' });
+    expect(base.counters.created).toBe(3);
+    expect(base.counters.disposed).toBe(3);
+    // raw objectives / behaviour / physical: completed variations 0 and 2 only
+    expect(r.score.objectives.v).toBeCloseTo(1);
+    expect(r.behavior[1]).toBeCloseTo(0.1);
+    expect(r.physical.energyUsed).toBeCloseTo(1);
+    // normalised objectives: a failed variation contributes the worst value (0)
+    expect(r.score.normalized.x).toBeCloseTo((0.5 + 0 + 0.5) / 3);
+  });
+
+  it('(b) a disqualified non-nominal variation scores the floor, never the DISQUALIFIED_FITNESS sentinel', () => {
+    const deps = faultyDeps({ 2: 'dq' });
+    const r = evaluateGenome(deps, spec, fakeGenome(3), { seed: 1, variation: 'all' });
+    expect(r.valid).toBe(true);
+    // completed: 0 → 0, 1 → −0.5; disqualified variation 2 counts as min(0, −0.5)
+    expect(r.fitness).toBeCloseTo((0 - 0.5 - 0.5) / 3);
+    expect(r.fitnessWorst).toBeCloseTo(-0.5);
+    expect(r.fitness).toBeGreaterThan(-2);
+    expect(r.fitnessWorst).toBeGreaterThan(-2);
+    expect(r.score.success).toBe(false);
+    expect(r.score.disqualified).toBeNull();
+    expect(r.integrity).toEqual([]);
+    expect(r.score.metrics['robust:failed']).toBe(1);
+    expect(r.score.metrics['robust:failed:2:fake-dq']).toBe(1);
+    expect(deps.counters.created).toBe(3);
+  });
+
+  it('several failed variations are all recorded', () => {
+    const deps = faultyDeps({ 1: 'dq', 2: 'explode' });
+    const r = evaluateGenome(deps, spec, fakeGenome(3), { seed: 1, variation: 'all' });
+    expect(r.valid).toBe(true);
+    expect(r.fitness).toBeCloseTo(0); // nominal 0, two failures at min(0, 0)
+    expect(r.fitnessWorst).toBeCloseTo(0);
+    expect(r.score.success).toBe(false);
+    expect(r.integrity).toEqual(['explosion']);
+    expect(r.score.metrics['robust:failed']).toBe(2);
+    expect(r.score.metrics['robust:failed:1:fake-dq']).toBe(1);
+    expect(r.score.metrics['robust:failed:2:integrity:explosion']).toBe(1);
+  });
+
+  it('an integrity failure of the NOMINAL variation makes the whole result invalid (and stops)', () => {
+    const deps = faultyDeps({ 0: 'energy-gain' });
+    const r = evaluateGenome(deps, spec, fakeGenome(3), { seed: 1, variation: 'all' });
+    expect(r.valid).toBe(false);
+    expect(r.fitness).toBe(DISQUALIFIED_FITNESS);
+    expect(r.fitnessWorst).toBe(DISQUALIFIED_FITNESS);
+    expect(r.integrity).toEqual(['energy-gain']);
+    expect(r.score.disqualified?.id).toBe('integrity:energy-gain');
+    expect(deps.counters.created).toBe(1);
+  });
+
+  it('a disqualified NOMINAL variation disqualifies the result like a single run (and stops)', () => {
+    const deps = faultyDeps({ 0: 'dq' });
+    const r = evaluateGenome(deps, spec, fakeGenome(3), { seed: 1, variation: 'all' });
+    const single = evaluateGenome(faultyDeps({ 0: 'dq' }), spec, fakeGenome(3), { seed: 1 });
+    expect(r.valid).toBe(single.valid);
+    expect(r.fitness).toBe(DISQUALIFIED_FITNESS);
+    expect(r.fitnessWorst).toBe(DISQUALIFIED_FITNESS);
+    expect(r.score.fitness).toBe(DISQUALIFIED_FITNESS);
+    expect(r.score.disqualified?.id).toBe('fake-dq');
+    expect(r.score.success).toBe(false);
+    expect(deps.counters.created).toBe(1);
+  });
+
+  it('a wall-clock timeout in any variation still invalidates the whole result (incomplete evaluation)', () => {
+    const clock = { t: 0 };
+    const deps = faultyDeps({ 1: 'slow-clock' }, clock);
+    const r = evaluateGenome(deps, spec, fakeGenome(3), { seed: 1, variation: 'all', maxWallMs: 500 }, { now: () => clock.t });
+    expect(r.valid).toBe(false);
+    expect(r.integrity).toContain('timeout');
+    expect(r.fitness).toBe(DISQUALIFIED_FITNESS);
+    expect(r.fitnessWorst).toBe(DISQUALIFIED_FITNESS);
+    expect(r.score.disqualified?.id).toBe('integrity:timeout');
+    expect(deps.counters.created).toBe(2);
+    expect(deps.counters.disposed).toBe(2);
+  });
+
+  it('without failures robust results carry the variation count and zero failures', () => {
+    const r = evaluateGenome(createFakeDeps(), spec, fakeGenome(3), { seed: 1, variation: 'all' });
+    expect(r.score.metrics['robust:variations']).toBe(3);
+    expect(r.score.metrics['robust:failed']).toBe(0);
+    const single = evaluateGenome(createFakeDeps(), spec, fakeGenome(3), { seed: 1 });
+    expect(Object.keys(single.score.metrics).some((k) => k.startsWith('robust:'))).toBe(false);
+  });
+});
+
+/** The same two cases end to end on the real physics + challenge stack (sprint track, gravity reversed in variation 1). */
+describe('robust evaluation on the real stack', () => {
+  beforeAll(async () => { await realRuntimeDeps.initPhysics(); });
+
+  // A plain 1 m × 0.4 m plate resting on the track; build frame is relative to the spawn (2.5, 1).
+  const plateGenome: Genome = {
+    formatVersion: 1, id: 'plate', parts: [
+      { id: 'p', kind: 'plate', x: 0, y: -0.7, angle: 0, width: 1, height: 0.4, density: 20, friction: 1, restitution: 0, layer: 0 } as Genome['parts'][number],
+    ], joints: [], gears: [], sensors: [], controllers: [], lineage: { parents: [], generation: 0, operator: 'manual' },
+  };
+  const upsideDown = (over: Partial<ChallengeSpec>): ChallengeSpec => ({
+    ...sprint,
+    simulation: { ...sprint.simulation, duration: 2 },
+    variations: { count: 2, params: [{ path: 'world.gravity.y', distribution: { type: 'choice', values: [60] } }] },
+    ...over,
+  });
+
+  it('(a) nominal valid, variation 1 trips the integrity monitor: valid, variation 1 scores 0', () => {
+    const s = upsideDown({ disqualify: [] }); // nothing stops the plate before it leaves the world
+    const nominal = evaluateGenome(realRuntimeDeps, s, plateGenome, { seed: 1 });
+    expect(nominal.valid).toBe(true);
+    expect(nominal.score.disqualified).toBeNull();
+    const v1 = evaluateGenome(realRuntimeDeps, s, plateGenome, { seed: 1, variation: 1 });
+    expect(v1.valid).toBe(false);
+    const r = evaluateGenome(realRuntimeDeps, s, plateGenome, { seed: 1, variation: 'all' });
+    expect(r.valid).toBe(true);
+    expect(r.fitness).toBeCloseTo(nominal.fitness / 2, 10);
+    expect(r.fitnessWorst).toBe(0);
+    expect(r.score.success).toBe(false);
+    expect(r.score.disqualified).toBeNull();
+    for (const f of v1.integrity) expect(r.integrity).toContain(f);
+    expect(r.score.metrics['robust:failed']).toBe(1);
+    expect(r.score.metrics[`robust:failed:1:integrity:${v1.integrity[0]}`]).toBe(1);
+  });
+
+  it('(b) nominal valid, variation 1 disqualified by the challenge: fitness is a mean of real scores, not −250000', () => {
+    const s = upsideDown({});
+    const nominal = evaluateGenome(realRuntimeDeps, s, plateGenome, { seed: 1 });
+    expect(nominal.valid).toBe(true);
+    expect(nominal.score.disqualified).toBeNull();
+    const v1 = evaluateGenome(realRuntimeDeps, s, plateGenome, { seed: 1, variation: 1 });
+    expect(v1.valid).toBe(true);
+    expect(v1.score.disqualified?.id).toBe('launched');
+    const r = evaluateGenome(realRuntimeDeps, s, plateGenome, { seed: 1, variation: 'all' });
+    expect(r.valid).toBe(true);
+    expect(r.fitness).toBeCloseTo(nominal.fitness / 2, 10);
+    expect(r.fitness).toBeGreaterThanOrEqual(0);
+    expect(r.fitnessWorst).toBe(0);
+    expect(r.score.disqualified).toBeNull();
+    expect(r.score.metrics['robust:failed:1:launched']).toBe(1);
   });
 });
 
