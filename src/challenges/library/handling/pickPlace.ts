@@ -23,7 +23,7 @@ export const pickPlace: ChallengeSpec = {
   title: 'Pick and Place',
   summary: 'Move a box from the pick-up table into the tray on the drop-off table and let go of it there.',
   description:
-    'A 3 kg box (0.3 m) sits on a pick-up table 1.4 m to the right of a pedestal. A tray on the drop-off table 1.4 m to ' +
+    'A 3 kg box (0.3 m) sits on a pick-up table 1.15 m to the right of a pedestal. A tray on the drop-off table 1.15 m to ' +
     'the left of the pedestal is the destination. Build a manipulator (it may anchor to the pedestal mount with pins, ' +
     'welds or sliders) that carries the box over and sets it down. The box counts as placed only while it is inside the ' +
     'tray zone, resting on the drop-off table, nearly still (< 0.1 m/s) and NOT touching the machine — the machine has to ' +
@@ -47,7 +47,7 @@ export const pickPlace: ChallengeSpec = {
     { id: 'pedestal', shape: { type: 'box', width: 0.4, height: 0.6 }, pose: { x: 0, y: 0.3, angle: 0 }, material: 'concrete' },
   ],
   objects: [
-    { id: 'pickup', label: 'Pick-up table', body: 'static', material: 'wood', shapes: [{ type: 'box', width: 0.8, height: 0.5 }], pose: { x: 1.4, y: 0.25, angle: 0 } },
+    { id: 'pickup', label: 'Pick-up table', body: 'static', material: 'wood', shapes: [{ type: 'box', width: 0.8, height: 0.5 }], pose: { x: 1.15, y: 0.25, angle: 0 } },
     {
       id: 'dropoff', label: 'Drop-off table with tray', body: 'static', material: 'wood',
       shapes: [
@@ -55,24 +55,24 @@ export const pickPlace: ChallengeSpec = {
         { type: 'box', width: 0.05, height: 0.15, offset: { x: -0.4, y: 0.325, angle: 0 } },
         { type: 'box', width: 0.05, height: 0.15, offset: { x: 0.4, y: 0.325, angle: 0 } },
       ],
-      pose: { x: -1.4, y: 0.25, angle: 0 },
+      pose: { x: -1.15, y: 0.25, angle: 0 },
     },
     {
       id: 'box', label: 'Box (3 kg)', body: 'dynamic', material: 'cargo', mass: 3,
-      shapes: [{ type: 'box', width: 0.3, height: 0.3 }], pose: { x: 1.4, y: 0.65, angle: 0 }, tags: ['cargo'],
+      shapes: [{ type: 'box', width: 0.3, height: 0.3 }], pose: { x: 1.15, y: 0.65, angle: 0 }, tags: ['cargo'],
     },
   ],
   joints: [],
   regions: [
-    { id: 'tray', label: 'Tray', role: 'target', shape: { type: 'box', width: 0.75, height: 0.35 }, pose: { x: -1.4, y: 0.68, angle: 0 } },
-    { id: 'pick', label: 'Pick-up spot', role: 'start', shape: { type: 'box', width: 0.8, height: 0.4 }, pose: { x: 1.4, y: 0.7, angle: 0 } },
+    { id: 'tray', label: 'Tray', role: 'target', shape: { type: 'box', width: 0.75, height: 0.35 }, pose: { x: -1.15, y: 0.68, angle: 0 } },
+    { id: 'pick', label: 'Pick-up spot', role: 'start', shape: { type: 'box', width: 0.8, height: 0.4 }, pose: { x: 1.15, y: 0.7, angle: 0 } },
   ],
   mounts: [
     { id: 'base', label: 'Pedestal mount', on: 'ground', position: { x: 0, y: 0.6 }, allowedJoints: ['revolute', 'weld', 'prismatic'], capacity: 2 },
   ],
   build: {
     spawn: { x: 0, y: 1.2, angle: 0 },
-    envelope: { min: { x: -0.85, y: 0.6 }, max: { x: 0.85, y: 2.4 } },
+    envelope: { min: { x: -0.65, y: 0.6 }, max: { x: 0.65, y: 2.4 } },
     allowedParts: ALL_PARTS,
     allowedJoints: ALL_JOINTS,
     allowedControllers: ALL_CONTROLLERS,
@@ -98,8 +98,9 @@ export const pickPlace: ChallengeSpec = {
     peakY: { label: 'Peak box height', unit: 'm', expr: { op: 'maxOver', args: [{ op: 'posY', ref: obj('box') }] } },
   },
   objectives: [
-    { id: 'proximity', label: 'Box ends near the tray', unit: 'm', goal: 'minimize', weight: 2, expr: distTo('box', 'tray'), normalize: { worst: 2.6, best: 0 } },
+    { id: 'proximity', label: 'Box ends near the tray', unit: 'm', goal: 'minimize', weight: 2, expr: distTo('box', 'tray'), normalize: { worst: 2.1, best: 0 } },
     { id: 'placed', label: 'Time placed and released', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [placed] }, normalize: { worst: 0, best: 8 } },
+    { id: 'lift', label: 'Peak box height (shaping)', unit: 'm', goal: 'maximize', weight: 0.5, expr: { op: 'maxOver', args: [{ op: 'min', args: [{ op: 'posY', ref: obj('box') }, 1.3] }] }, normalize: { worst: 0.65, best: 1.3 } },
   ],
   success: { op: 'heldFor', seconds: 2, args: [placed] },
   penalties: [
