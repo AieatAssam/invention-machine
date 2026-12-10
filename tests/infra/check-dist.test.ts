@@ -3,9 +3,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 // @ts-ignore — plain ESM script without type declarations
-import { auditDist, auditDocument, findDynamicCode, findThirdPartyUrls, findAbsoluteAssetRefs } from '../../scripts/check-dist.mjs';
+import { auditDist, auditDocument, auditHtmlCsp, findDynamicCode, findThirdPartyUrls, findAbsoluteAssetRefs } from '../../scripts/check-dist.mjs';
 
 let dir: string;
 const put = (rel: string, content: string) => {
@@ -13,7 +14,9 @@ const put = (rel: string, content: string) => {
   mkdirSync(join(p, '..'), { recursive: true });
   writeFileSync(p, content);
 };
-const goodIndex = '<!doctype html><html><head><link rel="manifest" href="./manifest.webmanifest"><script type="module" src="./assets/index-abc123.js"></script></head><body></body></html>';
+// The real index.html carries this meta CSP (rule 7 requires exactly one, without inline allowances).
+const CSP_META = `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; object-src 'none'" />`;
+const goodIndex = '<!doctype html><html><head>' + CSP_META + '<link rel="manifest" href="./manifest.webmanifest"><script type="module" src="./assets/index-abc123.js"></script></head><body></body></html>';
 const sw = (files: string[]) => `const PRECACHE = ${JSON.stringify(files)};\nconst VERSION = 'x';\n`;
 
 beforeEach(() => {
@@ -159,6 +162,42 @@ describe('check-dist', () => {
       expect(r.errors).toContain('[sw] on-demand list names missing file assets/gone-abcdef12.js');
       expect(r.errors).toContain('[sw] assets/index-abc123.js is both precached and on-demand');
       expect(r.errors).toContain("[sw] icon.svg is not in the precache manifest (won't work offline)");
+    });
+  });
+
+  describe('HTML CSP (rule 7)', () => {
+    const sha = (body: string) => `'sha256-${createHash('sha256').update(body, 'utf8').digest('base64')}'`;
+    const page = (csp: string | null, body = '') =>
+      `<!doctype html><html><head>${csp === null ? '' : `<meta http-equiv="Content-Security-Policy" content="${csp}">`}</head><body>${body}</body></html>`;
+
+    it('accepts the shipped policy shape and hash-listed inline blocks', () => {
+      expect(auditHtmlCsp('index.html', goodIndex)).toEqual([]);
+      const js = 'location.replace("./")';
+      const css = 'body{color:red}';
+      const html = page(`default-src 'none'; script-src ${sha(js)}; style-src ${sha(css)}`, `<script>${js}</script><style>${css}</style>`);
+      expect(auditHtmlCsp('404.html', html)).toEqual([]);
+    });
+
+    it('requires exactly one CSP meta', () => {
+      expect(auditHtmlCsp('a.html', page(null))).toEqual(['[csp] a.html: expected exactly one Content-Security-Policy <meta>, found 0']);
+      expect(auditHtmlCsp('a.html', page("default-src 'self'") + page("default-src 'self'"))[0]).toMatch(/found 2/);
+    });
+
+    it("rejects 'unsafe-inline' / 'unsafe-eval' and inline blocks that are not hash-listed", () => {
+      const errs = auditHtmlCsp('a.html', page("script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'", '<script>alert(1)</script><style>p{}</style>'));
+      expect(errs.some((e: string) => e.includes("script-src allows 'unsafe-inline'/'unsafe-eval'"))).toBe(true);
+      expect(errs.some((e: string) => e.includes("style-src allows 'unsafe-inline'"))).toBe(true);
+      expect(errs.some((e: string) => e.includes('inline <script> hash'))).toBe(true);
+      expect(errs.some((e: string) => e.includes('inline <style> hash'))).toBe(true);
+    });
+
+    it('fails the whole audit when index.html loses its CSP', () => {
+      put('index.html', goodIndex.replace(CSP_META, ''));
+      put('assets/index-abc123.js', 'ok()');
+      put('sw.js', sw(['index.html', 'assets/index-abc123.js']));
+      const r = auditDist(dir);
+      expect(r.ok).toBe(false);
+      expect(r.errors).toContain('[csp] index.html: expected exactly one Content-Security-Policy <meta>, found 0');
     });
   });
 });

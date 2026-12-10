@@ -3,7 +3,7 @@
  * See docs/EVOLUTION.md §Regression test and §F (after tuning, 2026-12-10).
  *
  * Challenge: crate-lift (seed challenge, handling), GA with the default
- * configuration except population 32 and speciation off (configuration B of
+ * configuration (population 32, speciation off = configuration B of
  * docs/EVOLUTION.md §F, validated there on 8 seeds), seeds 1–4, equal evaluation budgets of 96 scored by
  * best-so-far at ≤ 96 evaluations (GA: 88 counted, random search: 96).
  *

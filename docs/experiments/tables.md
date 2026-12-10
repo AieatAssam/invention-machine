@@ -137,6 +137,102 @@ Significant pairwise differences (Mann–Whitney U, Holm over all pairs, α = 0.
 
 Final best per seed: GA [0.691, 0.900, 0.197, 0.273, 0.301, 0.119, 0.517, 0.455]; Random [0.425, 0.891, 0.449, 0.309, 0.347, 0.491, 0.889, 0.434]
 
+# tuned-sprint.json
+
+Command: `npx tsx scripts/experiments/compare.ts --challenges sprint --algorithms ga,random --seeds 8 --pop 32 --budget 960 --out docs/experiments/tuned-sprint.json`
+
+## tuned-sprint-sprint
+
+Budget 960 evaluations, population 32.
+
+| algorithm | seeds | gen-0 best (mean) | final best mean ± std | median | min–max | Δ vs gen 0 (mean ± std) | runs improved | success rate | vs random: p (Holm) | A12 vs random |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GA | 8 | 0.284 | 0.850 ± 0.164 | 0.871 | 0.499–1.000 | 0.566 ± 0.257 | 8/8 | 100% | 0.431 (0.431) | 0.63 |
+| Random | 8 | 0.284 | 0.833 ± 0.087 | 0.889 | 0.661–0.893 | 0.549 ± 0.256 | 7/8 | 100% | — | — |
+
+| algorithm | behav. diversity (mean pairwise, per generation) | behaviour-grid coverage after budget | distinct topologies per generation (fraction) | valid fraction | distinct champion topologies | champions ∉ gen-0 topologies | champion parts / joints / motors / loops |
+|---|---|---|---|---|---|---|---|
+| GA | 0.495 | 16.2% | 0.701 | 0.890 | 8/8 | 8/8 | 8.25 / 8.5 / 2.125 / 1.25 |
+| Random | 0.562 | 15.6% | 0.982 | 0.766 | 6/8 | 7/8 | 5.375 / 4.875 / 2.125 / 0.5 |
+
+Significant pairwise differences (Mann–Whitney U, Holm over all pairs, α = 0.05):
+
+- none
+
+Final best per seed: GA [0.833, 1.000, 0.997, 0.902, 0.499, 0.770, 0.840, 0.960]; Random [0.890, 0.891, 0.889, 0.767, 0.784, 0.661, 0.889, 0.893]
+
+# tuned-crate-lift.json
+
+Command: `npx tsx scripts/experiments/compare.ts --challenges crate-lift --algorithms ga,random --seeds 8 --pop 32 --budget 640 --out docs/experiments/tuned-crate-lift.json`
+
+## tuned-crate-lift-crate-lift
+
+Budget 640 evaluations, population 32.
+
+| algorithm | seeds | gen-0 best (mean) | final best mean ± std | median | min–max | Δ vs gen 0 (mean ± std) | runs improved | success rate | vs random: p (Holm) | A12 vs random |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GA | 8 | 0.109 | 0.319 ± 0.244 | 0.239 | 0.180–0.914 | 0.210 ± 0.244 | 8/8 | 13% | 0.002 (0.002) | 0.94 |
+| Random | 8 | 0.109 | 0.179 ± 0.016 | 0.177 | 0.154–0.213 | 0.070 ± 0.027 | 8/8 | 0% | — | — |
+
+| algorithm | behav. diversity (mean pairwise, per generation) | behaviour-grid coverage after budget | distinct topologies per generation (fraction) | valid fraction | distinct champion topologies | champions ∉ gen-0 topologies | champion parts / joints / motors / loops |
+|---|---|---|---|---|---|---|---|
+| GA | 0.458 | 24.8% | 0.734 | 0.864 | 8/8 | 8/8 | 6.375 / 5.75 / 2.375 / 0.25 |
+| Random | 0.639 | 28.9% | 0.982 | 0.735 | 8/8 | 7/8 | 6.25 / 6.125 / 2 / 0.375 |
+
+Significant pairwise differences (Mann–Whitney U, Holm over all pairs, α = 0.05):
+
+- GA > Random (p_Holm = 0.002, A12 = 0.94)
+
+Final best per seed: GA [0.235, 0.190, 0.281, 0.308, 0.180, 0.205, 0.914, 0.242]; Random [0.213, 0.184, 0.176, 0.178, 0.176, 0.154, 0.180, 0.175]
+
+# tuned-sort-mass.json
+
+Command: `npx tsx scripts/experiments/compare.ts --challenges handling-sort-mass --algorithms ga,random --seeds 8 --pop 32 --budget 640 --out docs/experiments/tuned-sort-mass.json`
+
+## tuned-sort-mass-handling-sort-mass
+
+Budget 640 evaluations, population 32.
+
+| algorithm | seeds | gen-0 best (mean) | final best mean ± std | median | min–max | Δ vs gen 0 (mean ± std) | runs improved | success rate | vs random: p (Holm) | A12 vs random |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GA | 8 | 0.154 | 0.477 ± 0.084 | 0.515 | 0.296–0.536 | 0.323 ± 0.144 | 8/8 | 0% | 0.015 (0.015) | 0.86 |
+| Random | 8 | 0.154 | 0.323 ± 0.112 | 0.289 | 0.154–0.534 | 0.170 ± 0.161 | 7/8 | 0% | — | — |
+
+| algorithm | behav. diversity (mean pairwise, per generation) | behaviour-grid coverage after budget | distinct topologies per generation (fraction) | valid fraction | distinct champion topologies | champions ∉ gen-0 topologies | champion parts / joints / motors / loops |
+|---|---|---|---|---|---|---|---|
+| GA | 0.496 | 14.6% | 0.743 | 0.940 | 8/8 | 7/8 | 7.25 / 7.875 / 0 / 0.75 |
+| Random | 0.713 | 20.0% | 0.985 | 0.912 | 8/8 | 7/8 | 6.625 / 7.125 / 0 / 0.625 |
+
+Significant pairwise differences (Mann–Whitney U, Holm over all pairs, α = 0.05):
+
+- GA > Random (p_Holm = 0.015, A12 = 0.86)
+
+Final best per seed: GA [0.404, 0.519, 0.296, 0.506, 0.511, 0.536, 0.524, 0.520]; Random [0.290, 0.154, 0.278, 0.388, 0.534, 0.385, 0.288, 0.268]
+
+# tuned-stairs.json
+
+Command: `npx tsx scripts/experiments/compare.ts --challenges loco-stairs --algorithms ga,random --seeds 8 --pop 32 --budget 640 --out docs/experiments/tuned-stairs.json`
+
+## tuned-stairs-loco-stairs
+
+Budget 640 evaluations, population 32.
+
+| algorithm | seeds | gen-0 best (mean) | final best mean ± std | median | min–max | Δ vs gen 0 (mean ± std) | runs improved | success rate | vs random: p (Holm) | A12 vs random |
+|---|---|---|---|---|---|---|---|---|---|---|
+| GA | 8 | 0.044 | 0.265 ± 0.343 | 0.093 | 0.057–0.892 | 0.222 ± 0.344 | 8/8 | 13% | 0.038 (0.038) | 0.81 |
+| Random | 8 | 0.044 | 0.066 ± 0.024 | 0.057 | 0.052–0.122 | 0.023 ± 0.024 | 8/8 | 0% | — | — |
+
+| algorithm | behav. diversity (mean pairwise, per generation) | behaviour-grid coverage after budget | distinct topologies per generation (fraction) | valid fraction | distinct champion topologies | champions ∉ gen-0 topologies | champion parts / joints / motors / loops |
+|---|---|---|---|---|---|---|---|
+| GA | 0.441 | 12.2% | 0.707 | 0.938 | 8/8 | 8/8 | 6.125 / 5.75 / 2.375 / 0.5 |
+| Random | 0.586 | 13.4% | 0.982 | 0.815 | 6/8 | 8/8 | 3.875 / 2.875 / 1.5 / 0 |
+
+Significant pairwise differences (Mann–Whitney U, Holm over all pairs, α = 0.05):
+
+- GA > Random (p_Holm = 0.038, A12 = 0.81)
+
+Final best per seed: GA [0.109, 0.892, 0.057, 0.742, 0.117, 0.077, 0.071, 0.059]; Random [0.060, 0.053, 0.122, 0.052, 0.056, 0.056, 0.073, 0.058]
+
 ## Topology evolution (all algorithms except random)
 
 Part-kind and joint-kind shares among evaluated GA offspring, generation 0 vs final generation (pooled over seeds):

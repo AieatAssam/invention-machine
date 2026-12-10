@@ -9,7 +9,7 @@ const beam = (id: string, x: number, y: number) => ({ id, kind: 'beam' as const,
 const joint = (id: string, kind: 'revolute' | 'weld' | 'distance', a: string, b: string): JointGene => {
   const base = { id, a: { part: a }, b: { part: b }, anchorA: { x: 0.5, y: 0 }, anchorB: { x: -0.5, y: 0 } };
   if (kind === 'revolute') return { ...base, kind, limits: null, motor: null };
-  if (kind === 'distance') return { ...base, kind, rope: false };
+  if (kind === 'distance') return { ...base, kind, rope: false } as JointGene;
   return { ...base, kind };
 };
 const noMounts = new Map<string, MountSpec>();

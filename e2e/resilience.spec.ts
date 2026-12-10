@@ -22,8 +22,10 @@ test('the crafted backup imports and the Gallery renders it — also after a rel
   await expect(card.locator('.gal__stats')).toContainText('Parts');
   await page.reload();
   await expect(page.locator('li.gal')).toHaveCount(1, { timeout: 20_000 });
-  // the navigation is still there (the tree was not unmounted)
-  await expect(page.getByRole('navigation', { name: 'Main' }).first()).toBeAttached();
+  // the app shell is still there (the tree was not unmounted): the navigation on desktop, its
+  // drawer button on mobile, plus the screen's own heading
+  await expect(page.getByRole('navigation', { name: 'Main' }).or(page.getByRole('button', { name: 'Open navigation' })).first()).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Gallery', level: 1 })).toBeVisible();
   expect(issues.pageErrors).toEqual([]);
   expectClean(issues);
 });

@@ -9,7 +9,7 @@ import { openLabDb, type LabDb } from '@/persist';
 import { createMockServices } from '@/app/services/mockServices';
 import { setDbForTests } from '@/app/state/persistence';
 import { useLab } from '@/app/state/labStore';
-import { findChallenge, isBuiltInId, loadLibrary, saveCustomChallenge, sendToLab, withoutBuiltInId } from './services';
+import { ensureChallenge, findChallenge, isBuiltInId, loadLibrary, saveCustomChallenge, sendToLab, withoutBuiltInId } from './services';
 
 const builtIn = ALL_CHALLENGES[0];
 const mine = (id: string): ChallengeSpec => ({ ...createBlankChallenge(), id, title: `Mine ${id}` });
@@ -70,6 +70,32 @@ describe('saving (L1 follow-ups)', () => {
     const invalid = await saveCustomChallenge(services, { ...mine('broken'), world: 5 } as unknown as ChallengeSpec);
     expect(invalid.ok).toBe(false);
     expect(invalidateChallenge).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ensureChallenge', () => {
+  // The real engine's registerChallenge refuses built-in ids, exactly like this stub.
+  const engine = () => {
+    const registerChallenge = vi.fn(async (spec: ChallengeSpec) => {
+      if (isBuiltInId(spec.id)) throw new Error('built-in id');
+      return { ok: true, issues: [] as string[] };
+    });
+    return { services: { ...createMockServices(), kind: 'engine' as const, registerChallenge }, registerChallenge };
+  };
+
+  it('an unmodified built-in challenge is ready without registering (Workshop test runs)', async () => {
+    const { services, registerChallenge } = engine();
+    expect(await ensureChallenge(services, builtIn)).toEqual({ ok: true });
+    expect(registerChallenge).not.toHaveBeenCalled();
+  });
+
+  it('a modified built-in is refused with a clear reason; a custom draft is registered', async () => {
+    const { services, registerChallenge } = engine();
+    const edited = await ensureChallenge(services, { ...builtIn, title: 'Edited' });
+    expect(edited.ok).toBe(false);
+    expect(!edited.ok && edited.reason).toMatch(/built-in challenge/);
+    expect(await ensureChallenge(services, mine('draft-1'))).toEqual({ ok: true });
+    expect(registerChallenge).toHaveBeenCalledTimes(1);
   });
 });
 

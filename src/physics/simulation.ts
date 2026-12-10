@@ -283,10 +283,7 @@ export class PhysicsSimulation implements Simulation {
 
     this.world = new R.World({ x: this.gx, y: this.gy });
     this.world.timestep = this.dt;
-    this.world.numSolverIterations = Number(process.env.DBG_ITER ?? K.SOLVER_ITERATIONS);
-    if (process.env.DBG_PRED) this.world.integrationParameters.normalizedPredictionDistance = Number(process.env.DBG_PRED);
-    if (process.env.DBG_CNF) this.world.integrationParameters.contact_natural_frequency = Number(process.env.DBG_CNF);
-    if (process.env.DBG_PGS) this.world.integrationParameters.numInternalPgsIterations = Number(process.env.DBG_PGS);
+    this.world.numSolverIterations = K.SOLVER_ITERATIONS;
     this.anchorBody = this.world.createRigidBody(R.RigidBodyDesc.fixed());
 
     try {
@@ -383,7 +380,7 @@ export class PhysicsSimulation implements Simulation {
     if (!this.gearsSolved) this.applyGears();
     this.trackMotors();
     this.flushImpulses();
-    if (!process.env.DBG_NOPRED) this.updatePrediction();
+    this.updatePrediction();
 
     this.world.step();
     this.stepIndex++;
@@ -1004,8 +1001,7 @@ export class PhysicsSimulation implements Simulation {
     const spawn: Pose = { x: num(this.spec.build?.spawn?.x), y: num(this.spec.build?.spawn?.y), angle: num(this.spec.build?.spawn?.angle) };
     const wp = composePose(spawn, { x: p.x, y: p.y, angle: p.angle });
     const desc = R.RigidBodyDesc.dynamic().setTranslation(wp.x, wp.y).setRotation(wp.angle).setCanSleep(false);
-    if (geo.minDim < K.CCD_MIN_DIM && !process.env.DBG_NOCCD) desc.setCcdEnabled(true);
-    if (process.env.DBG_SOFT) desc.setSoftCcdPrediction(Number(process.env.DBG_SOFT));
+    if (geo.minDim < K.CCD_MIN_DIM) desc.setCcdEnabled(true);
     const rb = this.world.createRigidBody(desc);
     const rec: BodyRec = {
       id: p.id, source: 'machine', rb, colliders: [], type: 'dynamic', alive: true,
@@ -1946,7 +1942,7 @@ export class PhysicsSimulation implements Simulation {
       const sw = (v + w * r.br) * dt;
       if (!(sw <= s1)) { s2 = s1; s1 = sw; } else if (sw > s2) s2 = sw;
     }
-    const d = clamp(Number(process.env.DBG_SAF ?? K.PREDICTION_SAFETY) * (process.env.DBG_S1 ? s1 : s1 + s2), K.PREDICTION_MIN, K.PREDICTION_MAX);
+    const d = clamp(K.PREDICTION_SAFETY * (s1 + s2), K.PREDICTION_MIN, K.PREDICTION_MAX);
     const d1 = finite(d) ? d : K.PREDICTION_MAX;
     if (d1 !== this.predDist) { this.predDist = d1; this.world.integrationParameters.normalizedPredictionDistance = d1; }
   }

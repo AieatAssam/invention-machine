@@ -31,15 +31,18 @@ export type EnsureResult = { ok: true; note?: string } | { ok: false; reason: st
  * the engine implements the optional `registerChallenge(spec)` extension.
  */
 export async function ensureChallenge(services: LabServices, spec: ChallengeSpec): Promise<EnsureResult> {
+  // Built-in ids first: the engine always runs the built-in for such an id (and refuses to register
+  // a draft under one), so an unmodified built-in needs nothing and a modified one needs a new id.
+  const builtIn = ALL_CHALLENGES.find((c) => c.id === spec.id);
+  if (builtIn) {
+    if (JSON.stringify(builtIn) === JSON.stringify(spec)) return { ok: true };
+    return { ok: false, reason: `“${spec.id}” is the id of a built-in challenge, so the engine would run the original. Give your version a new id (Brief tab) to test it.` };
+  }
   const v = validateChallenge(spec);
   if (!v.ok) return { ok: false, reason: 'Fix the validation errors first — only valid challenges can be simulated.' };
   const reg = services as LabServices & ChallengeRegistry;
   if (typeof reg.registerChallenge === 'function') {
     try { await reg.registerChallenge(v.spec!); return { ok: true }; } catch (e) { return { ok: false, reason: e instanceof Error ? e.message : String(e) }; }
-  }
-  const builtIn = ALL_CHALLENGES.find((c) => c.id === spec.id);
-  if (builtIn && JSON.stringify(builtIn) !== JSON.stringify(spec)) {
-    return { ok: false, reason: `“${spec.id}” is the id of a built-in challenge, so the engine would run the original. Give your version a new id (Brief tab) to test it.` };
   }
   // refresh the engine's view of saved challenges, then compare
   await services.listChallenges().catch(() => []);
