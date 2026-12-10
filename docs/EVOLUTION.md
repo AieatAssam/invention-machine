@@ -162,7 +162,7 @@ evaluated genome (fitness, behaviour, structural signature, lineage operator).
 |---|---|---|
 | `experiments/main.runs.jsonl`, `main.json` | A + B + C: six algorithms × three seed challenges | `npx tsx scripts/experiments/compare.ts --challenges sprint,crate-lift,gap-bridge --algorithms ga,es,novelty,map-elites,nsga2,random --seeds 5 --seeds-by ga=8,random=8 --generations 12 --pop 16 --out docs/experiments/main.json --jobs 2` |
 | `experiments/long.runs.jsonl`, `long.json` | A′: GA / ES / random on *sprint* with a 2.4× larger budget | `npx tsx scripts/experiments/compare.ts --challenges sprint --algorithms ga,es,random --seeds 8 --generations 24 --pop 20 --out docs/experiments/long.json --jobs 2` |
-| `experiments/ablation-ga-nospeciation.*` | GA without speciation (random rows copied from `main.runs.jsonl`, identical by determinism) | `npx tsx scripts/experiments/compare.ts --challenges sprint --algorithms ga,random --seeds 8 --generations 12 --pop 16 --config '{"speciation":false}' --out docs/experiments/ablation-ga-nospeciation.json --jobs 2` |
+| `experiments/ablation-ga-nospeciation.*` | GA without speciation (random rows copied from `main.runs.jsonl`: random search does not read the GA config, and runs are deterministic — §D) | `npx tsx scripts/experiments/compare.ts --challenges sprint --algorithms ga,random --seeds 8 --generations 12 --pop 16 --config '{"speciation":false}' --out docs/experiments/ablation-ga-nospeciation.json --jobs 2` |
 | `experiments/robust.*`, `robustness.json` | E | see §E |
 | `experiments/repro.json` | D | `npx tsx scripts/experiments/repro.ts` |
 | `experiments/bench.json` | throughput | `npm run bench` |
@@ -387,7 +387,9 @@ from every generation-0 topology of their own run. Every per-seed signature
 and lineage is listed in [`tables.md`](experiments/tables.md).
 
 Example champions (engineering drawings exported with `genomeToSvg`; JSON
-genomes alongside):
+genomes alongside). "Champion" = best valid genome evaluated in the run; it can
+come from the last batch that crosses the budget, so its fitness can exceed the
+run's at-budget score (e.g. sprint GA seed 5: 0.475 vs 0.356).
 
 - *sprint*, GA seed 2, fitness 0.896 — a welded three-beam triangular frame on
   one motor-driven wheel, with **two cams welded to the frame added by
@@ -413,13 +415,107 @@ plain parts/joints at creation), so the share of structure that came from
 be reconstructed; only `addModule` births (653, 11.6 % improvement rate) are
 identifiable.
 
-D_PLACEHOLDER
+### D. Reproducibility
 
-E_PLACEHOLDER
+`npx tsx scripts/experiments/repro.ts` → [`experiments/repro.json`](experiments/repro.json):
 
-THROUGHPUT_PLACEHOLDER
+| check | result |
+|---|---|
+| sprint, GA, seed 11, pop 12, 84 evaluations — run twice in one process | identical curve; identical FNV hash over the float64 bits of all 84 fitness values and 8 behaviour values each (`f9bce7ab`) |
+| the same run in a fresh child process (new Rapier WASM instance) | identical (`f9bce7ab`) |
+| crate-lift, MAP-Elites, seed 5, pop 12, 60 evaluations — same three checks | identical (`cda795fe`) |
+| control: seed + 1 | different hash (the check is not vacuous) |
+| 24 random sprint genomes evaluated sequentially on one thread vs. split over 2 `worker_threads` (separate WASM instances) in reversed, interleaved order | 0 mismatches in the bit patterns of fitness, 8 behaviour values and energyUsed |
 
-TEST_PLACEHOLDER
+Further evidence inside the main study: for a given seed all six algorithms
+report bit-identical generation-0 best fitness although they ran in different
+shard processes. Test (d) of `tests/experiments/improvement.test.ts`
+re-checks run-level determinism on every test run.
+
+Platform limits (see also [PHYSICS.md §7](PHYSICS.md#7-determinism)): determinism
+is guaranteed for one build in one JS/WASM runtime. All checks above ran on
+Node 22.23 (V8), Linux x64. Cross-browser bit-equality was **not** tested;
+JS `Math.sin/exp` used in controllers and drag are not required to be correctly
+rounded and may differ in the last bit between engines, which chaotic
+mechanisms amplify. Worker count does not matter because every evaluation
+builds a fresh world and all randomness derives from (seed, genome order).
+
+### E. Robustness
+
+Champions evolved on nominal conditions (main study, GA, 8 seeds) vs champions
+evolved with robust evaluation (`variation: 'all'`: mean over the nominal world
+and 3 randomised worlds per candidate; GA, seeds 1–5, same 208-evaluation budget,
+i.e. 4× the simulation time). Every champion is re-evaluated on **15 held-out
+conditions**: variation indices 1–3 under 5 evaluation seeds never used in
+training. Sprint's variations are ground friction U(0.5, 1.1) and gravity
+N(−9.81, 0.3). Disqualified conditions count as fitness 0.
+
+```
+npx tsx scripts/experiments/compare.ts --challenges sprint --algorithms ga --seeds 5 --generations 12 --pop 16 --robust --out docs/experiments/robust.json --jobs 2
+npx tsx scripts/experiments/robustness.ts --nominal docs/experiments/main.runs.jsonl --robust docs/experiments/robust.runs.jsonl --challenges sprint --algorithm ga --heldout 5 --out docs/experiments/robustness.json
+```
+
+| training | n | nominal fitness | held-out mean ± std | held-out worst (mean) | generalisation gap (nominal − held-out) | disqualified held-out conditions |
+|---|---|---|---|---|---|---|
+| nominal | 8 | 0.379 | 0.367 ± 0.275 | 0.343 | 0.012 ± 0.027 | 0 / 120 |
+| robust (`variation: 'all'`) | 5 | 0.512 | 0.498 ± 0.309 | 0.407 | 0.014 ± 0.031 | 2 / 75 |
+
+![robustness](experiments/fig-robust-sprint.svg)
+
+Findings: on sprint the generalisation gap is **small for both** (≈ 1–3 % of
+fitness; largest single gap 0.077, nominal seed 8, whose held-out mean fell from
+0.127 to 0.049). Robust training did **not** measurably reduce it (gap p = 0.94,
+A12 = 0.48), and one robust-trained champion (seed 5) was disqualified in 2 of
+its 15 held-out conditions although it was valid on all 4 training conditions —
+three random training worlds per candidate are not enough to cover the
+variation distribution. Robust-trained champions scored higher on held-out
+conditions on average (0.498 vs 0.367, A12 = 0.65, p = 0.44, different seed
+sets), which is within noise. Sprint's variations are mild; challenges with
+stronger variation (cargo mass/position in crate-lift and gap-bridge) were not
+tested for lack of compute, so the benefit of robust evaluation remains
+**unproven** here.
+
+### Throughput
+
+`npm run bench` → [`experiments/bench.json`](experiments/bench.json); one
+thread, 16 seeded random genomes per challenge (mean 5.1 parts), full
+evaluation (resolve + build + simulate + objectives), measured at load average
+≈ 11.5 on a shared 4-core Xeon @ 2.1 GHz VM (absolute numbers on an idle
+machine are higher; the physics module's own notes report ~25 k steps/s for its
+6-part car when unloaded, this run measured 6 256 steps/s for that scene):
+
+| challenge | timestep | simulated time | steps/s | evaluations/s | ms per evaluation |
+|---|---|---|---|---|---|
+| sprint | 1/60 s | 21 s | 15 278 | 16.0 | 62.6 |
+| crate-lift | 1/60 s | 26 s | 10 835 | 9.1 | 109.9 |
+| gap-bridge | 1/120 s | 21.5 s | 22 981 | 17.6 | 56.9 |
+
+Evolved machines are larger than random ones (crate-lift GA populations reach
+≈ 8–9 parts) and evaluate correspondingly slower; robust evaluation multiplies
+the cost by `variations.count`. In the browser each worker runs its own Rapier
+instance, so throughput scales with the worker count up to the core count.
+
+### Regression test
+
+`tests/experiments/improvement.test.ts` (vitest, real physics, sprint, seeds
+1–4, population 10, 60 evaluations per run):
+
+- (a) GA best-ever after the budget > generation-0 best for every seed — passes
+  (the margins are small at this budget, e.g. 0.1105 → 0.1108).
+- (b) **GA mean > random mean at equal evaluations could not be made true at
+  any budget we could afford** (measured GA 0.311 vs random 0.448 at 60
+  evaluations; GA 0.447 / ES 0.447 vs random 0.515 at 112 evaluations, seeds
+  1–4; and the A/A′ results above). The test therefore pins the *known negative
+  result* with `it.fails`: it passes while GA ≤ random and will fail — prompting
+  a documentation update — if GA starts beating random search here.
+- (c) champion topology differs from all its generation-0 ancestors in ≥ 1 seed — passes (seed 2).
+- (d) identical seeds → identical curve, evaluation hash and champion — passes.
+- The test also checks that GA and random start from the same generation 0 and
+  use ≥ the same number of evaluations.
+
+Stability: run 3 times (`npx vitest run tests/experiments`), all passed with
+identical outcomes (the stack is deterministic); durations 56 s, 101 s (while a
+second experiment process ran) and 46 s at load average ≈ 11.
 
 ### Defects and tuning recommendations found by the experiments
 

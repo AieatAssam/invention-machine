@@ -2,7 +2,7 @@
  * Saved runs: export / import of single experiments as `.imsn` snapshots (src/export),
  * with every imported challenge and genome validated before it reaches storage.
  */
-import type { ChallengeSpec, EngineState, Individual } from '@/core';
+import type { ChallengeSpec, EngineState, EvolutionConfig, Individual } from '@/core';
 import { decodeSnapshot, downloadFile, encodeSnapshot, MIME, type SnapshotGalleryEntry } from '@/export';
 import type { ExperimentRecord } from '@/persist';
 import type { LabServices } from '../services/LabServices';
@@ -22,7 +22,7 @@ export async function experimentSnapshotBytes(services: LabServices, exp: Experi
   const inventions = (await db.inventions.list()).filter((i) => i.experimentId === exp.id);
   const gallery: SnapshotGalleryEntry[] = inventions.slice(0, 200).map((i) => ({ genome: i.genome, label: i.name, note: i.notes, savedAt: i.createdAt }));
   return encodeSnapshot({
-    challenge, config: cp.state.config, engineState: cp.state, gallery,
+    challenge, config: { ...cp.state.config } as EvolutionConfig & Record<string, unknown>, engineState: cp.state, gallery,
     meta: {
       name: exp.name, app: 'invention-machine', experimentId: exp.id, parentId: exp.parentId, branchedFromGeneration: exp.branchedFromGeneration ?? null,
       perfMode: exp.perfMode, robust: exp.robust, exportedAt: new Date().toISOString(),

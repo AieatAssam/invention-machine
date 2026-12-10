@@ -94,6 +94,28 @@ describe('replay codec', () => {
     expect(inflateBounded(deflateSync(new Uint8Array(100)), 100)).toHaveLength(100);
   });
 
+  it('a tiny file cannot force a large allocation through its header (declared size is bounded by the input)', () => {
+    // 16-byte header + 4 bytes of "DEFLATE" claiming 128 MiB: impossible ratio → rejected before any allocation
+    const tiny = new Uint8Array(20);
+    tiny.set([0x49, 0x4d, 0x52, 0x50]);
+    const dv = new DataView(tiny.buffer);
+    dv.setUint16(4, 1, true); dv.setUint16(6, 1, true); dv.setUint32(8, 128 * 1024 * 1024, true); dv.setUint32(12, 4, true);
+    const t0 = performance.now();
+    for (let i = 0; i < 200; i++) expect(decodeReplay(tiny).ok).toBe(false);
+    expect(decodeReplay(tiny).issues[0].code).toBe('corrupt');
+    expect(inflateBounded(new Uint8Array(4), 128 * 1024 * 1024)).toBeNull();
+    // a real stream that is SHORTER than its (plausible) declared size: output memory follows the real data
+    const small = deflateSync(new Uint8Array(1000));
+    expect(inflateBounded(small, small.length * 1000)).toBeNull();
+    // 200 × 128 MiB zero-filled allocations would take seconds; bounded decoding takes milliseconds
+    expect(performance.now() - t0).toBeLessThan(500);
+    // legitimate highly compressible data still decodes (growth path)
+    const zeros = new Uint8Array(3_000_000);
+    const out = inflateBounded(deflateSync(zeros, { level: 9 }), zeros.length);
+    expect(out).not.toBeNull();
+    expect(out!.length).toBe(zeros.length);
+  });
+
   it('rejects wrong magic, versions, truncation', () => {
     const bytes = encodeReplay(sampleReplay(5, 3));
     const bad = bytes.slice(); bad[0] = 0x58;

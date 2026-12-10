@@ -11,6 +11,7 @@
  * challenge's `variations`) under `--heldout` evaluation seeds never used in
  * training (hashString('heldout:k')). Reported per champion: nominal fitness
  * (variation 0), mean and worst held-out fitness; gap = nominal − held-out mean.
+ * Disqualified/invalid conditions score 0 in the means and are counted separately.
  */
 import { writeFileSync } from 'node:fs';
 import { hashString } from '../../src/core';
@@ -44,10 +45,12 @@ for (const ch of challenges) {
     for (let k = 1; k <= heldout; k++) for (let v = 1; v < count; v++) {
       test.push(evaluateGenome(realRuntimeDeps, spec, g, { seed: hashString(`heldout:${k}`), variation: v }).fitness);
     }
-    const valid = test.filter((x) => x > -1e5);
+    // Disqualified / invalid conditions (fitness −10⁶) are scored 0 ("achieves nothing") so means stay interpretable; counted separately.
+    const dq = test.filter((x) => x <= -1e5).length;
+    const clipped = test.map((x) => Math.max(0, x));
     return {
-      seed: c.seed, trainFitness: c.finalBest, nominal: r4(nominal), heldoutMean: r4(mean(test)), heldoutWorst: r4(Math.min(...test)),
-      heldoutInvalidOrDisqualified: test.length - valid.length, gap: r4(nominal - mean(test)), sig: c.champion!.sig,
+      seed: c.seed, trainFitness: c.finalBest, nominal: r4(Math.max(0, nominal)), heldoutMean: r4(mean(clipped)), heldoutWorst: r4(Math.min(...clipped)),
+      heldoutInvalidOrDisqualified: dq, gap: r4(Math.max(0, nominal) - mean(clipped)), sig: c.champion!.sig,
     };
   };
   const group = async (cells: Map<string, CellResult>) => {
@@ -61,7 +64,7 @@ for (const ch of challenges) {
   const nom = await group(nominalCells), rob = await group(robustCells);
   const summary = (rows: Awaited<ReturnType<typeof score>>[]) => ({
     n: rows.length,
-    nominalMean: r4(mean(rows.map((r) => r.nominal))), heldoutMean: r4(mean(rows.map((r) => r.heldoutMean))),
+    nominalMean: r4(mean(rows.map((r) => r.nominal))), disqualifiedConditions: rows.reduce((s, r) => s + r.heldoutInvalidOrDisqualified, 0), heldoutMean: r4(mean(rows.map((r) => r.heldoutMean))),
     heldoutStd: r4(std(rows.map((r) => r.heldoutMean), true)), heldoutWorstMean: r4(mean(rows.map((r) => r.heldoutWorst))),
     gapMean: r4(mean(rows.map((r) => r.gap))), gapStd: r4(std(rows.map((r) => r.gap), true)),
   });

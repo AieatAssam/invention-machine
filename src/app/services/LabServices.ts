@@ -170,4 +170,13 @@ export interface LabServices {
   readonly hardwareConcurrency: number;
   /** (optional) New-champion stream (robust re-check + replay). The real engine also auto-saves the latest champion per experiment to the gallery. */
   subscribeChampions?(cb: (e: ChampionEvent) => void): () => void;
+  /**
+   * (optional) Make an unsaved / edited challenge available under its id for evaluations, replays and
+   * experiments (validated first; built-in ids are refused). Also drops cached replays/previews for that id.
+   */
+  registerChallenge?(spec: ChallengeSpec): Promise<{ ok: boolean; issues: string[] }>;
+  /** (optional) Forget cached specs, replays and previews of a challenge (call after saving an edit). Also drops a registered draft. */
+  invalidateChallenge?(id: string): void;
+  /** (optional) Real worker counts per performance mode on this device (for Settings). */
+  workerCounts?(): Record<PerfMode, number>;
 }

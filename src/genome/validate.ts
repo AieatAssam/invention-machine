@@ -296,10 +296,67 @@ export function validateStructure(g: Genome): ValidationIssue[] {
       pairs.add(key);
       if (!isNum(c.ratio) || Math.abs(c.ratio) < 1 / L.maxGearRatio || Math.abs(c.ratio) > L.maxGearRatio) E(out, 'gear-ratio', `${path}.ratio magnitude must be in [1/${L.maxGearRatio}, ${L.maxGearRatio}]`, `${path}.ratio`);
     });
+    for (const c of gearLoopConflicts(g.gears)) {
+      W(out, 'gear-loop', `gears[${c.index}] closes an inconsistent gear loop: the ratios around the cycle multiply to ${c.product.toPrecision(4)} instead of 1, so the train locks up`, `gears[${c.index}]`);
+    }
     g.sensors.forEach((s, i) => validateSensor(out, s, i, parts, new Set(jointById.keys())));
     g.controllers.forEach((c, i) => validateController(out, c, i, sensors));
   } catch (e) {
     E(out, 'exception', `validation failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return out;
+}
+
+// ───────────────────────── gear loops ─────────────────────────
+
+/** Relative tolerance on the ratio product of a gear cycle. */
+export const GEAR_LOOP_TOLERANCE = 1e-3;
+
+/**
+ * Kinematic consistency of gear couplings (ω_B = ratio · ω_A). Couplings are
+ * added in `order` (default: array order) to a weighted union-find over joints;
+ * a coupling whose joints are already linked must agree with the ratio implied
+ * by the existing chain, i.e. the ratios around every cycle must multiply to 1
+ * (within GEAR_LOOP_TOLERANCE). Returns the couplings that close an
+ * inconsistent cycle, with the cycle's ratio product. Malformed entries are skipped.
+ */
+export function gearLoopConflicts(
+  gears: readonly unknown[], order?: readonly number[],
+): { index: number; product: number }[] {
+  const parent = new Map<string, string>();
+  const logRel = new Map<string, number>(); // log|ω_j / ω_parent|
+  const sgnRel = new Map<string, number>(); // sign(ω_j / ω_parent)
+  const find = (j: string): { root: string; log: number; sign: number } => {
+    let log = 0, sign = 1, cur = j;
+    for (let guard = 0; guard < 1000; guard++) {
+      const p = parent.get(cur);
+      if (p === undefined || p === cur) break;
+      log += logRel.get(cur)!; sign *= sgnRel.get(cur)!;
+      cur = p;
+    }
+    return { root: cur, log, sign };
+  };
+  const out: { index: number; product: number }[] = [];
+  const idx = order ?? gears.map((_, i) => i);
+  for (const i of idx) {
+    const c = gears[i] as { jointA?: unknown; jointB?: unknown; ratio?: unknown } | null;
+    if (!c || typeof c !== 'object' || typeof c.jointA !== 'string' || typeof c.jointB !== 'string' || c.jointA === c.jointB) continue;
+    const r = c.ratio;
+    if (!isNum(r) || r === 0) continue;
+    for (const j of [c.jointA, c.jointB]) if (!parent.has(j)) { parent.set(j, j); logRel.set(j, 0); sgnRel.set(j, 1); }
+    const A = find(c.jointA), B = find(c.jointB);
+    const lr = Math.log(Math.abs(r)), sr = Math.sign(r);
+    if (A.root === B.root) {
+      // implied ω_B/ω_A by the existing chain vs the coupling's own ratio
+      const logDiff = lr + A.log - B.log;
+      const sameSign = sr * A.sign === B.sign;
+      if (!sameSign || Math.abs(logDiff) > GEAR_LOOP_TOLERANCE) out.push({ index: i, product: sr * A.sign * B.sign * Math.exp(logDiff) });
+      continue;
+    }
+    // attach B's root under A's root: ω_rootB = (r·ω_A / (sB·e^{lB})) …
+    parent.set(B.root, A.root);
+    logRel.set(B.root, lr + A.log - B.log);
+    sgnRel.set(B.root, sr * A.sign * B.sign);
   }
   return out;
 }

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { Readout } from '../components/controls';
 import { fmtSi } from '../format';
@@ -7,6 +7,9 @@ import { useServices } from '../services/context';
 import { branchExperiment, resetExperiment, startExperiment } from '../state/labActions';
 import { useLab } from '../state/labStore';
 import { useUi } from '../state/uiStore';
+import { GenProgress } from './GenProgress';
+import { LabExportMenu } from './LabExportMenu';
+import { RunsDrawer } from './RunsDrawer';
 
 const STATUS_TEXT: Record<string, string> = { idle: 'Ready', starting: 'Starting…', running: 'Evolving', paused: 'Paused', stopping: 'Stopping…', stopped: 'Stopped', error: 'Error' };
 
@@ -21,6 +24,7 @@ export function LabBar() {
   const tp = useLab((s) => s.throughput);
   const showToast = useUi((s) => s.showToast);
   const id = useId();
+  const [runsOpen, setRunsOpen] = useState(false);
   const active = status === 'running' || status === 'paused' || status === 'starting';
   const guard = (p: Promise<unknown> | undefined) => p?.catch((e) => showToast(`Could not complete: ${e instanceof Error ? e.message : String(e)}`));
 
@@ -52,6 +56,12 @@ export function LabBar() {
       <span className="status" data-status={status} role="status" aria-live="polite" title={msg}>
         <span className="dot" aria-hidden="true" /><span className={gen !== undefined ? 'hide-sm' : undefined}>{STATUS_TEXT[status] ?? status}</span>{gen !== undefined && <span className="num faint"><span className="hide-sm"> · </span>gen {gen}</span>}
       </span>
+      <GenProgress />
+      <div className="labbar__more">
+        <button type="button" className="btn btn--sm labbar__runs" onClick={() => setRunsOpen(true)} aria-haspopup="dialog" aria-label="Runs" title="Saved runs: open, resume, branch, export"><Icon name="tree" /><span className="hide-sm">Runs</span></button>
+        <span className="hide-sm"><LabExportMenu /></span>
+      </div>
+      <RunsDrawer open={runsOpen} onClose={() => setRunsOpen(false)} />
       <div className="labbar__tp" aria-label="Throughput">
         <Readout k="sim steps/s" v={fmtSi(tp?.simStepsPerSec ?? 0)} />
         <Readout k="evals/s" v={fmtSi(tp?.evalsPerSec ?? 0)} />

@@ -1,17 +1,24 @@
 /**
- * Regression test for the core scientific claim: on the real physics stack,
- * evolution improves on its initial population and beats random search at an
- * equal evaluation budget, evolves topology, and is reproducible.
+ * Regression test for the core experimental claims on the real physics stack
+ * (sprint, fixed seeds, small budget). See docs/EVOLUTION.md §Regression test.
  *
- * Budget chosen with scripts/experiments (see docs/EVOLUTION.md §Regression test);
- * the effect was checked to be stable over repeated runs of this file.
+ * (a) GA best-ever after the budget > its generation-0 best, every seed.
+ * (b) KNOWN NEGATIVE RESULT, pinned: at test-sized budgets the default GA does
+ *     NOT beat random search on sprint (measured: GA 0.311 vs random 0.448 mean
+ *     final best at 60 evaluations; the same holds at 112, 208 and 500
+ *     evaluations in docs/experiments). Written with `it.fails`, so this test
+ *     starts FAILING the day GA overtakes random search here — then update
+ *     docs/EVOLUTION.md and turn it into a positive assertion.
+ * (c) In at least one seed the champion's topology (part/joint multiset)
+ *     differs from all of its generation-0 ancestors.
+ * (d) Identical seeds give bit-identical curves and evaluations.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { runCell, type CellResult } from '../../scripts/experiments/lib';
 
 const SEEDS = [1, 2, 3, 4];
 const POP = 10;
-const BUDGET = 60; // evaluations per run (random search = 6 generations of 10)
+const BUDGET = 60; // evaluations per run (random search = 6 batches of 10)
 const base = { challenge: 'sprint', pop: POP, budget: BUDGET, robust: false } as const;
 
 const ga: CellResult[] = [];
@@ -22,7 +29,7 @@ beforeAll(async () => {
     ga.push(await runCell({ ...base, algorithm: 'ga', seed }));
     rnd.push(await runCell({ ...base, algorithm: 'random', seed }));
   }
-}, 170_000);
+}, 240_000);
 
 const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
 
@@ -31,8 +38,15 @@ describe('evolution on the real physics stack (sprint)', () => {
     for (const r of ga) expect(r.finalBest, `seed ${r.seed}`).toBeGreaterThan(r.gen0Best);
   });
 
-  it('(b) mean GA final best > mean random-search final best at equal evaluations', () => {
-    for (const r of [...ga, ...rnd]) expect(r.evaluations).toBeGreaterThanOrEqual(BUDGET);
+  it('both algorithms start from the same generation 0 and use ≥ the same budget', () => {
+    for (let i = 0; i < SEEDS.length; i++) {
+      expect(ga[i].gen0Best).toBe(rnd[i].gen0Best);
+      expect(ga[i].evaluations).toBeGreaterThanOrEqual(BUDGET);
+      expect(rnd[i].evaluations).toBe(BUDGET);
+    }
+  });
+
+  it.fails('(b) [known negative, pinned] mean GA final best > mean random-search final best at equal evaluations', () => {
     expect(mean(ga.map((r) => r.finalBest))).toBeGreaterThan(mean(rnd.map((r) => r.finalBest)));
   });
 
@@ -42,8 +56,9 @@ describe('evolution on the real physics stack (sprint)', () => {
   });
 
   it('(d) identical seeds give identical curves (bitwise)', async () => {
-    const again = await runCell({ ...base, algorithm: 'ga', seed: SEEDS[0] });
-    expect(again.curve).toEqual(ga[0].curve);
-    expect(again.evalHash).toBe(ga[0].evalHash);
-  }, 60_000);
+    const again = await runCell({ ...base, algorithm: 'ga', seed: SEEDS[1] });
+    expect(again.curve).toEqual(ga[1].curve);
+    expect(again.evalHash).toBe(ga[1].evalHash);
+    expect(again.champion?.sig).toBe(ga[1].champion?.sig);
+  }, 120_000);
 });

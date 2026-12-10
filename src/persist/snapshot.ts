@@ -75,6 +75,9 @@ export function decodeSnapshot(text: string): LabSnapshot {
   checkRecords('challenges', raw.challenges);
   checkRecords('packs', raw.packs);
   if (!isObj(raw.settings)) throw new SnapshotError('"settings" must be an object');
+  for (const e of raw.experiments as Record<string, unknown>[]) {
+    if (typeof e.name !== 'string' || typeof e.challengeId !== 'string' || !isObj(e.config) || !Array.isArray(e.history)) throw new SnapshotError('Malformed experiment');
+  }
   for (const c of raw.checkpoints as Record<string, unknown>[]) {
     if (typeof c.experimentId !== 'string' || typeof c.generation !== 'number' || !isObj(c.state)) throw new SnapshotError('Malformed checkpoint');
   }
@@ -85,6 +88,8 @@ export function decodeSnapshot(text: string): LabSnapshot {
     }
   }
   for (const ch of raw.challenges as Record<string, unknown>[]) if (!isObj(ch.spec)) throw new SnapshotError('Malformed custom challenge');
-  for (const p of raw.packs as Record<string, unknown>[]) if (!isObj(p.pack)) throw new SnapshotError('Malformed pack');
+  for (const p of raw.packs as Record<string, unknown>[]) {
+    if (!isObj(p.pack) || !Array.isArray((p.pack as Record<string, unknown>).challenges)) throw new SnapshotError('Malformed pack');
+  }
   return raw as unknown as LabSnapshot;
 }

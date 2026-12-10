@@ -189,12 +189,11 @@ describe('resource exhaustion by valid challenges', () => {
     expect(perStep).toBeLessThan(60); // regression gate (≈ 5 ms/step measured on the shared 4-core VM)
   });
 
-  // DEFECT (high, DoS): the "bounded per-step evaluation cost" promise does not hold. Tag aggregations may nest
-  // (allowed up to expression depth 16) and each level multiplies by the tag size (≤ 120 objects), so a VALID
-  // 16-rule disqualify list with 3 nested tagSum levels costs ~120³·16 ≈ 28 M evaluations per step (measured
-  // 0.3 s/step; depth 4: 18.8 s/step for ONE rule). A shared link with such a rule freezes every eval worker /
-  // the live viewport. The validator should bound Σ over nodes of Π(tag sizes) (e.g. ≤ 10⁵ per step).
-  it.fails('validator rejects (or the tracker bounds) nested tag aggregations whose per-step cost explodes', () => {
+  // FIXED (D1, was high DoS): tag aggregations may nest and each level multiplies by the tag size (≤ 120 objects),
+  // so a 16-rule disqualify list with 3 nested tagSum levels cost ~120³·16 evaluations per step (0.3 s/step;
+  // depth 4: 18.8 s/step for ONE rule). The validator now applies a static per-step cost budget over all
+  // expressions combined (CHALLENGE_LIMITS.maxExprCost, src/challenge/expr/cost.ts).
+  it('validator rejects (or the tracker bounds) nested tag aggregations whose per-step cost explodes', () => {
     const spec = maxSpec(3, 4);
     const v = validateChallenge(spec);
     if (!v.ok) return; // fixed at validation time
@@ -217,10 +216,9 @@ describe('resource exhaustion by valid challenges', () => {
     expect(ms).toBeLessThan(1300);
   });
 
-  // DEFECT (low): the 512 KiB per-challenge limit is only enforced on raw text. Inside a pack (8 MiB) a single
-  // challenge is only capped at 200 000 JSON values, i.e. ≈ 1.3 MiB of polylines here (2.5× the documented
-  // per-challenge bound); validateChallenge() on an object (IndexedDB / snapshot / postMessage paths) has no cap.
-  it.fails('a challenge inside a pack is held to the 512 KiB per-challenge limit', () => {
+  // FIXED (D15, was low): the 512 KiB per-challenge limit was only enforced on raw text; inside a pack (8 MiB) or
+  // for validateChallenge(object) it is now measured on the clean copy as compact JSON.
+  it('a challenge inside a pack is held to the 512 KiB per-challenge limit', () => {
     const big = maxSpec(1);
     big.terrain = [big.terrain[0], ...Array.from({ length: 110 }, (_, t) => ({
       id: `q${t}`, material: 'ground', shape: { type: 'polyline' as const, points: Array.from({ length: 400 }, (_, k) => ({ x: -5 + k * 0.15, y: 30 + t * 0.15 })) },

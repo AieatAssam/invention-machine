@@ -1,0 +1,63 @@
+{
+ "command": "npx tsx scripts/bench.ts --genomes 16 --challenges sprint,crate-lift,gap-bridge --out docs/experiments/bench.json",
+ "machine": {
+  "cpus": 4,
+  "model": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "node": "v22.23.5",
+  "loadavgBefore": [
+   11.58,
+   11.62,
+   11.3
+  ],
+  "loadavgAfter": [
+   11.21,
+   11.55,
+   11.28
+  ]
+ },
+ "note": "Single thread. The VM is shared with other processes; loadavg shows how contended it was. Evaluations in a browser use one Rapier instance per worker, so aggregate throughput scales with worker count up to the core count.",
+ "physicsMicroBench": {
+  "stepsPerSecond": 6256,
+  "buildMs": 6.757,
+  "sims": 5,
+  "steps": 12300
+ },
+ "challenges": [
+  {
+   "challenge": "sprint",
+   "timestep": 0.016666666666666666,
+   "simSeconds": 21,
+   "genomes": 16,
+   "meanParts": 5.125,
+   "validFraction": 0.75,
+   "stepsPerSecond": 15278,
+   "stepsPerSecondValidOnly": 15375,
+   "evalsPerSecond": 15.98,
+   "msPerEval": 62.6
+  },
+  {
+   "challenge": "crate-lift",
+   "timestep": 0.016666666666666666,
+   "simSeconds": 26,
+   "genomes": 16,
+   "meanParts": 5.125,
+   "validFraction": 0.75,
+   "stepsPerSecond": 10835,
+   "stepsPerSecondValidOnly": 11356,
+   "evalsPerSecond": 9.1,
+   "msPerEval": 109.9
+  },
+  {
+   "challenge": "gap-bridge",
+   "timestep": 0.008333333333333333,
+   "simSeconds": 21.5,
+   "genomes": 16,
+   "meanParts": 5.125,
+   "validFraction": 0.5,
+   "stepsPerSecond": 22981,
+   "stepsPerSecondValidOnly": 23380,
+   "evalsPerSecond": 17.57,
+   "msPerEval": 56.9
+  }
+ ]
+}

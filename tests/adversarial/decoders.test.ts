@@ -147,23 +147,23 @@ describe('lab backup (persist) decoder', () => {
     }
   });
 
-  // DEFECT (low): LabDb.importSnapshot assumes pack.challenges is an array; a backup whose pack record is
-  // `{ id, pack: {} }` passes decodeSnapshot (it only checks isObj(p.pack)) and then crashes importSnapshot
-  // with a TypeError ("Cannot read properties of undefined (reading 'filter')") instead of a SnapshotError.
-  it.fails('importSnapshot rejects a malformed pack record with SnapshotError (not a TypeError)', async () => {
+  // FIXED (D16, was low): LabDb.importSnapshot assumed pack.challenges is an array; a backup whose pack record is
+  // `{ id, pack: {} }` crashed with a TypeError instead of a SnapshotError.
+  it('importSnapshot rejects a malformed pack record with SnapshotError (not a TypeError)', async () => {
     const db = new LabDb(createMemoryBackend());
     const good = JSON.parse(await db.exportJson());
     const bad = JSON.stringify({ ...good, packs: [{ id: 'p', pack: {} }] });
     await expect(db.importSnapshot(bad, { mode: 'merge' })).rejects.toBeInstanceOf(SnapshotError);
   });
 
-  // DEFECT (medium): the Settings screen restores backups with `importSnapshot(text, { mode: 'merge' })` and no
-  // `acceptChallenge`, so custom challenges from a backup file are written to IndexedDB UNVALIDATED. The lab
+  // FIXED (D9, was medium; importSnapshot now validates every record itself): the Settings screen restored
+  // backups with `importSnapshot(text, { mode: 'merge' })` and no `acceptChallenge`, so custom challenges from a
+  // backup file were written to IndexedDB UNVALIDATED. The lab
   // engine re-validates on load (realServices.loadUserChallenges) but the editor helpers
   // (src/editor/shared/services.ts loadLibrary / findChallenge) return stored specs as-is. A crafted backup
   // can therefore place e.g. `color: "url(https://tracker.example/x)"` (an outbound request when rendered as
   // a CSS fill — violates the no-telemetry rule) or a 1e9-second duration into editor code paths.
-  it.fails('importSnapshot (as called by the Settings screen) refuses invalid custom challenges', async () => {
+  it('importSnapshot (as called by the Settings screen) refuses invalid custom challenges', async () => {
     const db = new LabDb(createMemoryBackend());
     const good = JSON.parse(await db.exportJson());
     const evil = { ...SHORT, simulation: { ...SHORT.simulation, duration: 1e9 }, visual: { description: 'x', accent: 'url(https://tracker.example/x)' } };

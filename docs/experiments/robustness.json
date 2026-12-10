@@ -1,0 +1,202 @@
+{
+ "command": "npx tsx scripts/experiments/robustness.ts --nominal docs/experiments/main.runs.jsonl --robust docs/experiments/robust.runs.jsonl --challenges sprint --algorithm ga --heldout 5 --out docs/experiments/robustness.json",
+ "heldoutSeeds": [
+  1862210715,
+  1878988334,
+  1895765953,
+  1912543572,
+  1929321191
+ ],
+ "sprint": {
+  "variations": {
+   "count": 4,
+   "params": [
+    {
+     "path": "materials.ground.friction",
+     "distribution": {
+      "type": "uniform",
+      "min": 0.5,
+      "max": 1.1
+     }
+    },
+    {
+     "path": "world.gravity.y",
+     "distribution": {
+      "type": "normal",
+      "mean": -9.81,
+      "sd": 0.3,
+      "min": -11,
+      "max": -8.5
+     }
+    }
+   ]
+  },
+  "testConditionsPerChampion": 15,
+  "nominalTrained": {
+   "summary": {
+    "n": 8,
+    "nominalMean": 0.379,
+    "disqualifiedConditions": 0,
+    "heldoutMean": 0.3666,
+    "heldoutStd": 0.2751,
+    "heldoutWorstMean": 0.3432,
+    "gapMean": 0.0124,
+    "gapStd": 0.0273
+   },
+   "champions": [
+    {
+     "seed": 1,
+     "trainFitness": 0.59377,
+     "nominal": 0.5953,
+     "heldoutMean": 0.5973,
+     "heldoutWorst": 0.5849,
+     "heldoutInvalidOrDisqualified": 0,
+     "gap": -0.002,
+     "sig": "P[beam4,cam1,weight1,wheel1] J[prismatic*1,revolute1,revolute*2,weld2] G0 L0"
+    },
+    {
+     "seed": 2,
+     "trainFitness": 0.896279,
+     "nominal": 0.8963,
+     "heldoutMean": 0.8926,
+     "heldoutWorst": 0.8905,
+     "heldoutInvalidOrDisqualified": 0,
+     "gap": 0.0037,
+     "sig": "P[beam3,cam2,wheel1] J[revolute*1,weld5] G0 L1"
+    },
+    {
+     "seed": 3,
+     "trainFitness": 0.217068,
+     "nominal": 0.2171,
+     "heldoutMean": 0.1962,
+     "heldoutWorst": 0.131,
+     "heldoutInvalidOrDisqualified": 0,
+     "gap": 0.0209,
+     "sig": "P[beam2,polygon2] J[revolute1,revolute*1,weld1] G0 L0"
+    },
+    {
+     "seed": 4,
+     "trainFitness": 0.162577,
+     "nominal": 0.1626,
+     "heldoutMean": 0.1599,
+     "heldoutWorst": 0.1406,
+     "heldoutInvalidOrDisqualified": 0,
+     "gap": 0.0026,
+     "sig": "P[beam4,gear3,wheel1] J[distance1,prismatic1,revolute2,revolute*3,spring1,weld1] G0 L2"
+    },
+    {
+     "seed": 5,
+     "trainFitness": 0.355586,
+     "nominal": 0.4748,
+     "heldoutMean": 0.4764,
+     "heldoutWorst": 0.4699,
+     "heldoutInvalidOrDisqualified": 0,
+     "gap": -0.0016,
+     "sig": "P[beam1,cam1,wheel1] J[revolute*1,spring1] G0 L0"
+    },
+    {
+     "seed": 6,
+     "trainFitness": 0.290733,
+     "nominal": 0.2907,
+     "heldoutMean": 0.2948,
+     "heldoutWorst": 0.2926,
+     "heldoutInvalidOrDisqualified": 0,
+     "gap": -0.0041,
+     "sig": "P[beam1,weight1] J[revolute*1] G0 L0"
+    },
+    {
+     "seed": 7,
+     "trainFitness": 0.251468,
+     "nominal": 0.2687,
+     "heldoutMean": 0.266,
+     "heldoutWorst": 0.2363,
+     "heldoutInvalidOrDisqualified": 0,
+     "gap": 0.0027,
+     "sig": "P[beam4,cam1,plate1,weight2] J[prismatic2,revolute1,revolute*4,weld3] G0 L3"
+    },
+    {
+     "seed": 8,
+     "trainFitness": 0.126724,
+     "nominal": 0.1267,
+     "heldoutMean": 0.0494,
+     "heldoutWorst": 0,
+     "heldoutInvalidOrDisqualified": 0,
+     "gap": 0.0773,
+     "sig": "P[beam2,cam1,plate2,polygon1] J[prismatic1,revolute*2,spring1,weld1] G0 L0"
+    }
+   ]
+  },
+  "robustTrained": {
+   "summary": {
+    "n": 5,
+    "nominalMean": 0.5122,
+    "disqualifiedConditions": 2,
+    "heldoutMean": 0.4979,
+    "heldoutStd": 0.3094,
+    "heldoutWorstMean": 0.4073,
+    "gapMean": 0.0143,
+    "gapStd": 0.031
+   },
+   "champions": [
+    {
+     "seed": 1,
+     "trainFitness": 0.601519,
+     "nominal": 0.6061,
+     "heldoutMean": 0.5972,
+     "heldoutWorst": 0.5888,
+     "heldoutInvalidOrDisqualified": 0,
+     "gap": 0.0089,
+     "sig": "P[beam3,cam1,weight1,wheel1] J[distance2,revolute1,revolute*1,weld2] G0 L1"
+    },
+    {
+     "seed": 2,
+     "trainFitness": 0.979703,
+     "nominal": 0.9788,
+     "heldoutMean": 0.9787,
+     "heldoutWorst": 0.9773,
+     "heldoutInvalidOrDisqualified": 0,
+     "gap": 0.0001,
+     "sig": "P[beam6,wheel2] J[revolute1,revolute*2,weld4] G0 L0"
+    },
+    {
+     "seed": 3,
+     "trainFitness": 0.183032,
+     "nominal": 0.1849,
+     "heldoutMean": 0.1828,
+     "heldoutWorst": 0.1777,
+     "heldoutInvalidOrDisqualified": 0,
+     "gap": 0.0022,
+     "sig": "P[beam3,plate1,polygon1] J[distance1,revolute1,revolute*1,spring2,weld1] G0 L2"
+    },
+    {
+     "seed": 4,
+     "trainFitness": 0.300071,
+     "nominal": 0.2959,
+     "heldoutMean": 0.304,
+     "heldoutWorst": 0.2927,
+     "heldoutInvalidOrDisqualified": 0,
+     "gap": -0.0082,
+     "sig": "P[beam5,gear2,wheel3] J[prismatic3,revolute3,revolute*4,spring3] G0 L4"
+    },
+    {
+     "seed": 5,
+     "trainFitness": 0.489516,
+     "nominal": 0.4955,
+     "heldoutMean": 0.4269,
+     "heldoutWorst": 0,
+     "heldoutInvalidOrDisqualified": 2,
+     "gap": 0.0687,
+     "sig": "P[beam5,cam2,plate1,wheel1] J[prismatic2,revolute*4,spring2,weld1] G0 L1"
+    }
+   ]
+  },
+  "heldoutMeanRobustVsNominal": {
+   "p": 0.4351,
+   "a12": 0.65
+  },
+  "gapRobustVsNominal": {
+   "p": 0.9433,
+   "a12": 0.475
+  }
+ }
+}

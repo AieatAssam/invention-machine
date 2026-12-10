@@ -9,8 +9,9 @@
  *   12      4     stored payload length (u32 LE)
  *   16      n     payload
  *
- * Decoding is bounded: declared and actual sizes are checked against caps and
- * DEFLATE is inflated incrementally so a zip bomb is aborted early.
+ * Decoding is bounded: declared and actual sizes are checked against caps,
+ * DEFLATE is inflated incrementally so a zip bomb is aborted early, and output
+ * memory grows with the real data (never pre-allocated from the header).
  */
 import { deflateSync, Inflate } from 'fflate';
 
@@ -55,6 +56,7 @@ export function readContainer(bytes: unknown, magic: string, opts: { maxVersion:
       if (storedLen !== rawLen) return { ok: false, code: 'length-mismatch', message: 'Length mismatch.' };
       return { ok: true, version, payload: stored.slice() };
     }
+    if (rawLen > storedLen * MAX_DEFLATE_RATIO + 64) return { ok: false, code: 'corrupt', message: `Declared size ${rawLen} is impossible for ${storedLen} bytes of compressed data.` };
     const payload = inflateBounded(stored, rawLen);
     if (!payload) return { ok: false, code: 'corrupt', message: 'Compressed payload is corrupt or larger than declared.' };
     return { ok: true, version, payload };
@@ -63,19 +65,33 @@ export function readContainer(bytes: unknown, magic: string, opts: { maxVersion:
   }
 }
 
-/** Inflate raw DEFLATE data, aborting as soon as the output exceeds `exactLen`. Returns null on any mismatch/corruption. */
+/** DEFLATE cannot expand data by more than ~1032:1 (258-byte matches coded in ≥ 2 bits); anything beyond is a lie. */
+export const MAX_DEFLATE_RATIO = 1032;
+
+/**
+ * Inflate raw DEFLATE data, aborting as soon as the output exceeds `exactLen`. Returns null on any
+ * mismatch/corruption. Memory is bounded by what the input can ACTUALLY produce, not by the header:
+ * a declared length beyond the DEFLATE maximum ratio is rejected up front, and the output buffer grows
+ * geometrically with the real inflated data (so a 20-byte file claiming 128 MiB allocates nothing big).
+ */
 export function inflateBounded(data: Uint8Array, exactLen: number, chunk = 4096): Uint8Array | null {
-  const out = new Uint8Array(exactLen);
+  if (data.byteLength === 0) return null;
+  if (!Number.isInteger(exactLen) || exactLen < 0 || exactLen > data.byteLength * MAX_DEFLATE_RATIO + 64) return null;
+  let out = new Uint8Array(Math.min(exactLen, Math.max(1024, data.byteLength * 4)));
   let total = 0, over = false, done = false;
   try {
     const inf = new Inflate((d, final) => {
       if (over) return;
       if (total + d.byteLength > exactLen) { over = true; return; }
+      if (total + d.byteLength > out.byteLength) {
+        const grown = new Uint8Array(Math.min(exactLen, Math.max(out.byteLength * 2, total + d.byteLength)));
+        grown.set(out.subarray(0, total));
+        out = grown;
+      }
       out.set(d, total);
       total += d.byteLength;
       if (final) done = true;
     });
-    if (data.byteLength === 0) return null;
     for (let i = 0; i < data.byteLength && !over; i += chunk) {
       const end = Math.min(data.byteLength, i + chunk);
       inf.push(data.subarray(i, end), end >= data.byteLength);
@@ -84,5 +100,5 @@ export function inflateBounded(data: Uint8Array, exactLen: number, chunk = 4096)
     return null;
   }
   if (over || !done || total !== exactLen) return null;
-  return out;
+  return out.byteLength === total ? out : out.slice(0, total);
 }

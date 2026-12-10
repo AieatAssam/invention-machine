@@ -1,7 +1,10 @@
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Icon, type IconName } from '../components/Icon';
 import { Tabs, TabPanel } from '../components/controls';
 import { Panel, Splitter } from '../components/Panel';
+import { navigate, useRoute } from '../router';
+import { useServices } from '../services/context';
+import { takeLabHandoff } from '../state/editorBridge';
 import { useLab } from '../state/labStore';
 import { useUi, type AnalyticsTab, type MobileTab, type SideTab } from '../state/uiStore';
 import { ArchiveView, DiversityView, LineageView, ProgressView, StatsView } from './Analytics';
@@ -13,10 +16,51 @@ import { LabBar } from './LabBar';
 import { PopulationGrid } from './PopulationGrid';
 import { ResumeBanner } from './ResumeBanner';
 import { useIsMobile } from './useIsMobile';
+import { LabLanding } from './LabLanding';
+import { LabExportMenu } from './LabExportMenu';
+
+/** Show the first-open landing: nothing has run (or been opened) yet in this session. */
+function useLanding(): boolean {
+  return useLab((s) => s.status === 'idle' && s.history.length === 0 && !s.bestEver && !s.experimentId);
+}
+
+/** `#/lab?challenge=<id>` selects a challenge; a pending hand-off from the Workshop / editor is acknowledged. */
+function useLabRouteParams() {
+  const route = useRoute();
+  const services = useServices();
+  const want = route.name === 'lab' ? route.query.get('challenge') : null;
+  useEffect(() => {
+    if (!want) return;
+    let alive = true;
+    void (async () => {
+      const lab = useLab.getState();
+      if (!lab.challenges.some((c) => c.id === want) && services) {
+        try { lab.setChallenges(await services.listChallenges()); } catch { /* keep the list */ }
+      }
+      if (!alive) return;
+      const st = useLab.getState();
+      const busy = st.status === 'running' || st.status === 'paused' || st.status === 'starting';
+      if (st.challenges.some((c) => c.id === want)) {
+        if (!busy) st.setChallengeId(want);
+        else if (st.challengeId !== want) useUi.getState().showToast('An experiment is running on another challenge; stop it to switch.');
+      } else useUi.getState().showToast(`Unknown challenge “${want}”.`);
+      const h = await takeLabHandoff().catch(() => null);
+      if (h && h.challengeId === want) {
+        const n = h.seeds.length;
+        useUi.getState().showToast(h.mode === 'inject'
+          ? `${n} design${n === 1 ? '' : 's'} from the Workshop will join the next generation.`
+          : `Started with ${n} seed design${n === 1 ? '' : 's'} from the Workshop.`);
+      }
+      navigate('lab', [], undefined, true);
+    })();
+    return () => { alive = false; };
+  }, [want, services]);
+}
 
 
 export function LabScreen() {
   const mobile = useIsMobile();
+  useLabRouteParams();
   return (
     <div className="lab">
       <h1 className="sr-only">Lab</h1>
@@ -39,6 +83,7 @@ function DesktopLab() {
     { id: 'progress', label: 'Fitness' }, { id: 'diversity', label: 'Diversity' }, { id: 'map', label: archiveLabel(alg) }, { id: 'lineage', label: 'Lineage' }, { id: 'stats', label: 'Statistics' },
   ];
   const sideTabs: { id: SideTab; label: string }[] = [{ id: 'best', label: 'Candidate' }, { id: 'inspect', label: 'Inspector' }, { id: 'setup', label: 'Setup' }];
+  const landing = useLanding();
   const gridH = () => gridRef.current?.getBoundingClientRect().height ?? 800;
   const bottomW = () => bottomRef.current?.getBoundingClientRect().width ?? 1000;
 
@@ -49,8 +94,10 @@ function DesktopLab() {
       <Splitter orientation="vertical" className="lab__vs" label="Resize side panel" value={ui.sideW} min={300} max={640} invert onChange={(v) => ui.setLayout({ sideW: v })} />
       <Splitter orientation="horizontal" className="lab__hs" label="Resize viewport height" value={ui.topH} min={30} max={80} step={16}
         pxToUnit={100 / gridH()} onChange={(v) => ui.setLayout({ topH: v, bottomCollapsed: false })} />
-      <div ref={bottomRef} className="lab__bottom" data-collapsed={ui.bottomCollapsed} style={{ ['--pop-w' as string]: `${ui.popW}%` }}>
-        {ui.bottomCollapsed ? (
+      <div ref={bottomRef} className="lab__bottom" data-collapsed={landing || ui.bottomCollapsed} style={{ ['--pop-w' as string]: `${ui.popW}%` }}>
+        {landing ? (
+          <div className="panel lab__landing"><LabLanding /></div>
+        ) : ui.bottomCollapsed ? (
           <div className="panel" style={{ flexDirection: 'row', alignItems: 'center', padding: '0 12px', gap: 8 }}>
             <span className="panel__title">Population and analytics</span>
             <button type="button" className="btn btn--ghost btn--sm" style={{ marginLeft: 'auto' }} aria-expanded="false" onClick={() => ui.setLayout({ bottomCollapsed: false })}><Icon name="up" />Expand</button>
@@ -115,6 +162,7 @@ function MobileLab() {
   const tab = useUi((s) => s.mobileTab);
   const setTab = useUi((s) => s.setMobileTab);
   const alg = useLab((s) => s.config.algorithm);
+  const landing = useLanding();
   let body: ReactNode;
   switch (tab) {
     case 'population': body = <PopulationGrid compact />; break;
@@ -122,8 +170,9 @@ function MobileLab() {
     case 'progress': body = <div className="panel__body charts-stack"><ProgressView /><DiversityView /><div><ArchiveView /></div><StatsView /></div>; break;
     case 'lineage': body = <div style={{ height: '100%' }}><LineageView /></div>; break;
     case 'inspect': body = <div className="panel__body"><Inspector /></div>; break;
-    case 'setup': body = <div className="panel__body"><ExperimentControls /></div>; break;
+    case 'setup': body = <div className="panel__body"><ExperimentControls /><div className="mobile-export"><LabExportMenu className="btn" /></div></div>; break;
   }
+  if (landing && tab !== 'setup') body = <LabLanding compact />;
   void alg;
   return (
     <div className="lab__grid">

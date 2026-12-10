@@ -1,5 +1,5 @@
 /** Experiment lifecycle actions: services + persistence + store, in one place. */
-import type { Individual, LineageRecord } from '@/core';
+import type { Genome, Individual, LineageRecord } from '@/core';
 import type { ExperimentRecord } from '@/persist';
 import type { LabServices } from '../services/LabServices';
 import type { MiniPreviewRenderer } from '../viewport/types';
@@ -82,13 +82,17 @@ async function persistNow(services: LabServices, status: 'paused' | 'stopped') {
   await db.updateExperiment(experimentId, { status }).catch(() => undefined);
 }
 
-export async function startExperiment(services: LabServices): Promise<void> {
+/**
+ * Start a new recorded experiment on the selected challenge. `seeds` (e.g. from the Workshop or the
+ * Gallery's "Try on…") are placed into the initial population; `name` overrides the default run name.
+ */
+export async function startExperiment(services: LabServices, opts: { seeds?: Genome[]; name?: string } = {}): Promise<void> {
   const s = useLab.getState();
   if (!s.challengeId) return;
   const challenge = s.challenges.find((c) => c.id === s.challengeId);
   const db = await getDb();
   const rec = await db.createExperiment({
-    name: `${challenge?.title ?? s.challengeId} · ${s.config.algorithm.toUpperCase()} · seed ${s.config.seed}`,
+    name: opts.name ?? `${challenge?.title ?? s.challengeId} · ${s.config.algorithm.toUpperCase()} · seed ${s.config.seed}${opts.seeds?.length ? ' · seeded' : ''}`,
     challengeId: s.challengeId, config: s.config, perfMode: s.perfMode, robust: s.robust,
   });
   await db.saveSettings({ lastChallengeId: s.challengeId });
@@ -96,7 +100,7 @@ export async function startExperiment(services: LabServices): Promise<void> {
   lastCheckpointAt = Date.now();
   s.resetRun();
   s.setExperimentId(rec.id);
-  await services.experiment.start({ challengeId: s.challengeId, config: s.config, perfMode: s.perfMode, robust: s.robust, experimentId: rec.id });
+  await services.experiment.start({ challengeId: s.challengeId, config: s.config, perfMode: s.perfMode, robust: s.robust, experimentId: rec.id, seeds: opts.seeds?.length ? opts.seeds : undefined });
 }
 
 export async function resetExperiment(services: LabServices): Promise<void> {

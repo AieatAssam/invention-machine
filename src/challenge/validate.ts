@@ -67,6 +67,13 @@ export function validateChallenge(json: unknown, opts: ValidateOptions = {}): Ch
 function validateInner(json: unknown, maxIssues: number, checkLevels: boolean): ChallengeValidationResult {
   const { value, issues } = validateStructure(json, maxIssues);
   if (!value || hasErrors(issues)) return { ok: false, issues };
+  // The 512 KiB per-challenge bound also applies to objects (packs, IndexedDB, snapshots, postMessage):
+  // measured on the clean copy as compact JSON (the structural pass already capped the value count).
+  const bytes = utf8Length(JSON.stringify(value));
+  if (bytes > CHALLENGE_LIMITS.maxJsonBytes) {
+    issues.push({ severity: 'error', path: '$', message: `challenge is too large (${Math.ceil(bytes / 1024)} KiB as compact JSON, max ${CHALLENGE_LIMITS.maxJsonBytes / 1024} KiB)`, hint: 'Remove unused objects, long polylines or reference genomes.' });
+    return { ok: false, issues };
+  }
   semantic(value, issues, checkLevels);
   const ok = !hasErrors(issues);
   return ok ? { ok, spec: value, issues } : { ok, issues };

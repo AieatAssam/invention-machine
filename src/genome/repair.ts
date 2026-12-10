@@ -18,7 +18,7 @@ import {
   type GenomeContextExt, ID_RE, DSU, allIds, anchorBuild, cloneGenome, createEmptyGenome, effectiveLimits, freshId,
   isCoincident, isMountRef, isPartRef, mountAllows, mountBuildPos, mountCapacity, mountMap, partComponents, partMap, refNode,
 } from './util';
-import { FORBIDDEN_KEYS, MAX_BREAK_FORCE, MAX_COORD, MAX_SENSOR_RANGE, MAX_STRING, SENSOR_KINDS, hasErrors, partsOverlap, validate } from './validate';
+import { FORBIDDEN_KEYS, MAX_BREAK_FORCE, MAX_COORD, MAX_SENSOR_RANGE, MAX_STRING, SENSOR_KINDS, gearLoopConflicts, hasErrors, partsOverlap, validate } from './validate';
 
 const L = GENOME_LIMITS;
 type Any = Record<string, unknown>;
@@ -334,6 +334,22 @@ export function pruneRefs(g: Genome, keepOrphans = false): void {
     const after = g.joints.length + g.gears.length + g.sensors.length + g.controllers.length;
     if (after === before) break;
   }
+}
+
+// ───────────────────────── gear loops ─────────────────────────
+
+/**
+ * Drop gear couplings that close a kinematically inconsistent loop (ratios
+ * around the cycle multiply to ≠ 1, which locks the train). Couplings are
+ * considered mildest ratio first, so the coupling removed from each bad cycle
+ * is its weakest link in the sense of the most extreme |log ratio|. Mutates g.
+ */
+export function dropInconsistentGearLoops(g: Genome): void {
+  if (!Array.isArray(g.gears) || g.gears.length < 2) return;
+  const sev = (i: number) => { const r = Math.abs(g.gears[i].ratio); return r > 0 && Number.isFinite(r) ? Math.abs(Math.log(r)) : Infinity; };
+  const order = g.gears.map((_, i) => i).sort((a, b) => sev(a) - sev(b) || a - b);
+  const bad = new Set(gearLoopConflicts(g.gears, order).map((c) => c.index));
+  if (bad.size) g.gears = g.gears.filter((_, i) => !bad.has(i));
 }
 
 // ───────────────────────── kind conversions ─────────────────────────
@@ -909,6 +925,7 @@ export function repair(input: Genome, ctxIn: GenomeContext, rng: Rng): Genome | 
     let last: ValidationIssue[] = [];
     for (let it = 0; it < 8; it++) {
       pruneRefs(g, it > 0);
+      dropInconsistentGearLoops(g);
       applyContext(g, ctx, rng);
       snapAnchors(g);
       ensureConnected(g, ctx, rng, it < 2 ? 0.6 : it < 4 ? 0.3 : 0);

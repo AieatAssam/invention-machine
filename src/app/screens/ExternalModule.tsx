@@ -9,23 +9,22 @@ import { lazy, Suspense, useMemo, type ComponentType } from 'react';
 import type { LabServices } from '../services/LabServices';
 import { useServices } from '../services/context';
 import type { Route } from '../router';
+import { editorAvailable, loadEditor } from '../state/editorBridge';
 
 export interface EditorHostProps {
   services: LabServices | null;
   route: Route;
 }
 
-const editorModules = import.meta.glob<Record<string, ComponentType<EditorHostProps>>>('../../editor/index.ts');
 
 export function ExternalModule({ exportName, title, description, route }: { exportName: 'Workshop' | 'ChallengeEditor'; title: string; description: string; route: Route }) {
   const services = useServices();
   const Comp = useMemo(() => {
-    const load = editorModules['../../editor/index.ts'];
-    if (!load) return null;
+    if (!editorAvailable()) return null;
     return lazy(async () => {
-      const mod = await load();
-      const C = mod[exportName];
-      return { default: C ?? (() => <Placeholder title={title} description={description} note={`src/editor does not export ${exportName} yet.`} />) };
+      const mod = (await loadEditor()) ?? {};
+      const C: ComponentType<EditorHostProps> | undefined = mod[exportName];
+      return { default: C ?? ((() => <Placeholder title={title} description={description} note={`src/editor does not export ${exportName} yet.`} />) as ComponentType<EditorHostProps>) };
     });
   }, [exportName, title, description]);
 

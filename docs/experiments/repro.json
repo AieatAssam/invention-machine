@@ -1,0 +1,164 @@
+{
+ "command": "npx tsx scripts/experiments/repro.ts --out docs/experiments/repro.json",
+ "node": "v22.23.5",
+ "platform": "linux-x64",
+ "runs": [
+  {
+   "cell": "sprint|ga|seed 11|pop 12|budget 84",
+   "evaluations": 84,
+   "hashRun1": "f9bce7ab",
+   "hashRun2": "f9bce7ab",
+   "hashChildProcess": "f9bce7ab",
+   "curveIdenticalSameProcess": true,
+   "curveIdenticalFreshProcess": true,
+   "differentSeedDiffers": true,
+   "curve": [
+    [
+     12,
+     0.110563
+    ],
+    [
+     20,
+     0.110563
+    ],
+    [
+     28,
+     0.110572
+    ],
+    [
+     36,
+     0.110572
+    ],
+    [
+     44,
+     0.114694
+    ],
+    [
+     52,
+     0.116504
+    ],
+    [
+     60,
+     0.116504
+    ],
+    [
+     68,
+     0.119082
+    ],
+    [
+     76,
+     0.119082
+    ],
+    [
+     84,
+     0.119135
+    ]
+   ],
+   "curveOtherSeed": [
+    [
+     12,
+     0.308722
+    ],
+    [
+     20,
+     0.308722
+    ],
+    [
+     28,
+     0.410344
+    ],
+    [
+     36,
+     0.410344
+    ],
+    [
+     44,
+     0.410344
+    ],
+    [
+     52,
+     0.410344
+    ],
+    [
+     60,
+     0.410344
+    ],
+    [
+     68,
+     0.410344
+    ],
+    [
+     76,
+     0.410503
+    ],
+    [
+     84,
+     0.427583
+    ]
+   ]
+  },
+  {
+   "cell": "crate-lift|map-elites|seed 5|pop 12|budget 60",
+   "evaluations": 60,
+   "hashRun1": "cda795fe",
+   "hashRun2": "cda795fe",
+   "hashChildProcess": "cda795fe",
+   "curveIdenticalSameProcess": true,
+   "curveIdenticalFreshProcess": true,
+   "differentSeedDiffers": true,
+   "curve": [
+    [
+     12,
+     0.169366
+    ],
+    [
+     24,
+     0.169366
+    ],
+    [
+     36,
+     0.169366
+    ],
+    [
+     48,
+     0.169366
+    ],
+    [
+     60,
+     0.179062
+    ]
+   ],
+   "curveOtherSeed": [
+    [
+     12,
+     0.166662
+    ],
+    [
+     24,
+     0.166662
+    ],
+    [
+     36,
+     0.166662
+    ],
+    [
+     48,
+     0.166662
+    ],
+    [
+     60,
+     0.166662
+    ]
+   ]
+  }
+ ],
+ "workerIndependence": {
+  "challenge": "sprint",
+  "genomes": 24,
+  "mainThreadSequential": "one Rapier instance, in order",
+  "workers": "2 worker_threads (separate WASM instances), reversed and interleaved order",
+  "comparedBits": "fitness, 8 behaviour values, energyUsed (float64 bit patterns)",
+  "mismatches": [],
+  "identical": true
+ }
+}

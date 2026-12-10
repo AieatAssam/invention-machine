@@ -297,3 +297,14 @@ Controllers: none; sensors: none; gears: 0.
 
 Lineage operators (oldest → newest): mutate → mutate → crossover+mutate:addJoint → mutate → mutate:rewireJoint → mutate → crossover+mutate:removePart
 
+## Robustness (held-out variations)
+
+Source: `docs/experiments/robustness.json` (npx tsx scripts/experiments/robustness.ts --nominal docs/experiments/main.runs.jsonl --robust docs/experiments/robust.runs.jsonl --challenges sprint --algorithm ga --heldout 5 --out docs/experiments/robustness.json)
+
+| challenge | training | n | nominal fitness | held-out mean | held-out worst (mean) | gap (nominal − held-out) |
+|---|---|---|---|---|---|---|
+| sprint | nominal | 8 | 0.379 | 0.367 ± 0.275 | 0.343 | 0.012 ± 0.027 |
+| sprint | robust (variation all) | 5 | 0.512 | 0.498 ± 0.309 | 0.407 | 0.014 ± 0.031 |
+
+sprint: held-out mean, robust vs nominal training: Mann–Whitney p = 0.435, A12 = 0.65; gap: p = 0.943, A12 = 0.475.
+

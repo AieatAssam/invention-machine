@@ -15,12 +15,12 @@ export const turnHandle: ChallengeSpec = {
   title: 'Crank the Handle',
   summary: 'Turn a stiff, loaded crank handle counter-clockwise as many times as possible by pushing on it.',
   description:
-    'A balanced crank — a hub, a 0.5 m arm with a knob, and a counterweight — turns on a fixed axle against friction (6 N·m) and viscous drag. The ' +
+    'A balanced crank — a hub, a 0.5 m arm with a knob, and a counterweight — turns on a fixed axle against friction (3 N·m) and viscous drag. The ' +
     'machine may anchor to the floor mount to its left but cannot attach to the crank: it must push, hook or roll ' +
     'against the arm or knob. Scored on the cumulative counter-clockwise angle of the crank at the end (weight 3; turning ' +
     'it back subtracts), its peak angle (weight 0.5, shaping) and its mean turning speed over the second half of the run ' +
-    '(weight 1). The machine leaving the cell disqualifies. Solved when the crank has made three full turns ' +
-    'counter-clockwise (≥ 6π rad) by the end of the run.',
+    '(weight 1). The machine leaving the cell disqualifies. Solved when the crank has made two full turns ' +
+    'counter-clockwise (≥ 4π rad) by the end of the run.',
   category: 'dexterity',
   tags: ['crank', 'rotation', 'contact', 'world-joint', 'anchored'],
   difficulty: 2,
@@ -49,7 +49,7 @@ export const turnHandle: ChallengeSpec = {
     },
   ],
   joints: [
-    { id: 'crank-axle', kind: 'revolute', a: 'ground', b: 'crank', anchorA: { x: 0.85, y: 0.66 }, anchorB: { x: 0, y: 0 }, load: { viscous: 1.5, coulomb: 6 } },
+    { id: 'crank-axle', kind: 'revolute', a: 'ground', b: 'crank', anchorA: { x: 0.85, y: 0.66 }, anchorB: { x: 0, y: 0 }, load: { viscous: 1, coulomb: 3 } },
   ],
   regions: [
     { id: 'sweep', label: 'Crank sweep', role: 'info', shape: { type: 'circle', radius: 0.6 }, pose: { x: 0.85, y: 0.66, angle: 0 } },
@@ -73,8 +73,8 @@ export const turnHandle: ChallengeSpec = {
   variations: {
     count: 4,
     params: [
-      { path: 'joints[crank-axle].load.coulomb', distribution: { type: 'uniform', min: 4, max: 9 } },
-      { path: 'joints[crank-axle].load.viscous', distribution: { type: 'uniform', min: 0.8, max: 2.5 } },
+      { path: 'joints[crank-axle].load.coulomb', distribution: { type: 'uniform', min: 2, max: 5 } },
+      { path: 'joints[crank-axle].load.viscous', distribution: { type: 'uniform', min: 0.5, max: 1.5 } },
       { path: 'objects[crank].mass', distribution: { type: 'uniform', min: 2, max: 4.5 } },
     ],
   },
@@ -85,14 +85,14 @@ export const turnHandle: ChallengeSpec = {
     rate: { label: 'Mean speed, second half', unit: 'rad/s', expr: { op: 'div', args: [{ op: 'sub', args: [turned, { op: 'valueAt', t: 7.5, args: [turned] }] }, 7.5] } },
   },
   objectives: [
-    { id: 'angle', label: 'Net CCW crank angle', unit: 'rad', goal: 'maximize', weight: 3, expr: turned, normalize: { worst: 0, best: 25 } },
+    { id: 'angle', label: 'Net CCW crank angle', unit: 'rad', goal: 'maximize', weight: 3, expr: turned, normalize: { worst: 0, best: 15 } },
     { id: 'peak', label: 'Peak crank angle (shaping)', unit: 'rad', goal: 'maximize', weight: 0.5, expr: { op: 'maxOver', args: [turned] }, normalize: { worst: 0, best: 6 } },
     {
       id: 'rate', label: 'Sustained speed (second half)', unit: 'rad/s', goal: 'maximize', weight: 1,
       expr: { op: 'div', args: [{ op: 'sub', args: [turned, { op: 'valueAt', t: 7.5, args: [turned] }] }, 7.5] }, normalize: { worst: 0, best: 2 },
     },
   ],
-  success: { op: 'ge', args: [turned, 18.85] },
+  success: { op: 'ge', args: [turned, 12.57] },
   penalties: [],
   disqualify: [
     { id: 'machine-lost', label: 'Machine left the cell', when: machineOutside(-3.8, 4.8, -1, 4.8) },

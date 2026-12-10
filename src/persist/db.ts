@@ -1,6 +1,8 @@
 import type { ChallengePack, ChallengeSpec, EngineState, EvalResult, Genome, Individual, LineageRecord } from '@/core';
 import { createMemoryBackend, DB_VERSION, openIdbBackend, type Backend, type StoreName } from './backend';
-import { decodeSnapshot, encodeSnapshot } from './snapshot';
+import { decodeSnapshot, encodeSnapshot, SnapshotError } from './snapshot';
+import { sanitizeLabSnapshot, type ImportRejection } from './sanitize';
+import { validateChallenge } from '@/challenge';
 import {
   DEFAULT_SETTINGS, SNAPSHOT_FORMAT,
   type AppSettings, type CheckpointRecord, type CustomChallengeRecord, type ExperimentRecord,
@@ -231,26 +233,60 @@ export class LabDb {
   async exportJson(): Promise<string> { return encodeSnapshot(await this.exportSnapshot()); }
 
   /**
-   * Import a snapshot. 'merge' upserts by id; 'replace' clears every store first.
-   * `acceptChallenge` lets the caller run the challenge validator (src/challenge) and drop invalid specs.
+   * Import a snapshot (untrusted). 'merge' upserts by id; 'replace' clears every store first.
+   *
+   * Safe by default: every record is validated BEFORE anything is written — custom challenges and packs
+   * through the challenge validator (only the validator's clean copies are stored), genomes of inventions
+   * and checkpoints through `parseGenome`, settings by key and type. Invalid records are dropped and
+   * listed in `rejected`; a structurally unusable file throws `SnapshotError` (never another error type)
+   * and leaves the database untouched (also in 'replace' mode).
+   * `acceptChallenge` is an optional EXTRA filter applied to already-validated specs.
    */
-  async importSnapshot(input: string | LabSnapshot, opts: { mode?: 'merge' | 'replace'; acceptChallenge?: (spec: ChallengeSpec) => boolean } = {}): Promise<{ counts: Record<string, number>; rejectedChallenges: string[] }> {
-    const snap = typeof input === 'string' ? decodeSnapshot(input) : decodeSnapshot(encodeSnapshot(input));
+  async importSnapshot(
+    input: string | LabSnapshot,
+    opts: { mode?: 'merge' | 'replace'; acceptChallenge?: (spec: ChallengeSpec) => boolean } = {},
+  ): Promise<{ counts: Record<string, number>; rejectedChallenges: string[]; rejected: ImportRejection[] }> {
+    let snap: LabSnapshot;
+    let rejected: ImportRejection[];
+    try {
+      const decoded = typeof input === 'string' ? decodeSnapshot(input) : decodeSnapshot(encodeSnapshot(input));
+      ({ snapshot: snap, rejected } = sanitizeLabSnapshot(decoded, { acceptChallenge: opts.acceptChallenge }));
+    } catch (e) {
+      if (e instanceof SnapshotError) throw e;
+      throw new SnapshotError(`Malformed snapshot (${e instanceof Error ? e.message.slice(0, 200) : 'unreadable'})`);
+    }
     if (opts.mode === 'replace') for (const s of ['experiments', 'checkpoints', 'inventions', 'challenges', 'packs', 'settings'] as const) await this.backend.clear(s);
-    const rejected: string[] = [];
-    const challenges = snap.challenges.filter((c) => { const ok = opts.acceptChallenge ? opts.acceptChallenge(c.spec) : true; if (!ok) rejected.push(c.id); return ok; });
-    const packs = snap.packs.map((p) => ({ ...p, pack: { ...p.pack, challenges: p.pack.challenges.filter((c) => !opts.acceptChallenge || opts.acceptChallenge(c)) } }));
     await this.backend.putMany('experiments', snap.experiments);
     await this.backend.putMany('checkpoints', snap.checkpoints);
     await this.backend.putMany('inventions', snap.inventions);
-    await this.backend.putMany('challenges', challenges);
-    await this.backend.putMany('packs', packs);
-    const known = Object.fromEntries(Object.entries(snap.settings).filter(([k]) => k in DEFAULT_SETTINGS || k === 'lastChallengeId'));
-    await this.saveSettings(known as Partial<AppSettings>);
+    await this.backend.putMany('challenges', snap.challenges);
+    await this.backend.putMany('packs', snap.packs);
+    await this.saveSettings(snap.settings);
     return {
-      counts: { experiments: snap.experiments.length, checkpoints: snap.checkpoints.length, inventions: snap.inventions.length, challenges: challenges.length, packs: packs.length },
-      rejectedChallenges: rejected,
+      counts: {
+        experiments: snap.experiments.length, checkpoints: snap.checkpoints.length, inventions: snap.inventions.length,
+        challenges: snap.challenges.length, packs: snap.packs.length,
+      },
+      rejectedChallenges: rejected.filter((r) => r.store === 'challenges').map((r) => r.id),
+      rejected,
     };
+  }
+
+  /**
+   * Stored custom challenges, re-validated on read: only records whose spec passes `validateChallenge`
+   * are returned, with the validator's clean copy as `spec`. Use this (not `challenges.list()`) anywhere
+   * a stored spec is simulated, rendered or shared — records written through `saveChallenge` or by older
+   * versions are not guaranteed to be valid.
+   */
+  async listValidChallenges(): Promise<{ valid: CustomChallengeRecord[]; invalid: { id: string; reason: string }[] }> {
+    const valid: CustomChallengeRecord[] = [];
+    const invalid: { id: string; reason: string }[] = [];
+    for (const r of await this.challenges.list()) {
+      const v = validateChallenge(r.spec);
+      if (v.ok && v.spec) valid.push({ ...r, spec: v.spec });
+      else invalid.push({ id: r.id, reason: v.issues.find((i) => i.severity === 'error')?.message ?? 'invalid' });
+    }
+    return { valid, invalid };
   }
 
   async clearAll(): Promise<void> {

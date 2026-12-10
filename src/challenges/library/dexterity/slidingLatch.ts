@@ -24,7 +24,7 @@ export const slidingLatch: ChallengeSpec = {
     'A steel bolt slides horizontally in a guide (travel 0–0.6 m) with a weak return spring and sliding friction, so it ' +
     'stays where it is left unless pushed past the detent. The latch window is 0.35–0.45 m of travel. Build a machine ' +
     '(it may anchor to the floor mount) that pushes or pulls the bolt by its tab into the window. Scored on the time the ' +
-    'bolt sits still (< 2 cm/s) in the window (weight 3), its final distance from the window centre (weight 2) and a ' +
+    'bolt sits still (< 2 cm/s) in the window with the machine NOT touching it (weight 3), its final distance from the window centre (weight 2) and a ' +
     'shaping term for its peak travel (weight 0.5). Solved when the bolt rests in the window, released by the machine, ' +
     'for 3 continuous seconds.',
   category: 'dexterity',
@@ -90,7 +90,7 @@ export const slidingLatch: ChallengeSpec = {
     latchedTime: { label: 'Time latched & released', unit: 's', expr: { op: 'timeWhere', args: [latched] } },
   },
   objectives: [
-    { id: 'window', label: 'Time still in window', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [inWindow] }, normalize: { worst: 0, best: 7 } },
+    { id: 'latched', label: 'Time latched & released', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [latched] }, normalize: { worst: 0, best: 7 } },
     { id: 'error', label: 'Final distance from window centre', unit: 'm', goal: 'minimize', weight: 2, expr: error, normalize: { worst: 0.4, best: 0 } },
     { id: 'peak', label: 'Peak travel (shaping)', unit: 'm', goal: 'maximize', weight: 0.5, expr: { op: 'maxOver', args: [{ op: 'min', args: [pos, 0.4] }] }, normalize: { worst: 0, best: 0.4 } },
   ],

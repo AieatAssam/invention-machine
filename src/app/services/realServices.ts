@@ -28,7 +28,7 @@ import { genomeOps } from '@/genome';
 import { compareAlgorithms, createEngine } from '@/evolution';
 import {
   ExperimentController, createDefaultBackend, createDefaultLiveSimulation, defaultEvalSeed, emptyPhysical,
-  genomeContextFor, isAbortError, WorkerPool, createEvalWorker, supportsModuleWorkers,
+  genomeContextFor, isAbortError, detectHardware, poolSizeFor, WorkerPool, createEvalWorker, supportsModuleWorkers,
   type BoundEvaluator, type ControllerState, type EvalBackend, type ExperimentCheckpoint, type LiveSimulation,
   type LiveStatus, type RuntimeDeps, type ThroughputStats,
 } from '@/runtime';
@@ -52,6 +52,7 @@ class Lru<V> {
   constructor(private readonly cap: number) {}
   get(k: string): V | undefined { const v = this.m.get(k); if (v !== undefined) { this.m.delete(k); this.m.set(k, v); } return v; }
   set(k: string, v: V): void { this.m.delete(k); this.m.set(k, v); while (this.m.size > this.cap) this.m.delete(this.m.keys().next().value as string); }
+  deleteWhere(pred: (k: string) => boolean): void { for (const k of [...this.m.keys()]) if (pred(k)) this.m.delete(k); }
 }
 
 function previewStride(spec: ChallengeSpec): number {
@@ -158,13 +159,23 @@ export async function createLabServices(): Promise<LabServices> {
     }
     return out;
   }
+  // Unsaved editor drafts registered for testing (validated; take priority over stored versions).
+  const drafts = new Map<string, ChallengeSpec>();
   async function getChallenge(id: string): Promise<ChallengeSpec | null> {
     const b = builtIn.get(id);
     if (b) return b;
+    const d = drafts.get(id);
+    if (d) return d;
     const cached = userSpecs.get(id);
     if (cached) return cached.spec;
     await loadUserChallenges();
     return userSpecs.get(id)?.spec ?? null;
+  }
+  /** Drop every cached spec / replay / preview of a challenge (after it was edited). */
+  function invalidate(id: string) {
+    userSpecs.delete(id);
+    previews.deleteWhere((k) => k.startsWith(`${id}:`));
+    replays.deleteWhere((k) => k.startsWith(`${id}|`));
   }
   async function requireChallenge(id: string): Promise<ChallengeSpec> {
     const s = await getChallenge(id);
@@ -496,8 +507,12 @@ export async function createLabServices(): Promise<LabServices> {
   };
   function subscribeThroughput(cb: (t: Throughput) => void) {
     tpListeners.add(cb);
-    cb(throughput());
-    tpTimer ??= setInterval(() => { const t = throughput(); for (const l of tpListeners) l(t); }, 500);
+    tpTimer ??= setInterval(() => {
+      (globalThis as Record<string, unknown>).__tpdbg = `${tpListeners.size}`;
+      const t = throughput();
+      for (const l of tpListeners) { try { l(t); } catch (err) { console.error(err); } }
+    }, 500);
+    try { cb(throughput()); } catch (err) { console.error('[throughput]', err); }
     return () => {
       tpListeners.delete(cb);
       if (!tpListeners.size && tpTimer) { clearInterval(tpTimer); tpTimer = null; }
@@ -571,7 +586,23 @@ export async function createLabServices(): Promise<LabServices> {
   const services: LabServices = {
     kind: 'engine',
     hardwareConcurrency,
-    async listChallenges() { return [...builtIn.values(), ...(await loadUserChallenges())]; },
+    async listChallenges() {
+      const user = await loadUserChallenges();
+      return [...builtIn.values(), ...user.map((c) => drafts.get(c.id) ?? c), ...[...drafts.values()].filter((d) => !user.some((u) => u.id === d.id))];
+    },
+    async registerChallenge(spec) {
+      const v = validateChallenge(spec);
+      if (!v.ok || !v.spec) return { ok: false, issues: v.issues.filter((i) => i.severity === 'error').map((i) => `${i.path ? `${i.path}: ` : ''}${i.message}`) };
+      if (builtIn.has(v.spec.id)) return { ok: false, issues: [`"${v.spec.id}" is a built-in challenge id; use a different id for an edited copy.`] };
+      invalidate(v.spec.id);
+      drafts.set(v.spec.id, v.spec);
+      return { ok: true, issues: [] };
+    },
+    invalidateChallenge(id) { invalidate(id); drafts.delete(id); },
+    workerCounts() {
+      const hw = detectHardware();
+      return { battery: poolSizeFor('battery', hw), balanced: poolSizeFor('balanced', hw), max: poolSizeFor('max', hw) };
+    },
     getChallenge,
     experiment: control,
     recordReplay,

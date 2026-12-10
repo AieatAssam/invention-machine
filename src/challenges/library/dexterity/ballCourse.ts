@@ -1,5 +1,5 @@
 import type { ChallengeSpec, Expr } from '../../../core';
-import { ALL_CONTROLLERS, ALL_PARTS, and, inRegion, machineOutside, obj, pick, posX, slow } from './shared';
+import { ALL_CONTROLLERS, ALL_PARTS, and, inRegion, machineOutside, num, obj, pick, posX, slow, touching } from './shared';
 
 /** Distance to the cup; a ball lying in the trap counts as the worst case. */
 const gap: Expr = { op: 'if', args: [inRegion('ball', 'trap'), 3.2, { op: 'distanceToRegion', ref: obj('ball'), region: 'cup' }] };
@@ -23,7 +23,7 @@ export const ballCourse: ChallengeSpec = {
     'the goal stands a 1.2 m wall, and beyond it a small cup sits on the floor. Build a ball run on the pegboard — ramps, ' +
     'chutes, deflectors and at most one motor — pinned to the board mounts, that delivers the ball into the cup. Scored on ' +
     'the final distance of the ball from the cup (weight 2; a ball left in the trap counts as worst), the time it rests in the cup (weight 3) and how far right it ' +
-    'ever got (weight 0.5, shaping). Losing the ball out of the world disqualifies. Solved when the ball rests in the cup ' +
+    'ever got plus up to 1.5 s of contact with the machine (small shaping terms). Losing the ball out of the world disqualifies. Solved when the ball rests in the cup ' +
     'for 1 continuous second.',
   category: 'dexterity',
   tags: ['ball', 'obstacle-course', 'ramp', 'guiding', 'pegboard'],
@@ -92,7 +92,8 @@ export const ballCourse: ChallengeSpec = {
   objectives: [
     { id: 'gap', label: 'Ball ends near the cup (trap = worst)', unit: 'm', goal: 'minimize', weight: 2, expr: gap, normalize: { worst: 3.2, best: 0 } },
     { id: 'cup-time', label: 'Time resting in cup', unit: 's', goal: 'maximize', weight: 3, expr: { op: 'timeWhere', args: [inCup] }, normalize: { worst: 0, best: 6 } },
-    { id: 'lead', label: 'Furthest right (shaping)', unit: 'm', goal: 'maximize', weight: 0.5, expr: lead, normalize: { worst: -0.6, best: 2.6 } },
+    { id: 'lead', label: 'Furthest right (shaping)', unit: 'm', goal: 'maximize', weight: 1, expr: lead, normalize: { worst: -0.6, best: 2.6 } },
+    { id: 'contact', label: 'Ball guided by the machine (shaping)', unit: 's', goal: 'maximize', weight: 0.3, expr: { op: 'min', args: [{ op: 'timeWhere', args: [touching(obj('ball'), 'machine')] }, 1.5] }, normalize: { worst: 0, best: 1.5 } },
   ],
   success: { op: 'heldFor', seconds: 1, args: [inCup] },
   penalties: [],

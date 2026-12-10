@@ -63,9 +63,9 @@ export const energyCounterweightCrane = define({
     moment: { label: 'Approx. counterweight moment (mass × 0.7 m)', unit: 'N·m', expr: { op: 'mul', args: [m('mass'), 9.81, 0.7] } },
   },
   objectives: [
-    { id: 'peak', label: 'Highest boom angle', unit: 'rad', goal: 'maximize', weight: 3, expr: maxOver(luff), normalize: { worst: -0.45, best: 0.78 } },
+    { id: 'peak', label: 'Highest boom angle', unit: 'rad', goal: 'maximize', weight: 1, expr: maxOver(luff), normalize: { worst: -0.45, best: 0.78 } },
     { id: 'held', label: 'Time above +0.5 rad', unit: 's', goal: 'maximize', weight: 1, expr: timeWhere(gt(luff, 0.5)), normalize: { worst: 0, best: 6 } },
-    { id: 'mass', label: 'Added mass (when it works)', unit: 'kg', goal: 'minimize', weight: 1.5, expr: iff(gt(maxOver(luff), 0.5), m('mass'), 150), normalize: { worst: 150, best: 40 } },
+    { id: 'mass', label: 'Added mass (when it works)', unit: 'kg', goal: 'minimize', weight: 3, expr: iff(gt(maxOver(luff), 0.5), m('mass'), 150), normalize: { worst: 90, best: 40 } },
   ],
   success: and(gt(maxOver(luff), 0.7), { op: 'heldFor', seconds: 3, args: [gt(luff, 0.5)] }, { op: 'le', args: [m('mass'), 55] }),
   penalties: [],
