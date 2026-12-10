@@ -82,6 +82,10 @@ interface JointRec {
   fric: ImpulseJoint | null;
   /** Coulomb friction stick anchor (joint coordinate where the joint last stuck; see updateFrictionAnchors). */
   fz: number;
+  /** the joint was slipping at the end of the last step */
+  fslip: boolean;
+  /** target speed last sent to the friction row */
+  fvt: number;
   /** rigid distance joints: the light link body that carries the two-sided (push AND pull) constraint */
   link: RAPIER_NS.RigidBody | null;
   limited: boolean; lo: number; hi: number;
@@ -767,7 +771,7 @@ export class PhysicsSimulation implements Simulation {
     return {
       id, source, kind, a, b,
       ax: num(anchorA?.x), ay: num(anchorA?.y), bx: num(anchorB?.x), by: num(anchorB?.y),
-      axisX: 1, axisY: 0, delta: 0, handle: null, fric: null, fz: 0, link: null, broken: false, breakForce: Infinity,
+      axisX: 1, axisY: 0, delta: 0, handle: null, fric: null, fz: 0, fslip: false, fvt: NaN, link: null, broken: false, breakForce: Infinity,
       limited: false, lo: 0, hi: 0, q: 0, qd: 0, raw: 0,
       stiffness: 0, damping: 0, rest: 0, length: 0, rope: false,
       motor: null, drive: null, load: null, driveTau: 0, driveOnlyTau: 0, qStartDrive: 0, driveState: { integ: 0, inv: 0 },
@@ -995,7 +999,7 @@ export class PhysicsSimulation implements Simulation {
         u.configureMotorPosition(j.rest, j.stiffness, j.damping);
         u.setMotorMaxForce(K.SPRING_MAX_FORCE);
       }
-      // Coulomb joint friction: a stiff motor row (target speed 0, target position = the stick anchor fz)
+      // Coulomb joint friction: a rigid velocity motor row (target speed 0, or a small return towards the stick anchor fz)
       // whose impulse is bounded by coulomb·dt, solved by Rapier together with limits, contacts and the other
       // joints. It holds a joint at rest against any effort ≤ coulomb (static friction; the position target
       // removes the solver's slow creep under load) and otherwise removes at most coulomb·dt of impulse
@@ -1011,7 +1015,7 @@ export class PhysicsSimulation implements Simulation {
         }
         f.configureMotorModel(R.MotorModel.ForceBased);
         f.setMotorMaxForce(fc);
-        j.fz = rebuild ? j.q : 0;
+        j.fz = rebuild ? j.q : 0; j.fvt = NaN;
         this.setFrictionTarget(j, f);
       }
     }
@@ -2563,23 +2567,34 @@ export class PhysicsSimulation implements Simulation {
 
   // ───────────────────────────── reactions & breaking ─────────────────────────────
 
-  /** Point the friction row of joint j at its stick anchor j.fz (Rapier's coordinate = ours: 0 as built). */
+  /**
+   * Target speed of the friction row of joint j: 0 while slipping; while stuck, a gentle return towards the
+   * stick anchor, −FRICTION_RETURN·(q − fz)/dt (|q − fz| ≤ FRICTION_SLIP), which cancels the solver's slow
+   * creep under a sustained load. The anchor is tracked in JS in our own (unwrapped) joint coordinate.
+   */
   private setFrictionTarget(j: JointRec, f: RAPIER_NS.UnitImpulseJoint): void {
-    const z = j.kind === 'revolute' ? wrapAngle(j.fz) : j.fz;
-    f.configureMotor(z, 0, K.JOINT_FRICTION_STIFFNESS, K.JOINT_FRICTION_DAMPING);
+    const vt = j.fslip ? 0 : (-K.FRICTION_RETURN * (j.q - j.fz)) / this.dt;
+    if (vt === j.fvt) return;
+    j.fvt = vt;
+    f.configureMotorVelocity(vt, K.JOINT_FRICTION_DAMPING);
   }
 
   /**
-   * Stick anchors of the Coulomb friction rows: while the joint stays within FRICTION_SLIP of its anchor it is
-   * stuck and the anchor is kept (the row pulls it back onto it: no creep); once it is further away it slips
-   * and the anchor jumps to the current position (pure kinetic friction, no pull-back).
+   * Stick anchors of the Coulomb friction rows. A joint that ends a step moving faster than
+   * FRICTION_STICK_SPEED, or further than FRICTION_SLIP from its anchor, is slipping: the anchor follows it
+   * and the row only opposes the motion (pure kinetic friction, target speed 0). Otherwise it is stuck and the
+   * anchor is kept, so the row's small return speed undoes any solver creep. A coasting joint thus re-anchors
+   * where it stopped (pull-back ≤ FRICTION_STICK_SPEED·dt).
    */
   private updateFrictionAnchors(): void {
     for (const j of this.joints) {
       if (!j.load || !(j.load.coulomb > 0) || j.broken || (j.kind !== 'revolute' && j.kind !== 'prismatic')) continue;
       const f = (j.fric ?? j.handle) as RAPIER_NS.UnitImpulseJoint | null;
-      if (!f || Math.abs(j.q - j.fz) <= K.FRICTION_SLIP) continue;
-      j.fz = j.q;
+      if (!f) continue;
+      // slipping: moving, or pushed out of the band → the anchor follows the joint (no pull-back)
+      const off = j.q - j.fz;
+      j.fslip = Math.abs(off) > K.FRICTION_SLIP || (off * j.qd > 0 && Math.abs(j.qd) > K.FRICTION_STICK_SPEED);
+      if (j.fslip) j.fz = j.q;
       this.setFrictionTarget(j, f);
     }
   }

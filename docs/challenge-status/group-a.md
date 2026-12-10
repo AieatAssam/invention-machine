@@ -286,3 +286,19 @@ drive. No spec was changed in this part.
 
 Open: loco-descent and loco-slippery need a mechanism other than a driven cart (for slippery, a non-rolling traction
 idea; for descent, a landing that spreads the impact over more travel). Neither was found in this pass.
+
+## Part 4: handling redesign attempts (sort-mass, in progress)
+
+Scratch-only experiments on handling-sort-mass (no change to `src/challenges/library/handling/` yet):
+
+- Parcel exit from the chute is about 3.3 m/s at about 31°. Free flight lands all parcels at x 1.0–1.3 in the
+  reject zone, so the near (heavy) bin cannot be reached by flight from the chute end alone.
+- A pivoted tilt tray with its pivot near the chute exit sorts heavy parcels left reliably in some settings but
+  the light parcels bounce and mis-sort. Too chaotic to be robust.
+- A pivoted plate (1.6 m, pivot at its centre, left end on the chute end, torsional spring at rest −0.6 rad)
+  continues the chute for light parcels, which slide to the far end. Heavy parcels tip it left so they rise, stop
+  and slide back off the left end into the heavy bin. Best run: nominal 3 of 4 correct, 0 wrong. Across the five
+  variations only 2 of 6 reach success (4 of 4 correct); the other cases mis-sort 1–2 parcels. Fitness about 0.74.
+- Stiffer springs, higher damping and other rest angles did not improve variation robustness.
+
+Status: sort-mass NOT proven. The remaining handling challenges have not been started.

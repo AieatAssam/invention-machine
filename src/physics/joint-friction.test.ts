@@ -129,17 +129,20 @@ describe('joint Coulomb load is stick-slip friction', () => {
       spec.simulation = { ...spec.simulation, duration: 4, timestep: DT, settleTime: 0 };
       const sim = createSimulation(spec, null, { seed: 1 });
       for (let i = 0; i < 60; i++) sim.step();
-      let prev = sim.probe.jointSpeed(kind), stopAt = -1, qStop = 0;
+      let prev = sim.probe.jointSpeed(kind), stopAt = -1, qStop = 0, minQd = 0, qMax = -Infinity, back = 0;
       const v0 = prev;
       expect(v0).toBeGreaterThan(0.5);
       for (let i = 60; i < 420; i++) {
         sim.step();
         const qd = sim.probe.jointSpeed(kind);
-        expect(qd).toBeGreaterThanOrEqual(-1e-6); // never reverses
+        const q = sim.probe.jointPosition(kind);
+        minQd = Math.min(minQd, qd); qMax = Math.max(qMax, q); back = Math.max(back, qMax - q);
         expect(qd).toBeLessThanOrEqual(prev + 1e-9); // never speeds up (no energy injected)
         if (stopAt < 0 && qd < 1e-6) { stopAt = i; qStop = sim.probe.jointPosition(kind); }
         prev = qd;
       }
+      expect(minQd).toBeGreaterThanOrEqual(-1e-6); // never reverses
+      expect(back).toBeLessThan(1e-5);
       // deceleration Fc/inertia → stopping time v0·inertia/Fc
       const tStop = (stopAt - 60) * DT, tExp = (v0 * inertia) / fc;
       expect(Math.abs(tStop - tExp)).toBeLessThan(0.03 * tExp + 2 * DT);
