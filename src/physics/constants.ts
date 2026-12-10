@@ -13,6 +13,8 @@ export const groups = (membership: number, filter: number) => (((membership & 0x
 
 /** Motor servo: τ = clamp(K·(ω* − ω)), K = SERVO_GAIN·I_eff/dt, I_eff = constrained effective inertia across the joint (lower bound). */
 export const SERVO_GAIN = 0.6;
+/** Servo integral time constant (s): removes steady-state droop under constant loads. */
+export const SERVO_TI = 0.25;
 /** Position-mode outer loop: ω* = clamp(POS_LOOP_RATE·(q* − q), ±maxSpeed) (1/s). */
 export const POS_LOOP_RATE = 15;
 /** Gear coupling: fraction of the velocity-coupling error removed per step, and phase-drift correction rate per step. */

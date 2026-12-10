@@ -1,0 +1,4471 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:invention-machine:schema:challenge:1",
+  "title": "Invention Machine challenge",
+  "description": "Invention Machine challenge (format version 1).",
+  "type": "object",
+  "properties": {
+    "formatVersion": {
+      "const": 1
+    },
+    "id": {
+      "description": "Unique challenge id.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+      "not": {
+        "enum": [
+          "ground",
+          "machine",
+          "terrain",
+          "__proto__",
+          "constructor",
+          "prototype"
+        ]
+      }
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "summary": {
+      "description": "One sentence.",
+      "type": "string",
+      "maxLength": 500
+    },
+    "description": {
+      "description": "Full brief.",
+      "type": "string",
+      "maxLength": 4000
+    },
+    "category": {
+      "enum": [
+        "locomotion",
+        "handling",
+        "transmission",
+        "civil",
+        "energy",
+        "dexterity",
+        "robotics",
+        "automation",
+        "precision",
+        "experimental"
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"
+      },
+      "maxItems": 16,
+      "uniqueItems": true
+    },
+    "difficulty": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "author": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "license": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "visual": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "camera": {
+          "type": "object",
+          "properties": {
+            "center": {
+              "$ref": "#/$defs/vec2"
+            },
+            "width": {
+              "type": "number",
+              "maximum": 400,
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "center",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        "accent": {
+          "description": "Hex colour.",
+          "type": "string",
+          "maxLength": 7,
+          "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+        }
+      },
+      "required": [
+        "description"
+      ],
+      "additionalProperties": false
+    },
+    "world": {
+      "type": "object",
+      "properties": {
+        "bounds": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "$ref": "#/$defs/vec2"
+            },
+            "max": {
+              "$ref": "#/$defs/vec2"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "gravity": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 100
+            },
+            "y": {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false
+        },
+        "airDrag": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "wind": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 100
+            },
+            "y": {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "bounds",
+        "gravity"
+      ],
+      "additionalProperties": false
+    },
+    "materials": {
+      "description": "Named materials.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+        "not": {
+          "enum": [
+            "__proto__",
+            "constructor",
+            "prototype"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "friction": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "restitution": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "density": {
+            "description": "kg/m² (areal).",
+            "type": "number",
+            "maximum": 100000,
+            "exclusiveMinimum": 0
+          },
+          "color": {
+            "description": "Hex colour.",
+            "type": "string",
+            "maxLength": 7,
+            "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+          }
+        },
+        "required": [
+          "friction",
+          "restitution",
+          "density"
+        ],
+        "additionalProperties": false
+      },
+      "maxProperties": 32
+    },
+    "terrain": {
+      "type": "array",
+      "items": {
+        "description": "Immovable scenery.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+            "not": {
+              "enum": [
+                "ground",
+                "machine",
+                "terrain",
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "shape": {
+            "$ref": "#/$defs/shape"
+          },
+          "pose": {
+            "$ref": "#/$defs/pose"
+          },
+          "material": {
+            "description": "Material name.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "id",
+          "shape",
+          "material"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 200
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "description": "A body placed by the challenge.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+            "not": {
+              "enum": [
+                "ground",
+                "machine",
+                "terrain",
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "body": {
+            "enum": [
+              "dynamic",
+              "kinematic",
+              "static"
+            ]
+          },
+          "shapes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/shape"
+            },
+            "minItems": 1,
+            "maxItems": 8
+          },
+          "pose": {
+            "$ref": "#/$defs/pose"
+          },
+          "material": {
+            "description": "Material name.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$"
+          },
+          "mass": {
+            "description": "Total mass in kg (overrides density).",
+            "type": "number",
+            "maximum": 100000,
+            "exclusiveMinimum": 0
+          },
+          "motion": {
+            "$ref": "#/$defs/motion"
+          },
+          "velocity": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": -1000,
+                "maximum": 1000
+              },
+              "y": {
+                "type": "number",
+                "minimum": -1000,
+                "maximum": 1000
+              },
+              "angular": {
+                "type": "number",
+                "minimum": -1000,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"
+            },
+            "maxItems": 16,
+            "uniqueItems": true
+          },
+          "fragile": {
+            "type": "object",
+            "properties": {
+              "maxAcceleration": {
+                "type": "number",
+                "maximum": 10000000,
+                "exclusiveMinimum": 0
+              },
+              "maxImpulse": {
+                "type": "number",
+                "maximum": 10000000,
+                "exclusiveMinimum": 0
+              }
+            },
+            "additionalProperties": false
+          },
+          "sensor": {
+            "type": "boolean"
+          },
+          "collidesWithMachine": {
+            "type": "boolean"
+          },
+          "color": {
+            "description": "Hex colour.",
+            "type": "string",
+            "maxLength": 7,
+            "pattern": "^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$"
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "shapes",
+          "pose",
+          "material"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 120
+    },
+    "joints": {
+      "type": "array",
+      "items": {
+        "description": "Joint defined by the challenge between objects / ground.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+            "not": {
+              "enum": [
+                "ground",
+                "machine",
+                "terrain",
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "kind": {
+            "enum": [
+              "revolute",
+              "prismatic",
+              "weld",
+              "spring",
+              "distance"
+            ]
+          },
+          "a": {
+            "description": "Object id or \"ground\".",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$"
+          },
+          "b": {
+            "description": "Object id or \"ground\".",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$"
+          },
+          "anchorA": {
+            "$ref": "#/$defs/vec2"
+          },
+          "anchorB": {
+            "$ref": "#/$defs/vec2"
+          },
+          "axis": {
+            "$ref": "#/$defs/vec2"
+          },
+          "limits": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -10000,
+              "maximum": 10000
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "stiffness": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000000
+          },
+          "damping": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "rest": {
+            "type": "number",
+            "minimum": -10000,
+            "maximum": 10000
+          },
+          "length": {
+            "type": "number",
+            "maximum": 400,
+            "exclusiveMinimum": 0
+          },
+          "rope": {
+            "type": "boolean"
+          },
+          "drive": {
+            "type": "object",
+            "properties": {
+              "speed": {
+                "type": "number",
+                "minimum": -100,
+                "maximum": 100
+              },
+              "maxTorque": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "onTime": {
+                "type": "number",
+                "maximum": 60,
+                "exclusiveMinimum": 0
+              },
+              "offTime": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 60
+              }
+            },
+            "required": [
+              "speed",
+              "maxTorque"
+            ],
+            "additionalProperties": false
+          },
+          "load": {
+            "type": "object",
+            "properties": {
+              "viscous": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "coulomb": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            },
+            "additionalProperties": false
+          },
+          "breakForce": {
+            "type": "number",
+            "maximum": 1000000000,
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "a",
+          "b",
+          "anchorA",
+          "anchorB"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 120
+    },
+    "regions": {
+      "type": "array",
+      "items": {
+        "description": "Named area.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+            "not": {
+              "enum": [
+                "ground",
+                "machine",
+                "terrain",
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "role": {
+            "enum": [
+              "start",
+              "target",
+              "forbidden",
+              "checkpoint",
+              "info"
+            ]
+          },
+          "shape": {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "enum": [
+                  "box",
+                  "circle"
+                ]
+              }
+            },
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "const": "box"
+                  },
+                  "width": {
+                    "type": "number",
+                    "maximum": 400,
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "maximum": 400,
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "type",
+                  "width",
+                  "height"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "const": "circle"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "maximum": 400,
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "type",
+                  "radius"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "pose": {
+            "$ref": "#/$defs/pose"
+          },
+          "attachedTo": {
+            "description": "Object id the region rides along with.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "shape",
+          "pose"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 40
+    },
+    "mounts": {
+      "type": "array",
+      "items": {
+        "description": "Attachment point for the invention.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+            "not": {
+              "enum": [
+                "ground",
+                "machine",
+                "terrain",
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "on": {
+            "description": "\"ground\" or an object id.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$"
+          },
+          "position": {
+            "$ref": "#/$defs/vec2"
+          },
+          "allowedJoints": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "revolute",
+                "prismatic",
+                "weld",
+                "spring",
+                "distance"
+              ]
+            },
+            "maxItems": 5,
+            "uniqueItems": true
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          }
+        },
+        "required": [
+          "id",
+          "on",
+          "position"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 40
+    },
+    "build": {
+      "description": "Build rules.",
+      "type": "object",
+      "properties": {
+        "spawn": {
+          "$ref": "#/$defs/pose"
+        },
+        "envelope": {
+          "description": "Construction boundary in world coordinates.",
+          "type": "object",
+          "properties": {
+            "min": {
+              "$ref": "#/$defs/vec2"
+            },
+            "max": {
+              "$ref": "#/$defs/vec2"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "allowedParts": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "beam",
+              "plate",
+              "wheel",
+              "gear",
+              "cam",
+              "weight",
+              "polygon"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 7,
+          "uniqueItems": true
+        },
+        "allowedJoints": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "revolute",
+              "prismatic",
+              "weld",
+              "spring",
+              "distance"
+            ]
+          },
+          "maxItems": 5,
+          "uniqueItems": true
+        },
+        "allowedControllers": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "constant",
+              "oscillator",
+              "neuron",
+              "threshold",
+              "sequence"
+            ]
+          },
+          "maxItems": 5,
+          "uniqueItems": true
+        },
+        "allowMotors": {
+          "type": "boolean"
+        },
+        "allowSensors": {
+          "type": "boolean"
+        },
+        "allowGears": {
+          "type": "boolean"
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "maxParts": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 40
+            },
+            "maxJoints": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 80
+            },
+            "maxMass": {
+              "type": "number",
+              "maximum": 100000,
+              "exclusiveMinimum": 0
+            },
+            "minMass": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "maxMotors": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 80
+            },
+            "maxMotorTorque": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 5000
+            },
+            "maxMotorSpeed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 40
+            },
+            "maxPower": {
+              "type": "number",
+              "maximum": 10000000,
+              "exclusiveMinimum": 0
+            },
+            "energyBudget": {
+              "type": "number",
+              "maximum": 1000000000,
+              "exclusiveMinimum": 0
+            },
+            "maxSprings": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 80
+            },
+            "maxSpringStiffness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 200000
+            },
+            "allowPreload": {
+              "type": "boolean"
+            },
+            "maxMaterialArea": {
+              "type": "number",
+              "maximum": 10000,
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "maxParts",
+            "maxJoints",
+            "maxMass",
+            "maxMotors",
+            "maxMotorTorque",
+            "maxMotorSpeed"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "spawn",
+        "envelope",
+        "allowedParts",
+        "allowedJoints",
+        "allowedControllers",
+        "allowMotors",
+        "allowSensors",
+        "allowGears",
+        "limits"
+      ],
+      "additionalProperties": false
+    },
+    "simulation": {
+      "type": "object",
+      "properties": {
+        "duration": {
+          "type": "number",
+          "maximum": 60,
+          "exclusiveMinimum": 0
+        },
+        "timestep": {
+          "description": "1/60, 1/120 or 1/240.",
+          "type": "number",
+          "maximum": 0.1,
+          "exclusiveMinimum": 0
+        },
+        "settleTime": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        }
+      },
+      "required": [
+        "duration",
+        "timestep",
+        "settleTime"
+      ],
+      "additionalProperties": false
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "description": "Scheduled event.",
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "enum": [
+              "impulse",
+              "force",
+              "disableMotor",
+              "breakJoint",
+              "setGravity",
+              "setWind",
+              "removeObject",
+              "releaseObject",
+              "setMotion"
+            ]
+          }
+        },
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "description": "Scored time (s).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 60
+              },
+              "type": {
+                "const": "impulse"
+              },
+              "target": {
+                "description": "Object id or \"machine\".",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$"
+              },
+              "impulse": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              },
+              "jitter": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3.141592653589793
+              }
+            },
+            "required": [
+              "at",
+              "type",
+              "target",
+              "impulse"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "description": "Scored time (s).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 60
+              },
+              "type": {
+                "const": "force"
+              },
+              "target": {
+                "description": "Object id or \"machine\".",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$"
+              },
+              "force": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": -1000000,
+                    "maximum": 1000000
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              },
+              "duration": {
+                "type": "number",
+                "maximum": 60,
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "at",
+              "type",
+              "target",
+              "force",
+              "duration"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "description": "Scored time (s).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 60
+              },
+              "type": {
+                "const": "disableMotor"
+              },
+              "motor": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 79
+                  },
+                  {
+                    "const": "random"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "at",
+              "type",
+              "motor"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "description": "Scored time (s).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 60
+              },
+              "type": {
+                "const": "breakJoint"
+              },
+              "joint": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 79
+                  },
+                  {
+                    "const": "random"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "at",
+              "type",
+              "joint"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "description": "Scored time (s).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 60
+              },
+              "type": {
+                "const": "setGravity"
+              },
+              "gravity": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": -100,
+                    "maximum": 100
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": -100,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "at",
+              "type",
+              "gravity"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "description": "Scored time (s).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 60
+              },
+              "type": {
+                "const": "setWind"
+              },
+              "wind": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": -100,
+                    "maximum": 100
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": -100,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "at",
+              "type",
+              "wind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "description": "Scored time (s).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 60
+              },
+              "type": {
+                "const": "removeObject"
+              },
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$"
+              }
+            },
+            "required": [
+              "at",
+              "type",
+              "object"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "description": "Scored time (s).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 60
+              },
+              "type": {
+                "const": "releaseObject"
+              },
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$"
+              }
+            },
+            "required": [
+              "at",
+              "type",
+              "object"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "at": {
+                "description": "Scored time (s).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 60
+              },
+              "type": {
+                "const": "setMotion"
+              },
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$"
+              },
+              "motion": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/motion"
+                  },
+                  {
+                    "const": null
+                  }
+                ]
+              }
+            },
+            "required": [
+              "at",
+              "type",
+              "object",
+              "motion"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "maxItems": 40
+    },
+    "variations": {
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "description": "Path into the spec, e.g. \"objects[0].pose.x\", \"objects[crate].mass\", \"materials.ice.friction\".",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "distribution": {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "uniform",
+                      "normal",
+                      "choice"
+                    ]
+                  }
+                },
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "uniform"
+                      },
+                      "min": {
+                        "type": "number",
+                        "minimum": -1000000,
+                        "maximum": 1000000
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": -1000000,
+                        "maximum": 1000000
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "normal"
+                      },
+                      "mean": {
+                        "type": "number",
+                        "minimum": -1000000,
+                        "maximum": 1000000
+                      },
+                      "sd": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000
+                      },
+                      "min": {
+                        "type": "number",
+                        "minimum": -1000000,
+                        "maximum": 1000000
+                      },
+                      "max": {
+                        "type": "number",
+                        "minimum": -1000000,
+                        "maximum": 1000000
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "mean",
+                      "sd"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "const": "choice"
+                      },
+                      "values": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": -1000000,
+                          "maximum": 1000000
+                        },
+                        "minItems": 1,
+                        "maxItems": 32
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "values"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "relative": {
+                "description": "Add the sample to the current value instead of replacing it.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "path",
+              "distribution"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 24
+        }
+      },
+      "required": [
+        "count",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "metrics": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+        "not": {
+          "enum": [
+            "__proto__",
+            "constructor",
+            "prototype"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "expr": {
+            "$ref": "#/$defs/expr"
+          }
+        },
+        "required": [
+          "label",
+          "expr"
+        ],
+        "additionalProperties": false
+      },
+      "maxProperties": 24
+    },
+    "objectives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+            "not": {
+              "enum": [
+                "ground",
+                "machine",
+                "terrain",
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "expr": {
+            "description": "Number-valued expression.",
+            "$ref": "#/$defs/expr"
+          },
+          "goal": {
+            "enum": [
+              "maximize",
+              "minimize"
+            ]
+          },
+          "weight": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "normalize": {
+            "description": "worst → 0, best → 1 (clamped).",
+            "type": "object",
+            "properties": {
+              "worst": {
+                "type": "number",
+                "minimum": -1000000000,
+                "maximum": 1000000000
+              },
+              "best": {
+                "type": "number",
+                "minimum": -1000000000,
+                "maximum": 1000000000
+              }
+            },
+            "required": [
+              "worst",
+              "best"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "expr",
+          "goal",
+          "weight",
+          "normalize"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 12
+    },
+    "success": {
+      "description": "Boolean expression: solved?",
+      "$ref": "#/$defs/expr"
+    },
+    "penalties": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+            "not": {
+              "enum": [
+                "ground",
+                "machine",
+                "terrain",
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "expr": {
+            "$ref": "#/$defs/expr"
+          },
+          "weight": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "expr",
+          "weight"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 16
+    },
+    "disqualify": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+            "not": {
+              "enum": [
+                "ground",
+                "machine",
+                "terrain",
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "when": {
+            "$ref": "#/$defs/expr"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "when"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 16
+    },
+    "difficultyLevels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+            "not": {
+              "enum": [
+                "ground",
+                "machine",
+                "terrain",
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "patch": {
+            "description": "RFC 7386 JSON merge patch.",
+            "type": "object",
+            "$ref": "#/$defs/safeJson"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "patch"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 8
+    },
+    "reference": {
+      "type": "object",
+      "properties": {
+        "notes": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "genomes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/$defs/safeJson"
+          },
+          "maxItems": 8
+        },
+        "baselineFitness": {
+          "type": "number",
+          "minimum": -10000000,
+          "maximum": 10000000
+        },
+        "targetFitness": {
+          "type": "number",
+          "minimum": -10000000,
+          "maximum": 10000000
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "formatVersion",
+    "id",
+    "title",
+    "summary",
+    "description",
+    "category",
+    "tags",
+    "difficulty",
+    "visual",
+    "world",
+    "materials",
+    "terrain",
+    "objects",
+    "joints",
+    "regions",
+    "mounts",
+    "build",
+    "simulation",
+    "events",
+    "variations",
+    "metrics",
+    "objectives",
+    "success",
+    "penalties",
+    "disqualify"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "vec2": {
+      "description": "2D vector (m, or m/s, N… depending on context).",
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": -10000,
+          "maximum": 10000
+        },
+        "y": {
+          "type": "number",
+          "minimum": -10000,
+          "maximum": 10000
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
+    },
+    "pose": {
+      "description": "Position (m) and orientation (rad).",
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": -10000,
+          "maximum": 10000
+        },
+        "y": {
+          "type": "number",
+          "minimum": -10000,
+          "maximum": 10000
+        },
+        "angle": {
+          "description": "Angle in radians.",
+          "type": "number",
+          "minimum": -1000,
+          "maximum": 1000
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "angle"
+      ],
+      "additionalProperties": false
+    },
+    "shape": {
+      "description": "Collision shape in the body frame.",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "box",
+            "circle",
+            "polygon",
+            "polyline",
+            "heightfield"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "description": "Rectangle centred on the body origin (plus optional offset).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "box"
+            },
+            "width": {
+              "description": "m",
+              "type": "number",
+              "maximum": 400,
+              "exclusiveMinimum": 0
+            },
+            "height": {
+              "description": "m",
+              "type": "number",
+              "maximum": 400,
+              "exclusiveMinimum": 0
+            },
+            "offset": {
+              "$ref": "#/$defs/pose"
+            }
+          },
+          "required": [
+            "type",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Circle.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "circle"
+            },
+            "radius": {
+              "description": "m",
+              "type": "number",
+              "maximum": 400,
+              "exclusiveMinimum": 0
+            },
+            "offset": {
+              "$ref": "#/$defs/vec2"
+            }
+          },
+          "required": [
+            "type",
+            "radius"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Convex polygon, 3–12 vertices, counter-clockwise.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "polygon"
+            },
+            "vertices": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/vec2"
+              },
+              "minItems": 3,
+              "maxItems": 12
+            }
+          },
+          "required": [
+            "type",
+            "vertices"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Open chain of segments (terrain only).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "polyline"
+            },
+            "points": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/vec2"
+              },
+              "minItems": 2,
+              "maxItems": 400
+            }
+          },
+          "required": [
+            "type",
+            "points"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Evenly spaced heights from local x = 0 (terrain only).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "heightfield"
+            },
+            "heights": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": -10000,
+                "maximum": 10000
+              },
+              "minItems": 2,
+              "maxItems": 400
+            },
+            "spacing": {
+              "description": "m between samples",
+              "type": "number",
+              "maximum": 400,
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "type",
+            "heights",
+            "spacing"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "motion": {
+      "description": "Scripted motion of a kinematic object.",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "oscillate",
+            "linear",
+            "rotate",
+            "path"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "description": "pose(t) = pose0 + amplitude·sin(2π·f·t + phase) along axis.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "oscillate"
+            },
+            "axis": {
+              "$ref": "#/$defs/vec2"
+            },
+            "amplitude": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "frequency": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "phase": {
+              "description": "Angle in radians.",
+              "type": "number",
+              "minimum": -1000,
+              "maximum": 1000
+            }
+          },
+          "required": [
+            "type",
+            "axis",
+            "amplitude",
+            "frequency"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Constant velocity, optionally wrapping back.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "linear"
+            },
+            "velocity": {
+              "$ref": "#/$defs/vec2"
+            },
+            "wrapDistance": {
+              "type": "number",
+              "maximum": 400,
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "type",
+            "velocity"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Constant angular velocity (rad/s).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "rotate"
+            },
+            "angularVelocity": {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "type",
+            "angularVelocity"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Waypoints at constant speed.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "path"
+            },
+            "points": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/vec2"
+              },
+              "minItems": 2,
+              "maxItems": 64
+            },
+            "speed": {
+              "type": "number",
+              "maximum": 100,
+              "exclusiveMinimum": 0
+            },
+            "loop": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "points",
+            "speed"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "targetPath": {
+      "description": "Target path (data, not code).",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "line",
+            "circle",
+            "polyline",
+            "lissajous"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "description": "Straight segment from → to.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "line"
+            },
+            "from": {
+              "$ref": "#/$defs/vec2"
+            },
+            "to": {
+              "$ref": "#/$defs/vec2"
+            }
+          },
+          "required": [
+            "type",
+            "from",
+            "to"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Circle, traversed counter-clockwise starting at angle `phase`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "circle"
+            },
+            "center": {
+              "$ref": "#/$defs/vec2"
+            },
+            "radius": {
+              "type": "number",
+              "maximum": 400,
+              "exclusiveMinimum": 0
+            },
+            "phase": {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "type",
+            "center",
+            "radius"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Polyline (closed → returns to the first point).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "polyline"
+            },
+            "points": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/vec2"
+              },
+              "minItems": 2,
+              "maxItems": 128
+            },
+            "closed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "points"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "x = cx + ax·sin(a·2πu + phase), y = cy + ay·sin(b·2πu).",
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "lissajous"
+            },
+            "center": {
+              "$ref": "#/$defs/vec2"
+            },
+            "ax": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 400
+            },
+            "ay": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 400
+            },
+            "a": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "b": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "phase": {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "type",
+            "center",
+            "ax",
+            "ay",
+            "a",
+            "b"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "expr": {
+      "description": "Safe expression: a number, a boolean, or an operator node {\"op\", \"args\", …params}. Max 200 nodes, depth 16; number vs boolean typing and id references are checked by the validator.",
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": -1000000000,
+          "maximum": 1000000000
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/$defs/exprNode"
+        }
+      ]
+    },
+    "exprNode": {
+      "type": "object",
+      "required": [
+        "op"
+      ],
+      "properties": {
+        "op": {
+          "enum": [
+            "add",
+            "sub",
+            "mul",
+            "div",
+            "neg",
+            "abs",
+            "min",
+            "max",
+            "clamp",
+            "pow",
+            "sqrt",
+            "sign",
+            "lerp",
+            "mod",
+            "hypot",
+            "num",
+            "lt",
+            "le",
+            "gt",
+            "ge",
+            "eq",
+            "ne",
+            "between",
+            "and",
+            "or",
+            "not",
+            "if",
+            "time",
+            "const",
+            "posX",
+            "posY",
+            "angle",
+            "velX",
+            "velY",
+            "speed",
+            "omega",
+            "mass",
+            "bounds",
+            "distance",
+            "distanceToRegion",
+            "inRegion",
+            "fractionInRegion",
+            "touching",
+            "contactForce",
+            "jointPosition",
+            "jointSpeed",
+            "broken",
+            "measure",
+            "tagCount",
+            "tagSum",
+            "tagMean",
+            "tagMin",
+            "tagMax",
+            "tagAll",
+            "tagAny",
+            "final",
+            "initial",
+            "delta",
+            "maxOver",
+            "minOver",
+            "meanOver",
+            "integral",
+            "rms",
+            "variance",
+            "std",
+            "valueAt",
+            "timeWhere",
+            "fractionWhere",
+            "firstTime",
+            "lastTime",
+            "heldFor",
+            "longestStreak",
+            "eventCount",
+            "ever",
+            "always",
+            "sequence",
+            "pathLength",
+            "trackingError",
+            "pathCoverage"
+          ]
+        }
+      },
+      "oneOf": [
+        {
+          "title": "add",
+          "description": "Sum of 2–16 numbers.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "add"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "sub",
+          "description": "a − b.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "sub"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "mul",
+          "description": "Product of 2–16 numbers.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "mul"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "div",
+          "description": "Safe division a / b (returns `ifZero`, default 0, when b ≈ 0).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "div"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "ifZero": {
+              "type": "number",
+              "minimum": -1000000000,
+              "maximum": 1000000000,
+              "description": "Result when |b| < 1e-12 (default 0)."
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "neg",
+          "description": "−a.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "neg"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "abs",
+          "description": "|a|.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "abs"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "min",
+          "description": "Smallest of 1–16 numbers.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "min"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "max",
+          "description": "Largest of 1–16 numbers.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "max"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "clamp",
+          "description": "clamp(x, lo, hi).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "clamp"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "pow",
+          "description": "Bounded power: exponent clamped to [−16, 16], result to ±1e12; negative base with fractional exponent → 0.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "pow"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "sqrt",
+          "description": "√max(0, a).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "sqrt"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "sign",
+          "description": "−1, 0 or 1.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "sign"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "lerp",
+          "description": "a + (b − a)·t (t not clamped).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "lerp"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "mod",
+          "description": "Floored modulo (result has the sign of b); b = 0 → 0.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "mod"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "hypot",
+          "description": "√(a² + b²).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "hypot"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "num",
+          "description": "Boolean → 1 or 0.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "num"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "lt",
+          "description": "a < b.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "lt"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "le",
+          "description": "a ≤ b.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "le"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "gt",
+          "description": "a > b.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "gt"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "ge",
+          "description": "a ≥ b.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "ge"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "eq",
+          "description": "|a − b| ≤ tol.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "eq"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "tol": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000,
+              "description": "Absolute tolerance (default 1e-9)."
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "ne",
+          "description": "|a − b| > tol.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "ne"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "tol": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000,
+              "description": "Absolute tolerance (default 1e-9)."
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "between",
+          "description": "lo ≤ x ≤ hi.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "between"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "and",
+          "description": "All true (short-circuit).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "and"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "or",
+          "description": "Any true (short-circuit).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "or"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 16
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "not",
+          "description": "Negation.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "not"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "if",
+          "description": "if(cond, then, else); both branches must have the same type.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "if"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "time",
+          "description": "Scored time in seconds.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "time"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "const",
+          "description": "Challenge constant (from the spec): gravityX/Y, gravity (magnitude), duration, timestep, settleTime, boundsMinX/MinY/MaxX/MaxY, pi.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "const"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "name": {
+              "enum": [
+                "gravityX",
+                "gravityY",
+                "gravity",
+                "duration",
+                "timestep",
+                "settleTime",
+                "boundsMinX",
+                "boundsMinY",
+                "boundsMaxX",
+                "boundsMaxY",
+                "pi"
+              ],
+              "description": "Constant name."
+            }
+          },
+          "required": [
+            "op",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "posX",
+          "description": "x position (machine → centre of mass).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "posX"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            }
+          },
+          "required": [
+            "op",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "posY",
+          "description": "y position.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "posY"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            }
+          },
+          "required": [
+            "op",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "angle",
+          "description": "Orientation (rad).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "angle"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            }
+          },
+          "required": [
+            "op",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "velX",
+          "description": "x velocity (m/s).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "velX"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            }
+          },
+          "required": [
+            "op",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "velY",
+          "description": "y velocity (m/s).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "velY"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            }
+          },
+          "required": [
+            "op",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "speed",
+          "description": "Linear speed |v| (m/s).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "speed"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            }
+          },
+          "required": [
+            "op",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "omega",
+          "description": "Angular velocity (rad/s).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "omega"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            }
+          },
+          "required": [
+            "op",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "mass",
+          "description": "Mass in kg.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "mass"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            }
+          },
+          "required": [
+            "op",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "bounds",
+          "description": "Axis-aligned bounds of the machine or an object.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "bounds"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            },
+            "side": {
+              "enum": [
+                "minX",
+                "minY",
+                "maxX",
+                "maxY",
+                "width",
+                "height"
+              ],
+              "description": "Which extent."
+            }
+          },
+          "required": [
+            "op",
+            "ref",
+            "side"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "distance",
+          "description": "Distance between two entity centres.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "distance"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "a": {
+              "description": "First entity.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            },
+            "b": {
+              "description": "Second entity.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            },
+            "axis": {
+              "enum": [
+                "xy",
+                "x",
+                "y"
+              ],
+              "description": "\"xy\" (Euclidean, default), \"x\" or \"y\" (absolute difference)."
+            }
+          },
+          "required": [
+            "op",
+            "a",
+            "b"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "distanceToRegion",
+          "description": "Distance from the entity centre to the region boundary (0 when inside).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "distanceToRegion"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            },
+            "region": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+              "description": "Region id (bare, without \"region:\")."
+            }
+          },
+          "required": [
+            "op",
+            "ref",
+            "region"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "inRegion",
+          "description": "Is the entity centre (machine: COM) inside the region?",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "inRegion"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            },
+            "region": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+              "description": "Region id (bare, without \"region:\")."
+            }
+          },
+          "required": [
+            "op",
+            "ref",
+            "region"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "fractionInRegion",
+          "description": "Fraction of machine parts inside the region (objects: 0 or 1).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "fractionInRegion"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            },
+            "region": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+              "description": "Region id (bare, without \"region:\")."
+            }
+          },
+          "required": [
+            "op",
+            "ref",
+            "region"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "touching",
+          "description": "Are a and b in contact?",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "touching"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "a": {
+              "description": "First entity.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            },
+            "b": {
+              "description": "Second entity.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            }
+          },
+          "required": [
+            "op",
+            "a",
+            "b"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "contactForce",
+          "description": "Total normal contact force between a and b this step (N).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "contactForce"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "a": {
+              "description": "First entity.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            },
+            "b": {
+              "description": "Second entity.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            }
+          },
+          "required": [
+            "op",
+            "a",
+            "b"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "jointPosition",
+          "description": "World-joint coordinate (rad, cumulative; or m).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "jointPosition"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "joint": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+              "description": "World joint id (bare)."
+            }
+          },
+          "required": [
+            "op",
+            "joint"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "jointSpeed",
+          "description": "World-joint speed (rad/s or m/s).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "jointSpeed"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "joint": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+              "description": "World joint id (bare)."
+            }
+          },
+          "required": [
+            "op",
+            "joint"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "broken",
+          "description": "Has a fragile object broken (tag: any of them)?",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "broken"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            }
+          },
+          "required": [
+            "op",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "measure",
+          "description": "Machine-level measurement (see MachineMeasure).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "measure"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "name": {
+              "enum": [
+                "mass",
+                "partCount",
+                "jointCount",
+                "motorCount",
+                "springCount",
+                "materialArea",
+                "complexity",
+                "energyUsed",
+                "workDone",
+                "power",
+                "peakPower",
+                "kineticEnergy",
+                "potentialEnergy",
+                "elasticEnergy",
+                "maxSpeed",
+                "maxAcceleration",
+                "comX",
+                "comY",
+                "comVx",
+                "comVy",
+                "minX",
+                "maxX",
+                "minY",
+                "maxY",
+                "uprightness",
+                "brokenJoints",
+                "activeMotors",
+                "peakJointForce",
+                "groundContacts",
+                "maxPenetration"
+              ],
+              "description": "MachineMeasure name."
+            }
+          },
+          "required": [
+            "op",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "tagCount",
+          "description": "Number of tagged objects (optionally only those where the boolean arg is true).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "tagCount"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 0,
+              "maxItems": 1
+            },
+            "tag": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+              "description": "Object tag to aggregate over."
+            }
+          },
+          "required": [
+            "op",
+            "tag"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "tagSum",
+          "description": "Sum of the arg over tagged objects.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "tagSum"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            },
+            "tag": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+              "description": "Object tag to aggregate over."
+            }
+          },
+          "required": [
+            "op",
+            "args",
+            "tag"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "tagMean",
+          "description": "Mean of the arg (0 if none).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "tagMean"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            },
+            "tag": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+              "description": "Object tag to aggregate over."
+            }
+          },
+          "required": [
+            "op",
+            "args",
+            "tag"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "tagMin",
+          "description": "Minimum of the arg (0 if none).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "tagMin"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            },
+            "tag": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+              "description": "Object tag to aggregate over."
+            }
+          },
+          "required": [
+            "op",
+            "args",
+            "tag"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "tagMax",
+          "description": "Maximum of the arg (0 if none).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "tagMax"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            },
+            "tag": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+              "description": "Object tag to aggregate over."
+            }
+          },
+          "required": [
+            "op",
+            "args",
+            "tag"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "tagAll",
+          "description": "Arg true for every tagged object (false when there are none).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "tagAll"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            },
+            "tag": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+              "description": "Object tag to aggregate over."
+            }
+          },
+          "required": [
+            "op",
+            "args",
+            "tag"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "tagAny",
+          "description": "Arg true for at least one tagged object.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "tagAny"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            },
+            "tag": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$",
+              "description": "Object tag to aggregate over."
+            }
+          },
+          "required": [
+            "op",
+            "args",
+            "tag"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "final",
+          "description": "Value at the last scored step (same as the bare expression at the end).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "final"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "initial",
+          "description": "Value at the first scored step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "initial"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "delta",
+          "description": "final − initial.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "delta"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "maxOver",
+          "description": "Maximum over time.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "maxOver"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "minOver",
+          "description": "Minimum over time.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "minOver"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "meanOver",
+          "description": "Time average.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "meanOver"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "integral",
+          "description": "∫ value dt.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "integral"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "rms",
+          "description": "Root mean square over time.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "rms"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "variance",
+          "description": "Population variance over time.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "variance"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "std",
+          "description": "Standard deviation over time (vibration).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "std"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "valueAt",
+          "description": "Value at the first step with time ≥ t (final value if never reached).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "valueAt"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            },
+            "t": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60,
+              "description": "Scored time (s)."
+            }
+          },
+          "required": [
+            "op",
+            "args",
+            "t"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "timeWhere",
+          "description": "Total seconds during which cond was true.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "timeWhere"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "fractionWhere",
+          "description": "Fraction (0..1) of scored steps where cond was true.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "fractionWhere"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "firstTime",
+          "description": "Time when cond first became true.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "firstTime"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            },
+            "never": {
+              "type": "number",
+              "minimum": -1000000000,
+              "maximum": 1000000000,
+              "description": "Result if cond never held (default: simulation duration)."
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "lastTime",
+          "description": "Last time cond was true.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "lastTime"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            },
+            "never": {
+              "type": "number",
+              "minimum": -1000000000,
+              "maximum": 1000000000,
+              "description": "Result if cond never held (default 0)."
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "heldFor",
+          "description": "Was cond continuously true for at least `seconds` at some point?",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "heldFor"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            },
+            "seconds": {
+              "type": "number",
+              "maximum": 60,
+              "exclusiveMinimum": 0,
+              "description": "Required continuous duration (s)."
+            }
+          },
+          "required": [
+            "op",
+            "args",
+            "seconds"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "longestStreak",
+          "description": "Longest continuous duration (s) cond was true.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "longestStreak"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "eventCount",
+          "description": "Number of rising edges (false → true) of cond; the first step only sets the baseline.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "eventCount"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "ever",
+          "description": "Was cond true at any scored step?",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "ever"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "always",
+          "description": "Was cond true at every scored step (false if no steps)?",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "always"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 1,
+              "maxItems": 1
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "sequence",
+          "description": "Did the conditions become true in this order (each at a strictly later step than the previous)?",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "sequence"
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 8
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "pathLength",
+          "description": "Distance travelled by the entity centre (m).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "pathLength"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            }
+          },
+          "required": [
+            "op",
+            "ref"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "trackingError",
+          "description": "Error between the entity position and a target path (trace-a-shape).",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "trackingError"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            },
+            "path": {
+              "$ref": "#/$defs/targetPath",
+              "description": "Target path data."
+            },
+            "mode": {
+              "enum": [
+                "shape",
+                "timed"
+              ],
+              "description": "\"shape\": distance to the nearest point of the path (default). \"timed\": distance to the moving target point at u = t/period."
+            },
+            "metric": {
+              "enum": [
+                "mean",
+                "rms",
+                "max"
+              ],
+              "description": "Aggregate of the per-step error (default mean)."
+            },
+            "period": {
+              "type": "number",
+              "maximum": 600,
+              "exclusiveMinimum": 0,
+              "description": "Timed mode: seconds per traversal (default: simulation duration)."
+            },
+            "loop": {
+              "type": "boolean",
+              "description": "Timed mode: repeat traversals (default true) or stop at the end."
+            }
+          },
+          "required": [
+            "op",
+            "ref",
+            "path"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "pathCoverage",
+          "description": "Fraction (0..1) of path checkpoints the entity has come within `tolerance` of. Combine with trackingError so sitting on one spot of the path does not score.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "const": "pathCoverage"
+            },
+            "args": {
+              "type": "array",
+              "maxItems": 0
+            },
+            "ref": {
+              "description": "Entity to measure.",
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^(machine|terrain|\\$item|(object|tag|region|joint|mount):[A-Za-z0-9_][A-Za-z0-9_-]{0,63})$"
+            },
+            "path": {
+              "$ref": "#/$defs/targetPath",
+              "description": "Target path data."
+            },
+            "tolerance": {
+              "type": "number",
+              "maximum": 100,
+              "exclusiveMinimum": 0,
+              "description": "Visit radius (m)."
+            },
+            "bins": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 256,
+              "description": "Number of equally spaced checkpoints along the path (default 32)."
+            }
+          },
+          "required": [
+            "op",
+            "ref",
+            "path",
+            "tolerance"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "safeJson": {
+      "description": "Opaque JSON data (forbidden keys rejected; depth and size are capped by the validator).",
+      "anyOf": [
+        {
+          "type": [
+            "null",
+            "boolean",
+            "number"
+          ]
+        },
+        {
+          "type": "string",
+          "maxLength": 4000
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/safeJson"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "maxLength": 200,
+            "not": {
+              "enum": [
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/safeJson"
+          }
+        }
+      ]
+    }
+  }
+}

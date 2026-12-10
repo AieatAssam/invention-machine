@@ -3,6 +3,7 @@ import { BEHAVIOR_LABELS } from '@/core';
 import { Icon } from '../components/Icon';
 import { NumberField, Segmented, Slider, Switch } from '../components/controls';
 import { useServices } from '../services/context';
+import { branchExperiment, resetExperiment } from '../state/labActions';
 import type { PerfMode } from '../services/LabServices';
 import { selectChallenge, useLab } from '../state/labStore';
 import { ALGORITHMS } from './algorithms';
@@ -36,6 +37,12 @@ export function ExperimentControls() {
 
   return (
     <div>
+      <div className="show-sm-flex" role="group" aria-label="Run controls">
+        <button type="button" className="btn" disabled={!services || status !== 'paused'} onClick={() => void services?.experiment.step()}><Icon name="step" />One generation</button>
+        <button type="button" className="btn" disabled={!locked} onClick={() => void services?.experiment.stop()}><Icon name="stop" />Stop</button>
+        <button type="button" className="btn" disabled={!services || status === 'idle'} onClick={() => services && void resetExperiment(services)}><Icon name="reset" />Reset</button>
+        <button type="button" className="btn" disabled={!services || !locked} onClick={() => services && void branchExperiment(services)}><Icon name="branch" />Branch</button>
+      </div>
       {locked && <div className="notice notice--info" style={{ marginBottom: 14 }}><Icon name="info" className="" /><span>Settings are locked while an experiment runs. Stop or reset to change them, or branch to try a variation. Performance mode can change any time.</span></div>}
       <div className="section">
         <h3>Performance</h3>

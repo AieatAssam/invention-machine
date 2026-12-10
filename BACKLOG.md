@@ -4,7 +4,7 @@
 - [ ] W1-A physics (`src/physics`)
 - [ ] W1-B genome (`src/genome`)
 - [x] W1-C evolution (`src/evolution`)
-- [ ] W1-D challenge schema + expression language + security (`src/challenge`, 3 seed challenges)
+- [x] W1-D challenge schema + expression language + security (`src/challenge`, 3 seed challenges)
 - [ ] W1-E viz (`src/viz`)
 - [ ] W1-F app shell, design system, persistence (`src/app`, `src/persist`)
 - [x] W1-G runtime: evaluate, worker pool, experiment controller (`src/runtime`)

@@ -27,7 +27,7 @@ float gridLine(vec2 p, float stepSize, float widthPx) {
 void main() {
   float d = length((vWorld - uCenter) / uRadius);
   float vign = smoothstep(1.25, 0.25, d);
-  float sky = clamp((vWorld.y - uFloorY) / (uRadius * 1.2), 0.0, 1.0);
+  float sky = clamp((vWorld.y - uFloorY) / (uRadius * 1.5), 0.0, 1.0);
   vec3 col = mix(uBg, uBgTop, sky * 0.6) ;
   vec2 fwm = fwidth(vWorld / uMinorStep);
   float minorFade = 1.0 - smoothstep(0.12, 0.35, max(fwm.x, fwm.y));
@@ -39,6 +39,8 @@ void main() {
   col = mix(col, uMajor, major * vign);
   col = mix(col, uAxis, axis * 0.8 * vign);
   col = mix(uBg, col, 0.35 + 0.65 * vign);
+  // nothing lives below the terrain floor: let the plate sink into darkness there
+  col = mix(uBg, col, smoothstep(uFloorY - uRadius * 0.35, uFloorY, vWorld.y));
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;

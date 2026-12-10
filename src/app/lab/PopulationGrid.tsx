@@ -15,7 +15,7 @@ const cache = new LruCache<Replay>(400);
 const inflight = new Map<string, Promise<Replay>>();
 const queue: (() => void)[] = [];
 let active = 0;
-const MAX_CONCURRENT = 3;
+const MAX_CONCURRENT = 4;
 function runQueued<T>(fn: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const go = () => { active++; fn().then(resolve, reject).finally(() => { active--; queue.shift()?.(); }); };
@@ -116,6 +116,7 @@ const PopTile = memo(function PopTile({ ind, rank, featured, pinned, norm }: { i
       const idx = animate ? ph % replay.frameCount : Math.floor(replay.frameCount * 0.6);
       drawMini(mini, canvas, replay, idx, color);
     };
+    drawPlaceholder(canvas);
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
       if (visible && !replay) {
@@ -148,6 +149,20 @@ const PopTile = memo(function PopTile({ ind, rank, featured, pinned, norm }: { i
   );
 });
 
+/** Blank drafting cell shown until the preview replay arrives. */
+function drawPlaceholder(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = canvas.clientWidth || 120, h = canvas.clientHeight || 64;
+  canvas.width = w; canvas.height = h;
+  ctx.fillStyle = '#14171b'; ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(140,160,180,0.1)'; ctx.setLineDash([2, 3]);
+  ctx.beginPath(); ctx.moveTo(0, h * 0.78 + 0.5); ctx.lineTo(w, h * 0.78 + 0.5); ctx.stroke();
+  ctx.restore();
+}
+
+let warned = false;
 function drawMini(mini: MiniPreviewRenderer, canvas: HTMLCanvasElement, replay: Replay, idx: number, accent: string) {
-  try { mini.draw(canvas, replay.scene, replayFrame(replay, idx), { accent }); } catch { /* renderer errors must not break the grid */ }
+  try { mini.draw(canvas, replay.scene, replayFrame(replay, idx), { accent }); } catch (e) { if (!warned) { warned = true; console.warn('Preview renderer failed', e); } }
 }

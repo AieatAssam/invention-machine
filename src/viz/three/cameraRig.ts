@@ -56,8 +56,8 @@ export class CameraRig {
 
   orbit(dxPx: number, dyPx: number): void {
     if (this.mode === '2d') return;
-    this.goal.yaw = clamp(this.goal.yaw - dxPx * 0.006, -1.45, 1.45);
-    this.goal.pitch = clamp(this.goal.pitch + dyPx * 0.006, -0.6, 1.35);
+    this.goal.yaw = clamp(this.goal.yaw - dxPx * 0.005, -1.45, 1.45);
+    this.goal.pitch = clamp(this.goal.pitch + dyPx * 0.005, -0.6, 1.35);
     this.cur.yaw = this.goal.yaw; this.cur.pitch = this.goal.pitch;
     this.onChange?.();
   }

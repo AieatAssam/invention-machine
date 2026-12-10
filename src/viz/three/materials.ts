@@ -44,8 +44,9 @@ export class Materials {
     this.ropeDash = new THREE.LineDashedMaterial({ color: ACCENT.idealised, dashSize: dashUnit * 0.5, gapSize: dashUnit * 0.6, transparent: true, opacity: 0.95, toneMapped: false });
     this.gearDash = new THREE.LineDashedMaterial({ color: ACCENT.idealised, dashSize: dashUnit * 0.7, gapSize: dashUnit * 0.7, transparent: true, opacity: 0.7, toneMapped: false, depthTest: false });
     for (const [role, col] of Object.entries(REGION_COLOR)) {
-      this.regionFill[role] = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: role === 'forbidden' ? 0.1 : 0.045, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-      this.regionEdge[role] = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.75, toneMapped: false, depthWrite: false });
+      const strong = role === 'forbidden' || role === 'target';
+      this.regionFill[role] = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: role === 'forbidden' ? 0.1 : strong ? 0.06 : 0.025, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+      this.regionEdge[role] = new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: strong ? 0.8 : 0.4, toneMapped: false, depthWrite: false });
     }
   }
 

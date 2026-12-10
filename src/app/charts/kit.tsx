@@ -62,7 +62,7 @@ export function AxisLeft({ y, x, width, label, format = fmtTick }: { y: Scale; x
     <g aria-hidden="true">
       <g className="grid">{y.ticks.map((t) => <line key={t} x1={x} x2={x + width} y1={y(t)} y2={y(t)} />)}</g>
       <g className="axis">{y.ticks.map((t) => <text key={t} x={x - 6} y={y(t) + 3} textAnchor="end">{format(t)}</text>)}</g>
-      {label && <text className="label" x={x - 30} y={y.range[1] - 8} textAnchor="start">{label}</text>}
+      {label && <text className="label" x={x + 4} y={y.range[1] + 10} textAnchor="start">{label}</text>}
     </g>
   );
 }

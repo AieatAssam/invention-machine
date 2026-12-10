@@ -172,6 +172,7 @@ export class LabViewport {
   private col = { r: 0, g: 0, b: 0 };
   private fittedOnce = false;
   private envLaid = false;
+  private terrainFloor: number | null = null;
   private widthPx = 1;
   private heightPx = 1;
 
@@ -356,7 +357,9 @@ export class LabViewport {
     const prevAA = QUALITY[this.quality].aa;
     this.quality = q;
     if (QUALITY[q].aa !== prevAA && this.container) {
-      // antialias is a context-creation attribute: swap in a fresh canvas
+      // antialias is a context-creation attribute: swap in a fresh canvas. Release GPU copies
+      // through the old renderer first; the same geometries/materials re-upload to the new one.
+      this.releaseGpu();
       this.destroyRenderer();
       this.canvas.remove();
       this.canvas = this.makeCanvas();
@@ -490,7 +493,12 @@ export class LabViewport {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.applyQuality();
     this.buildEnvironment();
-    const onLost = (e: Event) => { e.preventDefault(); this.lost = true; if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.onContextLost?.(); };
+    const onLost = (e: Event) => {
+      e.preventDefault(); this.lost = true;
+      // drop GPU-side bookkeeping while the context is gone (calls are no-ops now); everything re-uploads on restore
+      this.releaseGpu(); this.envTarget?.dispose(); this.envTarget = null;
+      this.keyLight.shadow.map?.dispose(); this.keyLight.shadow.map = null;
+      if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.onContextLost?.(); };
     const onRestored = () => { this.lost = false; this.buildEnvironment(); this.onContextRestored?.(); this.invalidate(); };
     this.canvas.addEventListener('webglcontextlost', onLost);
     this.canvas.addEventListener('webglcontextrestored', onRestored);
@@ -499,6 +507,18 @@ export class LabViewport {
       this.canvas.removeEventListener('webglcontextrestored', onRestored);
     });
     if (this.interactive && !this.container) this.attachControls();
+  }
+
+  private releaseGpu(): void {
+    this.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+      for (const mat of mats) {
+        mat.dispose();
+        for (const v of Object.values(mat)) if (v && (v as THREE.Texture).isTexture) (v as THREE.Texture).dispose();
+      }
+    });
   }
 
   private destroyRenderer(): void {
@@ -600,6 +620,7 @@ export class LabViewport {
       tMin = Math.min(tMin, p.y); tMinX = Math.min(tMinX, p.x); tMaxX = Math.max(tMaxX, p.x);
     }
     const floorY = Number.isFinite(tMin) ? tMin - Math.min(6, Math.max(0.6, (tMaxX - tMinX) * 0.05)) : undefined;
+    this.terrainFloor = floorY ?? null;
 
     for (const b of scene.bodies as VizBody[]) {
       const isTerrain = b.source === 'terrain';
@@ -669,7 +690,7 @@ export class LabViewport {
     const u = this.backplane.material.uniforms;
     u.uMajorStep.value = major;
     u.uMinorStep.value = major / 10;
-    u.uFloorY.value = cb[1];
+    u.uFloorY.value = this.terrainFloor ?? cb[1] - Math.max(cb[3] - cb[1], 1);
     this.clearTicks();
     this.buildTicks(cb, major, back);
     this.placeLights();
@@ -881,7 +902,7 @@ export class LabViewport {
           group.add(hl);
         }
       }
-      if (this.overlays.labels) {
+      if (this.overlays.labels && !r.attachedTo) {
         const ex = r.shape.type === 'box' ? r.shape.width / 2 : r.shape.radius * 0.7071;
         const ey = r.shape.type === 'box' ? r.shape.height / 2 : r.shape.radius * 0.7071;
         const name = r.label ?? r.id;

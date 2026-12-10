@@ -158,7 +158,7 @@ function EngineGate({ children, soft }: { children: ReactNode; soft?: boolean })
         <>
           <h1>The simulation engine isn’t available</h1>
           <p className="muted">{s.reason}</p>
-          <p className="muted">You can still browse the docs, your gallery and settings.{import.meta.env.DEV && !mockRequested() ? ' In development, add ?mock to the URL to use simulated data.' : ''}</p>
+          <p className="muted">You can still browse the docs, your gallery and settings.{import.meta.env.DEV && !mockRequested() ? ' In development, add “?mock” to the address to use simulated data.' : ''}</p>
         </>
       )}
     </div>

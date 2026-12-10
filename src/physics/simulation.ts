@@ -57,7 +57,7 @@ interface BodyRec {
   touchOthers: number[]; touchForces: number[]; touchStamp: number;
 }
 
-interface MotorRec { mode: 0 | 1; tauMax: number; wMax: number; ctrl: number; disabled: boolean; tau: number; qStart: number; power: number }
+interface MotorRec { mode: 0 | 1; tauMax: number; wMax: number; ctrl: number; disabled: boolean; tau: number; qStart: number; power: number; integ: number; tauPrev: number; qdPrev: number; inv: number }
 
 interface JointRec {
   id: string; source: 'machine' | 'world'; kind: JointKind;
@@ -71,7 +71,7 @@ interface JointRec {
   motor: MotorRec | null;
   drive: { speed: number; maxTorque: number; on: number; off: number } | null;
   load: { viscous: number; coulomb: number } | null;
-  driveTau: number; qStartDrive: number;
+  driveTau: number; qStartDrive: number; driveState: { integ: number; inv: number };
   reaction: number; reactionPrev: number; violSteps: number;
   sceneIndex: number;
   /** Edge in the reaction graph (rigid constraint with unknown force). */
@@ -156,6 +156,7 @@ export class PhysicsSimulation implements Simulation {
   private cfx!: Float64Array; private cfy!: Float64Array; // contact force on tracked bodies
   private sfx!: Float64Array; private sfy!: Float64Array; // known spring forces
   private rx!: Float64Array; private ry!: Float64Array; // residual (joint) force
+  private forced!: Uint8Array;
   private deg!: Int32Array; private accHist!: Float64Array; private skipCheck!: Uint8Array;
   private penSteps!: Int32Array;
 
@@ -629,7 +630,7 @@ export class PhysicsSimulation implements Simulation {
       axisX: 1, axisY: 0, delta: 0, handle: null, broken: false, breakForce: Infinity,
       limited: false, lo: 0, hi: 0, q: 0, qd: 0, raw: 0,
       stiffness: 0, damping: 0, rest: 0, length: 0, rope: false,
-      motor: null, drive: null, load: null, driveTau: 0, qStartDrive: 0,
+      motor: null, drive: null, load: null, driveTau: 0, qStartDrive: 0, driveState: { integ: 0, inv: 0 },
       reaction: 0, reactionPrev: 0, violSteps: 0, sceneIndex: 0, edge: kind !== 'spring',
     };
   }
@@ -879,7 +880,7 @@ export class PhysicsSimulation implements Simulation {
             tauMax: Math.min(tauLimit, Math.max(0, num(mg.maxTorque))),
             wMax: Math.min(speedLimit, Math.max(0, num(mg.maxSpeed))),
             ctrl: typeof mg.controller === 'string' && ctrlIdx.has(mg.controller) ? ctrlIdx.get(mg.controller)! : -1,
-            disabled: false, tau: 0, qStart: 0, power: 0,
+            disabled: false, tau: 0, qStart: 0, power: 0, integ: 0, tauPrev: 0, qdPrev: 0, inv: 0,
           };
           motorised.push(this.joints.length);
         }
@@ -986,7 +987,7 @@ export class PhysicsSimulation implements Simulation {
     this.m = f(); this.im = f(); this.I = f(); this.iI = f(); this.lcx = f(); this.lcy = f(); this.c0x = f(); this.c0y = f();
     this.ix = f(); this.iy = f(); this.ia = f(); this.ax = f(); this.ay = f(); this.cfx = f(); this.cfy = f();
     this.sfx = f(); this.sfy = f(); this.rx = f(); this.ry = f(); this.accHist = new Float64Array(n * 3);
-    this.deg = new Int32Array(n); this.skipCheck = new Uint8Array(n); this.penSteps = new Int32Array(n);
+    this.deg = new Int32Array(n); this.skipCheck = new Uint8Array(n); this.forced = new Uint8Array(n); this.penSteps = new Int32Array(n);
   }
 
   private loadMassProps(b: number): void {
@@ -1303,21 +1304,34 @@ export class PhysicsSimulation implements Simulation {
     if (this.isDyn(j.a)) { const a = j.a; this.ix[a] -= fx; this.iy[a] -= fy; this.ia[a] -= (A.x - this.cx[a]) * fy - (A.y - this.cy[a]) * fx; }
   }
 
-  private servo(j: JointRec, target: number, tauMax: number): number {
+  /**
+   * PI velocity servo. Proportional gain K = SERVO_GAIN·I_eff/dt (I_eff a lower bound of the
+   * true effective inertia → stable); integral time constant SERVO_TI with conditional
+   * integration (anti-windup). `state` carries the integral term between steps.
+   */
+  private servo(j: JointRec, target: number, tauMax: number, state: { integ: number; inv: number } | null): number {
     const inv = this.jointInvEff(j);
-    if (!(inv > 0) || !(tauMax > 0)) return 0;
+    if (state) state.inv = inv;
+    if (!(inv > 0) || !(tauMax > 0)) { if (state) state.integ = 0; return 0; }
     const gain = K.SERVO_GAIN / (inv * this.dt);
-    return clamp(gain * (target - j.qd), -tauMax, tauMax);
+    const e = target - j.qd;
+    const p = gain * e;
+    if (!state) return clamp(p, -tauMax, tauMax);
+    const raw = p + state.integ;
+    // conditional integration: do not wind further into saturation
+    if (!((raw >= tauMax && e > 0) || (raw <= -tauMax && e < 0))) {
+      state.integ = clamp(state.integ + (gain * e * this.dt) / K.SERVO_TI, -tauMax, tauMax);
+    }
+    return clamp(p + state.integ, -tauMax, tauMax);
   }
 
   private applyMotors(): void {
     const motors = this.motorsById;
     if (!motors.length) return;
-    let pred = 0;
     for (const ji of motors) {
       const j = this.joints[ji], mo = j.motor!;
       mo.qStart = j.q;
-      if (j.broken || mo.disabled || this.cutOut) { mo.tau = 0; continue; }
+      if (j.broken || mo.disabled || this.cutOut) { mo.tau = 0; mo.integ = 0; continue; }
       const s = mo.ctrl >= 0 ? this.ctrlValues[mo.ctrl] : 0;
       let target: number;
       if (mo.mode === 0) target = s * mo.wMax;
@@ -1325,20 +1339,42 @@ export class PhysicsSimulation implements Simulation {
         const qt = j.limited && j.hi > j.lo ? j.lo + ((j.hi - j.lo) * (s + 1)) / 2 : s * Math.PI;
         target = clamp(K.POS_LOOP_RATE * (qt - j.q), -mo.wMax, mo.wMax);
       }
-      mo.tau = this.servo(j, target, mo.tauMax);
-      // one-step extrapolated joint speed for power prediction
-      pred += Math.abs(mo.tau * j.qd);
+      mo.tau = this.servo(j, target, mo.tauMax, mo);
     }
     let scale = this.powerScale;
-    if (Number.isFinite(this.maxPower) && pred * scale > this.maxPower) scale = this.maxPower / pred;
-    const remaining = this.energyBudget - this.energyUsed - this.preloadEnergy;
-    if (Number.isFinite(this.energyBudget) && pred * scale * this.dt > remaining) scale = Math.max(0, remaining / (pred * this.dt));
+    const capped = Number.isFinite(this.maxPower), budgeted = Number.isFinite(this.energyBudget);
+    if (capped || budgeted) {
+      const remaining = Math.max(0, this.energyBudget - this.energyUsed - this.preloadEnergy);
+      const limit = Math.min(capped ? this.maxPower : Infinity, budgeted ? remaining / this.dt : Infinity);
+      if (this.predictPower(scale) > limit) {
+        let lo = 0, hi = scale;
+        for (let it = 0; it < 12; it++) { const mid = 0.5 * (lo + hi); if (this.predictPower(mid) > limit) hi = mid; else lo = mid; }
+        scale = lo;
+      }
+    }
     for (const ji of motors) {
       const j = this.joints[ji], mo = j.motor!;
+      mo.tauPrev = mo.tau * scale; mo.qdPrev = j.qd;
       if (mo.tau === 0) continue;
       mo.tau *= scale;
       this.applyJointEffort(j, mo.tau);
     }
+  }
+
+  /**
+   * Predicted actuator power for a torque scale: joint speed extrapolated from the last
+   * step's acceleration plus the free-inertia response to the change in torque.
+   */
+  private predictPower(scale: number): number {
+    let p = 0;
+    for (const ji of this.motorsById) {
+      const j = this.joints[ji], mo = j.motor!;
+      if (mo.tau === 0) continue;
+      const tau = mo.tau * scale;
+      const qd = j.qd + (j.qd - mo.qdPrev) + (tau - mo.tauPrev) * this.dt * mo.inv;
+      p += Math.abs(tau) * Math.max(Math.abs(qd), Math.abs(j.qd));
+    }
+    return p;
   }
 
   private applyWorldJointEfforts(t: number, scored: boolean): void {
@@ -1350,7 +1386,7 @@ export class PhysicsSimulation implements Simulation {
         const d = j.drive;
         const period = d.on + d.off;
         const on = d.on <= 0 || d.off <= 0 || (t % period) < d.on;
-        if (on) eff += this.servo(j, d.speed, d.maxTorque);
+        if (on) eff += this.servo(j, d.speed, d.maxTorque, j.driveState);
       }
       if (j.load) {
         const inv = this.jointInvEff(j);
@@ -1390,14 +1426,26 @@ export class PhysicsSimulation implements Simulation {
 
   private predOmega(b: number): number { return this.isDyn(b) ? this.w[b] + this.ia[b] * this.iI[b] : b >= 0 ? this.w[b] : 0; }
 
+  /**
+   * Apply the step's accumulated impulses as constant forces/torques over the step
+   * (Rapier integrates user forces per solver substep, like gravity), so actuator
+   * work τ·Δq and power τ·ω stay consistent.
+   */
   private flushImpulses(): void {
     const v = this.vecA;
+    const inv = 1 / this.dt;
     for (let b = 0; b < this.bodies.length; b++) {
       this.ax[b] = this.ix[b]; this.ay[b] = this.iy[b];
-      if (!this.isDyn(b)) continue;
+      if (!this.isDyn(b)) { this.forced[b] = 0; continue; }
       const rb = this.bodies[b].rb!;
-      if (this.ix[b] !== 0 || this.iy[b] !== 0) { v.x = this.ix[b]; v.y = this.iy[b]; rb.applyImpulse(v, true); }
-      if (this.ia[b] !== 0) rb.applyTorqueImpulse(this.ia[b], true);
+      const has = this.ix[b] !== 0 || this.iy[b] !== 0 || this.ia[b] !== 0;
+      if (this.forced[b] && !has) { rb.resetForces(false); rb.resetTorques(false); this.forced[b] = 0; continue; }
+      if (!has) continue;
+      if (this.forced[b]) { rb.resetForces(false); rb.resetTorques(false); }
+      v.x = this.ix[b] * inv; v.y = this.iy[b] * inv;
+      rb.addForce(v, true);
+      rb.addTorque(this.ia[b] * inv, true);
+      this.forced[b] = 1;
     }
   }
 
@@ -1408,10 +1456,10 @@ export class PhysicsSimulation implements Simulation {
       const j = this.joints[ji], mo = j.motor!;
       if (mo.tau === 0 || j.broken) { mo.power = 0; continue; }
       const W = mo.tau * (j.q - mo.qStart);
-      mo.power = W / dt;
+      mo.power = mo.tau * j.qd; // instantaneous mechanical power at the end of the step
       this.energyUsed += Math.abs(W);
       if (W > 0) this.workDone += W;
-      p += Math.abs(W) / dt;
+      p += Math.abs(mo.power);
     }
     this.power = p;
     if (scored && p > this.peakPower) this.peakPower = p;
@@ -1419,7 +1467,7 @@ export class PhysicsSimulation implements Simulation {
       if (p > this.maxPower) this.powerScale = Math.max(0.05, this.powerScale * (this.maxPower / p));
       else this.powerScale = Math.min(1, this.powerScale * 1.02);
     }
-    if (this.energyUsed + this.preloadEnergy >= this.energyBudget && !this.cutOut) {
+    if (this.energyUsed + this.preloadEnergy >= this.energyBudget - Math.max(1e-6, 1e-4 * this.energyBudget) && !this.cutOut) {
       this.cutOut = true;
       for (const ji of this.motorsById) this.joints[ji].motor!.tau = 0;
     }

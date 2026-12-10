@@ -297,7 +297,7 @@ export function drawSchematic(ctx: Ctx2D, scene: SceneDescription, frame: Frame,
     ctx.font = `10px ${FONT_MONO}`;
     ctx.textBaseline = 'bottom';
     for (const r of scene.regions ?? []) {
-      if (!r.label && !r.id) continue;
+      if (r.attachedTo) continue;
       const ext = r.shape.type === 'box' ? r.shape.height / 2 : r.shape.radius;
       const ox = r.shape.type === 'box' ? -r.shape.width / 2 : -r.shape.radius;
       worldToScreen(view, r.pose.x + ox, r.pose.y + ext, tmpA);

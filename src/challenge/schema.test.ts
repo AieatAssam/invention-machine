@@ -54,15 +54,16 @@ describe('schema ↔ validator agreement (ajv used only in tests)', () => {
     expect(validatePackSchema({ packFormatVersion: 1, id: 'p', title: 'P', challenges: valid })).toBe(true);
   });
 
+  const firstShape = (s: any) => s.objects[0]?.shapes[0] ?? s.terrain[0].shape;
   const structural: [string, (s: any) => void][] = [
     ['unknown root key', (s) => { s.extra = 1; }],
     ['missing required', (s) => { delete s.build; }],
     ['wrong formatVersion', (s) => { s.formatVersion = 2; }],
     ['bad enum', (s) => { s.category = 'x'; }],
     ['bad nested type', (s) => { s.world.gravity.x = '1'; }],
-    ['negative size', (s) => { s.terrain[0].shape.width = -2; }],
-    ['bad shape tag', (s) => { s.terrain[0].shape.type = 'blob'; }],
-    ['extra shape key', (s) => { s.terrain[0].shape.radius = 2; }],
+    ['negative size', (s) => { const sh = firstShape(s); sh.radius = -2; sh.width = -2; }],
+    ['bad shape tag', (s) => { firstShape(s).type = 'blob'; }],
+    ['extra shape key', (s) => { firstShape(s).bogus = 2; }],
     ['bad id pattern', (s) => { s.objectives[0].id = 'a.b'; }],
     ['reserved id', (s) => { s.objectives[0].id = 'ground'; }],
     ['unknown operator', (s) => { s.success = { op: 'nope' }; }],

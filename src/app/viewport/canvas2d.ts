@@ -87,6 +87,7 @@ export function fitView(scene: SceneDescription, frame: Frame | null, w: number,
 export function drawScene(ctx: CanvasRenderingContext2D, scene: SceneDescription, frame: Frame | null, v: View, o: DrawOptions): void {
   const { overlays: ov, mini } = o;
   ctx.save();
+  ctx.setLineDash([]); ctx.globalAlpha = 1;
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, v.w, v.h);
   // drafting grid (0.5 m minor / 1 m major)
   const x0 = v.cx - v.w / 2 / v.scale, x1 = v.cx + v.w / 2 / v.scale, y0 = v.cy - v.h / 2 / v.scale, y1 = v.cy + v.h / 2 / v.scale;

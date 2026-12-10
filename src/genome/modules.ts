@@ -309,7 +309,7 @@ const crankSlider: ModuleBuilder = (g, ctx, rng, opts) => {
 const camFollower: ModuleBuilder = (g, ctx, rng, opts) => {
   const d = new Draft(g, ctx as GenomeContextExt, rng, 'camFollower', opts);
   const fk = d.firstPart('beam', 'plate');
-  if (!d.canPart('cam') || !fk || !d.canJoint('revolute') || !d.canJoint('prismatic')) return null;
+  if (!d.canPart('cam') || !d.canPart('beam') || !fk || !d.canJoint('revolute') || !d.canJoint('prismatic')) return null;
   const rb = d.param('baseRadius', d.s * 0.15, d.s * 0.3);
   const rl = rb * d.rng.range(0.4, 0.8);
   const e = clamp(Math.max(rb * d.rng.range(0.3, 0.8), rb * 1.15 - rl), 0, rb);
@@ -521,7 +521,7 @@ export function availableModules(ctx: GenomeContext): ModuleKind[] {
   if (round2 && J('revolute')) out.push('wheelAxle');
   if (P('beam') && J('revolute')) out.push('lever', 'crank', 'fourBar', 'leg');
   if (P('beam') && J('revolute') && J('prismatic')) out.push('crankSlider');
-  if (P('cam') && (P('beam') || P('plate')) && J('revolute') && J('prismatic')) out.push('camFollower');
+  if (P('cam') && P('beam') && J('revolute') && J('prismatic')) out.push('camFollower');
   if ((P('gear') || P('wheel')) && P('beam') && J('revolute')) out.push('gearPair');
   if (P('beam') && J('spring') && rigid) out.push('springStrut', 'damper');
   if (P('beam') && (P('weight') || P('wheel') || P('gear')) && J('revolute')) out.push('counterweightArm');

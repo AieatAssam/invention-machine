@@ -16,7 +16,7 @@ export function DiversityChart({ history }: { history: GenerationStats[] }) {
   const data = useMemo(() => downsample(history, 300), [history]);
   const rows = useMemo(() => (history.some((h) => h.coverage > 0) ? [...ROWS, { key: 'coverage' as const, label: 'Map coverage', color: 'var(--green)', fmt: (v: number) => `${Math.round(v * 100)}%` }] : ROWS), [history]);
   const { idx, setIdx, onKeyDown } = useCursor(data.length);
-  const H = rows.length * (ROW_H + 18) + 30;
+  const H = rows.length * (ROW_H + 18) + 40;
   const x = linear([data[0]?.generation ?? 0, data.at(-1)?.generation ?? 1], [M.l, width - M.r], 6, false);
   const cur = idx !== null ? data[idx] : null;
   const last = history.at(-1);
@@ -38,7 +38,7 @@ export function DiversityChart({ history }: { history: GenerationStats[] }) {
             {rows.map((row, ri) => {
               const top = M.t + ri * (ROW_H + 18) + 14;
               const vals = data.map((s) => s[row.key] as number);
-              const y = linear([0, Math.max(...vals, row.key === 'speciesCount' ? 2 : 0.1)], [top + ROW_H, top], 2);
+              const y = linear([0, Math.max(...vals, row.key === 'speciesCount' ? 2 : 0.1)], [top + ROW_H, top], 3);
               const end = vals.at(-1) ?? 0;
               return (
                 <g key={row.key}>
@@ -51,8 +51,8 @@ export function DiversityChart({ history }: { history: GenerationStats[] }) {
                 </g>
               );
             })}
-            {cur && <line x1={x(cur.generation)} x2={x(cur.generation)} y1={M.t} y2={H - 30} stroke="var(--ink-3)" strokeDasharray="2 2" />}
-            <AxisBottom x={x} y={H - 30} label="generation" />
+            {cur && <line x1={x(cur.generation)} x2={x(cur.generation)} y1={M.t} y2={H - 40} stroke="var(--ink-3)" strokeDasharray="2 2" />}
+            <AxisBottom x={x} y={H - 40} label="generation" />
           </svg>
         )}
         {cur && <Tip x={x(cur.generation)} y={0} width={width}>Generation <span className="num">{cur.generation}</span></Tip>}

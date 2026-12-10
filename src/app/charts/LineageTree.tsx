@@ -57,8 +57,10 @@ export function LineageTree({ lineage, version, focusId, onFeature, canFeature }
     const el = box.current;
     if (!el || !tree || !tree.width) return;
     const r = el.getBoundingClientRect();
-    const k = Math.min(1.4, Math.max(0.3, Math.min(r.width / tree.width, r.height / tree.height)));
-    setT({ k, x: (r.width - tree.width * k) / 2, y: (r.height - tree.height * k) / 2 });
+    // readable scale; if the tree is wider than the view, anchor the newest (right) end
+    const k = Math.min(1.3, Math.max(0.9, Math.min(r.width / tree.width, r.height / tree.height)));
+    const x = tree.width * k <= r.width ? (r.width - tree.width * k) / 2 : r.width - tree.width * k - 8;
+    setT({ k, x, y: Math.max(8, (r.height - tree.height * k) / 2) });
   };
   useEffect(fit, [tree?.width, tree?.height, focusId]); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -10,7 +10,8 @@ import { useServices } from '../services/context';
 import type { ComparisonHandle, ComparisonProgress } from '../services/LabServices';
 import { useLab } from '../state/labStore';
 
-const algoColor = (a: AlgorithmId) => SPECIES_COLORS[ALGORITHM_IDS.indexOf(a)];
+/** Fixed colour per algorithm; random search is the neutral baseline. */
+const algoColor = (a: AlgorithmId) => (a === 'random' ? '#9aa5b1' : SPECIES_COLORS[ALGORITHM_IDS.indexOf(a)]);
 const algoName = (a: AlgorithmId) => ALGORITHMS.find((x) => x.id === a)?.name ?? a;
 
 function quantile(sorted: number[], q: number) {
@@ -66,7 +67,7 @@ export function CompareScreen() {
           <p className="page__sub">Run several search strategies on the same challenge with independent seeds and compare how quickly — and how reliably — they improve.</p>
         </div>
       </header>
-      <div className="page__body" style={{ display: 'grid', gap: 24, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', alignItems: 'start' }}>
+      <div className="page__body compare">
         <section aria-label="Comparison setup" style={{ display: 'grid', gap: 14, maxWidth: 420 }}>
           <div className="field">
             <label className="field__label" htmlFor="cmp-ch">Challenge</label>
@@ -108,7 +109,7 @@ export function CompareScreen() {
                     <tr key={s.a}>
                       <th scope="row" style={{ color: 'var(--ink)' }}><span className="dot" style={{ background: algoColor(s.a), marginRight: 8 }} />{algoName(s.a)}</th>
                       <td>{fmtFit(quantile(s.finals, 0.5))}</td>
-                      <td>{fmtFit(quantile(s.finals, 0.25))} – {fmtFit(quantile(s.finals, 0.75))}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{fmtFit(quantile(s.finals, 0.25))} – {fmtFit(quantile(s.finals, 0.75))}</td>
                       <td>{s.solved} / {s.runs}</td>
                     </tr>
                   ))}
@@ -141,7 +142,7 @@ function CompareChart({ summary }: { summary: { a: AlgorithmId; median: [number,
           {summary.map((s) => s.median.length > 1 && (
             <g key={s.a}>
               <path d={path([...s.hi.map(([g, v]) => [x(g), y(v)] as [number, number]), ...s.lo.slice().reverse().map(([g, v]) => [x(g), y(v)] as [number, number])]) + 'Z'} fill={algoColor(s.a)} opacity={0.12} />
-              <path d={path(s.median.map(([g, v]) => [x(g), y(v)]))} fill="none" stroke={algoColor(s.a)} strokeWidth={2} />
+              <path d={path(s.median.map(([g, v]) => [x(g), y(v)]))} fill="none" stroke={algoColor(s.a)} strokeWidth={2} strokeDasharray={s.a === 'random' ? '5 3' : undefined} />
             </g>
           ))}
           {labels.map((l) => <text key={l.a} className="direct" x={width - M.r + 6} y={l.y + 4}>{algoName(l.a)}</text>)}

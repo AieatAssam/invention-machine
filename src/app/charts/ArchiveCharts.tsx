@@ -27,7 +27,7 @@ export function MapElitesHeatmap({ archive, dims, resolution, onFeature, feature
   const fits = [...cells.values()].map((c) => c.result.fitness).filter((f) => !isDisqualified(f));
   const lo = fits.length ? Math.min(...fits) : 0, hi = fits.length ? Math.max(...fits) : 1;
   const M = { l: 40, r: 10, t: 8, b: 36 };
-  const size = Math.min(width - M.l - M.r, 360);
+  const size = Math.max(120, Math.min(width - M.l - M.r - 16, 300));
   const cs = size / res;
   const H = size + M.t + M.b;
   const x = linear([0, 1], [M.l, M.l + size], 4, false), y = linear([0, 1], [M.t + size, M.t], 4, false);

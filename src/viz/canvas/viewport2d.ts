@@ -6,7 +6,7 @@
 import type { Frame, Replay, SceneDescription } from '../../core';
 import { createFrame, machineCom, sampleReplay } from '../frameMath';
 import { DEFAULT_OVERLAYS, type HudData, type OverlayOptions, type PickResult, type VizJoint } from '../types';
-import { contentBounds, drawSchematic, fitView, pickBody2D, screenToWorld, Trail, type View2D } from './schematic';
+import { contentBounds, drawSchematic, fitView, pickBody2D, prepareScene, screenToWorld, Trail, type View2D } from './schematic';
 import { localToWorld } from '../frameMath';
 import { fillHud, newHud } from '../hud';
 
@@ -69,7 +69,7 @@ export class Canvas2DViewport {
       this.trail.push(com.x, com.y);
       if (this.following) { this.view.cx += (com.x - this.view.cx) * 0.2; this.view.cy += (com.y - this.view.cy) * 0.2; }
     }
-    if (this.onHud && this.overlays.energy) { fillHud(this.hud, this.scene, frame, 1, 1); this.onHud(this.hud); }
+    if (this.onHud && this.overlays.energy) { fillHud(this.hud, this.scene, frame, prepareScene(this.scene).forceRef, 1); this.onHud(this.hud); }
     this.invalidate();
   }
 
