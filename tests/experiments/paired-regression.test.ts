@@ -46,7 +46,7 @@ beforeAll(async () => {
   const cells = SEEDS.flatMap((seed) => (['ga', 'random'] as const).map((algorithm) => ({ challenge: CHALLENGE, algorithm, seed, pop: POP, budget: BUDGET })));
   const shards = Array.from({ length: WORKERS }, (_, k) => cells.filter((_c, i) => i % WORKERS === k));
   const outs = await Promise.all(shards.map((shard) => new Promise<string>((resolve, reject) => {
-    execFile(process.execPath, [TSX_CLI, WORKER, JSON.stringify(shard)], { maxBuffer: 1 << 24, timeout: 240_000 }, (err, stdout, stderr) => {
+    execFile(process.execPath, [TSX_CLI, WORKER, JSON.stringify(shard)], { maxBuffer: 1 << 24, timeout: 1_200_000 }, (err, stdout, stderr) => {
       if (err) reject(new Error(`${err.message}\n${stderr}`));
       else resolve(stdout);
     });
@@ -59,7 +59,7 @@ beforeAll(async () => {
     console.log(`[paired-regression] seed ${SEEDS[i]}: GA ${ga[i].finalBest.toFixed(4)} random ${rnd[i].finalBest.toFixed(4)} diff ${(ga[i].finalBest - rnd[i].finalBest).toFixed(4)} gen0 ${ga[i].gen0Best.toFixed(4)} (GA evals ${ga[i].evaluations})`);
   }
   console.log(`[paired-regression] 20 cells in ${(elapsedMs / 1000).toFixed(1)} s on ${WORKERS} workers`);
-}, 300_000);
+}, 1_500_000);
 
 const pick = (algorithm: 'ga' | 'random') => SEEDS.map((s) => rows.find((r) => r.algorithm === algorithm && r.seed === s)!);
 

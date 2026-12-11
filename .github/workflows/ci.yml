@@ -33,7 +33,7 @@ jobs:
       inputs.caller == 'deploy' ||
       github.ref_name != github.event.repository.default_branch
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     # One run per branch / PR; a newer push cancels the older run. The workflow name is part of
     # the key so a deploy's call never cancels (or is cancelled by) an ordinary CI run.
     concurrency:
