@@ -1,0 +1,1481 @@
+{
+  "protocol": {
+    "algorithms": [
+      "ga",
+      "es",
+      "novelty",
+      "map-elites",
+      "nsga2",
+      "random"
+    ],
+    "challenges": [
+      "crate-lift",
+      "handling-stack",
+      "energy-regenerative"
+    ],
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "budget": 320,
+    "pop": 32,
+    "config": {
+      "speciation": false
+    },
+    "runner": "runPairedCell (product evaluator, genomeContextFor, normalizeConfig defaults), 4 worker processes",
+    "score": "best-so-far at <= budget evaluations"
+  },
+  "command": "npx tsx tests/experiments/strategy-study.ts",
+  "wallSeconds": 681.458,
+  "summary": {
+    "perChallenge": [
+      {
+        "challenge": "crate-lift",
+        "random": {
+          "mean": 0.45462796954092183,
+          "sd": 0.10772184721558047,
+          "median": 0.4349238009807241
+        },
+        "algorithms": [
+          {
+            "algorithm": "ga",
+            "mean": 0.6369073164006637,
+            "sd": 0.3018641336244651,
+            "median": 0.4649934493097111,
+            "wins": 3,
+            "losses": 2,
+            "ties": 0,
+            "pWilcoxon": 0.4375,
+            "pSign": 1,
+            "finalBest": [
+              0.9853286309675737,
+              0.4649934493097111,
+              0.9454106959429655,
+              0.4136884808825513,
+              0.3751153249005174
+            ],
+            "evaluations": [
+              340,
+              340,
+              340,
+              340,
+              340
+            ]
+          },
+          {
+            "algorithm": "es",
+            "mean": 0.4416822778030001,
+            "sd": 0.15904348582930225,
+            "median": 0.4514564044641794,
+            "wins": 2,
+            "losses": 3,
+            "ties": 0,
+            "pWilcoxon": 0.8125,
+            "pSign": 1,
+            "finalBest": [
+              0.4032123843582466,
+              0.624747988093983,
+              0.19991334378121806,
+              0.5290812683173735,
+              0.4514564044641794
+            ],
+            "evaluations": [
+              320,
+              320,
+              320,
+              320,
+              320
+            ]
+          },
+          {
+            "algorithm": "novelty",
+            "mean": 0.3574075635637655,
+            "sd": 0.09528601349730229,
+            "median": 0.3332879305458711,
+            "wins": 0,
+            "losses": 5,
+            "ties": 0,
+            "pWilcoxon": 0.0625,
+            "pSign": 0.0625,
+            "finalBest": [
+              0.3332879305458711,
+              0.5139203375377396,
+              0.30471490026343584,
+              0.26614189648751924,
+              0.3689727529842618
+            ],
+            "evaluations": [
+              340,
+              340,
+              340,
+              340,
+              340
+            ]
+          },
+          {
+            "algorithm": "map-elites",
+            "mean": 0.4602616858473083,
+            "sd": 0.28981566793156793,
+            "median": 0.35949585641482185,
+            "wins": 2,
+            "losses": 3,
+            "ties": 0,
+            "pWilcoxon": 0.8125,
+            "pSign": 1,
+            "finalBest": [
+              0.9728398323059082,
+              0.35949585641482185,
+              0.36242445961063086,
+              0.349209286313512,
+              0.25733899459166826
+            ],
+            "evaluations": [
+              320,
+              320,
+              320,
+              320,
+              320
+            ]
+          },
+          {
+            "algorithm": "nsga2",
+            "mean": 0.4595333354286139,
+            "sd": 0.2833869197027359,
+            "median": 0.39373746551839944,
+            "wins": 2,
+            "losses": 3,
+            "ties": 0,
+            "pWilcoxon": 1,
+            "pSign": 1,
+            "finalBest": [
+              0.9429358569058506,
+              0.39859346023589537,
+              0.1920197148648178,
+              0.39373746551839944,
+              0.3703801796181067
+            ],
+            "evaluations": [
+              320,
+              320,
+              320,
+              320,
+              320
+            ]
+          },
+          {
+            "algorithm": "random",
+            "mean": 0.45462796954092183,
+            "sd": 0.10772184721558047,
+            "median": 0.4349238009807241,
+            "wins": 0,
+            "losses": 0,
+            "ties": 5,
+            "pWilcoxon": 1,
+            "pSign": 1,
+            "finalBest": [
+              0.45873945882903683,
+              0.6298948545257963,
+              0.4349238009807241,
+              0.3391228143826004,
+              0.41045891898645154
+            ],
+            "evaluations": [
+              320,
+              320,
+              320,
+              320,
+              320
+            ]
+          }
+        ]
+      },
+      {
+        "challenge": "handling-stack",
+        "random": {
+          "mean": 0.5426971840651827,
+          "sd": 0.4073876451417087,
+          "median": 0.24981729793734483
+        },
+        "algorithms": [
+          {
+            "algorithm": "ga",
+            "mean": 0.39548714418784503,
+            "sd": 0.31876047877447555,
+            "median": 0.25925925925925924,
+            "wins": 2,
+            "losses": 3,
+            "ties": 0,
+            "pWilcoxon": 0.625,
+            "pSign": 1,
+            "finalBest": [
+              0.9654916201883356,
+              0.25925925925925924,
+              0.25925925925925924,
+              0.23822223384578103,
+              0.2552033483865898
+            ],
+            "evaluations": [
+              340,
+              340,
+              340,
+              340,
+              340
+            ]
+          },
+          {
+            "algorithm": "es",
+            "mean": 0.6922962181282977,
+            "sd": 0.3168801277965354,
+            "median": 0.6649008063691508,
+            "wins": 3,
+            "losses": 2,
+            "ties": 0,
+            "pWilcoxon": 0.625,
+            "pSign": 1,
+            "finalBest": [
+              1,
+              1,
+              0.25925925925925924,
+              0.6649008063691508,
+              0.537321025013078
+            ],
+            "evaluations": [
+              320,
+              320,
+              320,
+              320,
+              320
+            ]
+          },
+          {
+            "algorithm": "novelty",
+            "mean": 0.2691349768683896,
+            "sd": 0.050998104581029303,
+            "median": 0.25925925925925924,
+            "wins": 3,
+            "losses": 2,
+            "ties": 0,
+            "pWilcoxon": 0.8125,
+            "pSign": 1,
+            "finalBest": [
+              0.3348166380244621,
+              0.25875179577059676,
+              0.25925925925925924,
+              0.295679012345679,
+              0.19716817894195107
+            ],
+            "evaluations": [
+              340,
+              340,
+              340,
+              340,
+              340
+            ]
+          },
+          {
+            "algorithm": "map-elites",
+            "mean": 0.2378410235228528,
+            "sd": 0.061245811099095576,
+            "median": 0.24035354139943602,
+            "wins": 1,
+            "losses": 4,
+            "ties": 0,
+            "pWilcoxon": 0.3125,
+            "pSign": 0.375,
+            "finalBest": [
+              0.32977047237109847,
+              0.17050897762574135,
+              0.25297214761689396,
+              0.24035354139943602,
+              0.19559997860109413
+            ],
+            "evaluations": [
+              320,
+              320,
+              320,
+              320,
+              320
+            ]
+          },
+          {
+            "algorithm": "nsga2",
+            "mean": 0.2529566099569512,
+            "sd": 0.009735484950806837,
+            "median": 0.25925925925925924,
+            "wins": 3,
+            "losses": 2,
+            "ties": 0,
+            "pWilcoxon": 0.8125,
+            "pSign": 1,
+            "finalBest": [
+              0.24987418437105297,
+              0.25925925925925924,
+              0.25925925925925924,
+              0.25925925925925924,
+              0.23713108763592516
+            ],
+            "evaluations": [
+              320,
+              320,
+              320,
+              320,
+              320
+            ]
+          },
+          {
+            "algorithm": "random",
+            "mean": 0.5426971840651827,
+            "sd": 0.4073876451417087,
+            "median": 0.24981729793734483,
+            "wins": 0,
+            "losses": 0,
+            "ties": 5,
+            "pWilcoxon": 1,
+            "pSign": 1,
+            "finalBest": [
+              0.24298292963087723,
+              0.24293722929777922,
+              1,
+              0.24981729793734483,
+              0.9777484634599125
+            ],
+            "evaluations": [
+              320,
+              320,
+              320,
+              320,
+              320
+            ]
+          }
+        ]
+      },
+      {
+        "challenge": "energy-regenerative",
+        "random": {
+          "mean": 0.2126545494437746,
+          "sd": 0.14283587981941803,
+          "median": 0.17725523452860956
+        },
+        "algorithms": [
+          {
+            "algorithm": "ga",
+            "mean": 0.3977579866788462,
+            "sd": 0.25558989825573913,
+            "median": 0.5605801407302544,
+            "wins": 3,
+            "losses": 2,
+            "ties": 0,
+            "pWilcoxon": 0.3125,
+            "pSign": 1,
+            "finalBest": [
+              0.5872608675220853,
+              0.1161426426356444,
+              0.12045763450318954,
+              0.6043486480030573,
+              0.5605801407302544
+            ],
+            "evaluations": [
+              340,
+              340,
+              340,
+              340,
+              340
+            ]
+          },
+          {
+            "algorithm": "es",
+            "mean": 0.388540372742951,
+            "sd": 0.34550168016953525,
+            "median": 0.1526104246978613,
+            "wins": 3,
+            "losses": 2,
+            "ties": 0,
+            "pWilcoxon": 0.625,
+            "pSign": 1,
+            "finalBest": [
+              0.13853731661584703,
+              0.1351454517159194,
+              0.6537790054401753,
+              0.8626296652449522,
+              0.1526104246978613
+            ],
+            "evaluations": [
+              320,
+              320,
+              320,
+              320,
+              320
+            ]
+          },
+          {
+            "algorithm": "novelty",
+            "mean": 0.3924219797905618,
+            "sd": 0.2889323433723272,
+            "median": 0.335392326879551,
+            "wins": 4,
+            "losses": 1,
+            "ties": 0,
+            "pWilcoxon": 0.1875,
+            "pSign": 0.375,
+            "finalBest": [
+              0.8280821654802306,
+              0.5153209275499215,
+              0.1432937289754884,
+              0.335392326879551,
+              0.14002075006761755
+            ],
+            "evaluations": [
+              340,
+              340,
+              340,
+              340,
+              340
+            ]
+          },
+          {
+            "algorithm": "map-elites",
+            "mean": 0.3969139178663017,
+            "sd": 0.293388466587275,
+            "median": 0.4635144316798252,
+            "wins": 3,
+            "losses": 2,
+            "ties": 0,
+            "pWilcoxon": 0.625,
+            "pSign": 1,
+            "finalBest": [
+              0.4733149170904065,
+              0.11223750357204576,
+              0.4635144316798252,
+              0.8162896580013719,
+              0.11921307898785927
+            ],
+            "evaluations": [
+              320,
+              320,
+              320,
+              320,
+              320
+            ]
+          },
+          {
+            "algorithm": "nsga2",
+            "mean": 0.21046181744840875,
+            "sd": 0.20040197094046466,
+            "median": 0.11816688081173558,
+            "wins": 2,
+            "losses": 3,
+            "ties": 0,
+            "pWilcoxon": 0.8125,
+            "pSign": 1,
+            "finalBest": [
+              0.1398434814453125,
+              0.5683828730646137,
+              0.11816688081173558,
+              0.11587300353779598,
+              0.11004284838258609
+            ],
+            "evaluations": [
+              320,
+              320,
+              320,
+              320,
+              320
+            ]
+          },
+          {
+            "algorithm": "random",
+            "mean": 0.2126545494437746,
+            "sd": 0.14283587981941803,
+            "median": 0.17725523452860956,
+            "wins": 0,
+            "losses": 0,
+            "ties": 5,
+            "pWilcoxon": 1,
+            "pSign": 1,
+            "finalBest": [
+              0.18916579599232833,
+              0.4612406032997517,
+              0.17725523452860956,
+              0.11499200032552084,
+              0.12061911307266256
+            ],
+            "evaluations": [
+              320,
+              320,
+              320,
+              320,
+              320
+            ]
+          }
+        ]
+      }
+    ],
+    "pooled": [
+      {
+        "algorithm": "ga",
+        "pairs": 15,
+        "wins": 8,
+        "losses": 7,
+        "ties": 0,
+        "meanDiff": 0.07339091473915862,
+        "pWilcoxon": 0.5994873046875,
+        "pSign": 1,
+        "pWilcoxonHolm": 1,
+        "pSignHolm": 1
+      },
+      {
+        "algorithm": "es",
+        "pairs": 15,
+        "wins": 8,
+        "losses": 7,
+        "ties": 0,
+        "meanDiff": 0.10417972187478988,
+        "pWilcoxon": 0.48870849609375,
+        "pSign": 1,
+        "pWilcoxonHolm": 1,
+        "pSignHolm": 1
+      },
+      {
+        "algorithm": "novelty",
+        "pairs": 15,
+        "wins": 7,
+        "losses": 8,
+        "ties": 0,
+        "meanDiff": -0.06367172760905408,
+        "pWilcoxon": 0.48870849609375,
+        "pSign": 1,
+        "pWilcoxonHolm": 1,
+        "pSignHolm": 1
+      },
+      {
+        "algorithm": "map-elites",
+        "pairs": 15,
+        "wins": 6,
+        "losses": 9,
+        "ties": 0,
+        "meanDiff": -0.038321025271138814,
+        "pWilcoxon": 0.7197265625,
+        "pSign": 0.60723876953125,
+        "pWilcoxonHolm": 1,
+        "pSignHolm": 1
+      },
+      {
+        "algorithm": "nsga2",
+        "pairs": 15,
+        "wins": 7,
+        "losses": 8,
+        "ties": 0,
+        "meanDiff": -0.09567598007196843,
+        "pWilcoxon": 0.33026123046875,
+        "pSign": 1,
+        "pWilcoxonHolm": 1,
+        "pSignHolm": 1
+      }
+    ]
+  },
+  "runs": [
+    {
+      "key": "crate-lift|ga|1|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "ga",
+      "seed": 1,
+      "finalBest": 0.9853286309675737,
+      "gen0Best": 0.24202002250027543,
+      "evaluations": 340,
+      "wallMs": 27745
+    },
+    {
+      "key": "crate-lift|nsga2|1|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "nsga2",
+      "seed": 1,
+      "finalBest": 0.9429358569058506,
+      "gen0Best": 0.24202002250027543,
+      "evaluations": 320,
+      "wallMs": 24777
+    },
+    {
+      "key": "crate-lift|novelty|2|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "novelty",
+      "seed": 2,
+      "finalBest": 0.5139203375377396,
+      "gen0Best": 0.29123539387359665,
+      "evaluations": 340,
+      "wallMs": 28627
+    },
+    {
+      "key": "crate-lift|ga|3|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "ga",
+      "seed": 3,
+      "finalBest": 0.9454106959429655,
+      "gen0Best": 0.10753911930102408,
+      "evaluations": 340,
+      "wallMs": 22912
+    },
+    {
+      "key": "crate-lift|nsga2|3|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "nsga2",
+      "seed": 3,
+      "finalBest": 0.1920197148648178,
+      "gen0Best": 0.10753911930102408,
+      "evaluations": 320,
+      "wallMs": 26456
+    },
+    {
+      "key": "crate-lift|novelty|4|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "novelty",
+      "seed": 4,
+      "finalBest": 0.26614189648751924,
+      "gen0Best": 0.25,
+      "evaluations": 340,
+      "wallMs": 26561
+    },
+    {
+      "key": "crate-lift|ga|5|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "ga",
+      "seed": 5,
+      "finalBest": 0.3751153249005174,
+      "gen0Best": 0.25708938459950714,
+      "evaluations": 340,
+      "wallMs": 23865
+    },
+    {
+      "key": "crate-lift|nsga2|5|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "nsga2",
+      "seed": 5,
+      "finalBest": 0.3703801796181067,
+      "gen0Best": 0.25708938459950714,
+      "evaluations": 320,
+      "wallMs": 20977
+    },
+    {
+      "key": "handling-stack|novelty|1|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "novelty",
+      "seed": 1,
+      "finalBest": 0.3348166380244621,
+      "gen0Best": 0.17405031723248923,
+      "evaluations": 340,
+      "wallMs": 45007
+    },
+    {
+      "key": "handling-stack|ga|2|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "ga",
+      "seed": 2,
+      "finalBest": 0.25925925925925924,
+      "gen0Best": 0.09912759545320123,
+      "evaluations": 340,
+      "wallMs": 39206
+    },
+    {
+      "key": "handling-stack|nsga2|2|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "nsga2",
+      "seed": 2,
+      "finalBest": 0.25925925925925924,
+      "gen0Best": 0.09912759545320123,
+      "evaluations": 320,
+      "wallMs": 40689
+    },
+    {
+      "key": "handling-stack|novelty|3|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "novelty",
+      "seed": 3,
+      "finalBest": 0.25925925925925924,
+      "gen0Best": 0.2177412386962541,
+      "evaluations": 340,
+      "wallMs": 49514
+    },
+    {
+      "key": "handling-stack|ga|4|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "ga",
+      "seed": 4,
+      "finalBest": 0.23822223384578103,
+      "gen0Best": 0.1571315988229548,
+      "evaluations": 340,
+      "wallMs": 44371
+    },
+    {
+      "key": "handling-stack|nsga2|4|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "nsga2",
+      "seed": 4,
+      "finalBest": 0.25925925925925924,
+      "gen0Best": 0.1571315988229548,
+      "evaluations": 320,
+      "wallMs": 37014
+    },
+    {
+      "key": "handling-stack|novelty|5|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "novelty",
+      "seed": 5,
+      "finalBest": 0.19716817894195107,
+      "gen0Best": 0.1628118051617153,
+      "evaluations": 340,
+      "wallMs": 55560
+    },
+    {
+      "key": "energy-regenerative|ga|1|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "ga",
+      "seed": 1,
+      "finalBest": 0.5872608675220853,
+      "gen0Best": 0.08579257320895572,
+      "evaluations": 340,
+      "wallMs": 13856
+    },
+    {
+      "key": "energy-regenerative|nsga2|1|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "nsga2",
+      "seed": 1,
+      "finalBest": 0.1398434814453125,
+      "gen0Best": 0.08579257320895572,
+      "evaluations": 320,
+      "wallMs": 12563
+    },
+    {
+      "key": "energy-regenerative|novelty|2|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "novelty",
+      "seed": 2,
+      "finalBest": 0.5153209275499215,
+      "gen0Best": 0.08704188946090806,
+      "evaluations": 340,
+      "wallMs": 18119
+    },
+    {
+      "key": "energy-regenerative|ga|3|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "ga",
+      "seed": 3,
+      "finalBest": 0.12045763450318954,
+      "gen0Best": 0.08564516606774315,
+      "evaluations": 340,
+      "wallMs": 16463
+    },
+    {
+      "key": "energy-regenerative|nsga2|3|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "nsga2",
+      "seed": 3,
+      "finalBest": 0.11816688081173558,
+      "gen0Best": 0.08564516606774315,
+      "evaluations": 320,
+      "wallMs": 12962
+    },
+    {
+      "key": "energy-regenerative|novelty|4|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "novelty",
+      "seed": 4,
+      "finalBest": 0.335392326879551,
+      "gen0Best": 0.08488410885938948,
+      "evaluations": 340,
+      "wallMs": 15508
+    },
+    {
+      "key": "energy-regenerative|ga|5|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "ga",
+      "seed": 5,
+      "finalBest": 0.5605801407302544,
+      "gen0Best": 0.08495783707594254,
+      "evaluations": 340,
+      "wallMs": 16514
+    },
+    {
+      "key": "energy-regenerative|nsga2|5|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "nsga2",
+      "seed": 5,
+      "finalBest": 0.11004284838258609,
+      "gen0Best": 0.08495783707594254,
+      "evaluations": 320,
+      "wallMs": 16523
+    },
+    {
+      "key": "crate-lift|es|1|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "es",
+      "seed": 1,
+      "finalBest": 0.4032123843582466,
+      "gen0Best": 0.24202002250027543,
+      "evaluations": 320,
+      "wallMs": 26744
+    },
+    {
+      "key": "crate-lift|random|1|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "random",
+      "seed": 1,
+      "finalBest": 0.45873945882903683,
+      "gen0Best": 0.24202002250027543,
+      "evaluations": 320,
+      "wallMs": 22292
+    },
+    {
+      "key": "crate-lift|map-elites|2|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "map-elites",
+      "seed": 2,
+      "finalBest": 0.35949585641482185,
+      "gen0Best": 0.29123539387359665,
+      "evaluations": 320,
+      "wallMs": 25644
+    },
+    {
+      "key": "crate-lift|es|3|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "es",
+      "seed": 3,
+      "finalBest": 0.19991334378121806,
+      "gen0Best": 0.10753911930102408,
+      "evaluations": 320,
+      "wallMs": 22336
+    },
+    {
+      "key": "crate-lift|random|3|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "random",
+      "seed": 3,
+      "finalBest": 0.4349238009807241,
+      "gen0Best": 0.10753911930102408,
+      "evaluations": 320,
+      "wallMs": 21569
+    },
+    {
+      "key": "crate-lift|map-elites|4|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "map-elites",
+      "seed": 4,
+      "finalBest": 0.349209286313512,
+      "gen0Best": 0.25,
+      "evaluations": 320,
+      "wallMs": 25761
+    },
+    {
+      "key": "crate-lift|es|5|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "es",
+      "seed": 5,
+      "finalBest": 0.4514564044641794,
+      "gen0Best": 0.25708938459950714,
+      "evaluations": 320,
+      "wallMs": 21271
+    },
+    {
+      "key": "crate-lift|random|5|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "random",
+      "seed": 5,
+      "finalBest": 0.41045891898645154,
+      "gen0Best": 0.25708938459950714,
+      "evaluations": 320,
+      "wallMs": 21340
+    },
+    {
+      "key": "handling-stack|map-elites|1|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "map-elites",
+      "seed": 1,
+      "finalBest": 0.32977047237109847,
+      "gen0Best": 0.17405031723248923,
+      "evaluations": 320,
+      "wallMs": 42675
+    },
+    {
+      "key": "handling-stack|es|2|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "es",
+      "seed": 2,
+      "finalBest": 1,
+      "gen0Best": 0.09912759545320123,
+      "evaluations": 320,
+      "wallMs": 37506
+    },
+    {
+      "key": "handling-stack|random|2|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "random",
+      "seed": 2,
+      "finalBest": 0.24293722929777922,
+      "gen0Best": 0.09912759545320123,
+      "evaluations": 320,
+      "wallMs": 35785
+    },
+    {
+      "key": "handling-stack|map-elites|3|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "map-elites",
+      "seed": 3,
+      "finalBest": 0.25297214761689396,
+      "gen0Best": 0.2177412386962541,
+      "evaluations": 320,
+      "wallMs": 47246
+    },
+    {
+      "key": "handling-stack|es|4|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "es",
+      "seed": 4,
+      "finalBest": 0.6649008063691508,
+      "gen0Best": 0.1571315988229548,
+      "evaluations": 320,
+      "wallMs": 43200
+    },
+    {
+      "key": "handling-stack|random|4|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "random",
+      "seed": 4,
+      "finalBest": 0.24981729793734483,
+      "gen0Best": 0.1571315988229548,
+      "evaluations": 320,
+      "wallMs": 36336
+    },
+    {
+      "key": "handling-stack|map-elites|5|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "map-elites",
+      "seed": 5,
+      "finalBest": 0.19559997860109413,
+      "gen0Best": 0.1628118051617153,
+      "evaluations": 320,
+      "wallMs": 40757
+    },
+    {
+      "key": "energy-regenerative|es|1|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "es",
+      "seed": 1,
+      "finalBest": 0.13853731661584703,
+      "gen0Best": 0.08579257320895572,
+      "evaluations": 320,
+      "wallMs": 13891
+    },
+    {
+      "key": "energy-regenerative|random|1|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "random",
+      "seed": 1,
+      "finalBest": 0.18916579599232833,
+      "gen0Best": 0.08579257320895572,
+      "evaluations": 320,
+      "wallMs": 11734
+    },
+    {
+      "key": "energy-regenerative|map-elites|2|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "map-elites",
+      "seed": 2,
+      "finalBest": 0.11223750357204576,
+      "gen0Best": 0.08704188946090806,
+      "evaluations": 320,
+      "wallMs": 15072
+    },
+    {
+      "key": "energy-regenerative|es|3|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "es",
+      "seed": 3,
+      "finalBest": 0.6537790054401753,
+      "gen0Best": 0.08564516606774315,
+      "evaluations": 320,
+      "wallMs": 16191
+    },
+    {
+      "key": "energy-regenerative|random|3|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "random",
+      "seed": 3,
+      "finalBest": 0.17725523452860956,
+      "gen0Best": 0.08564516606774315,
+      "evaluations": 320,
+      "wallMs": 11544
+    },
+    {
+      "key": "energy-regenerative|map-elites|4|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "map-elites",
+      "seed": 4,
+      "finalBest": 0.8162896580013719,
+      "gen0Best": 0.08488410885938948,
+      "evaluations": 320,
+      "wallMs": 15034
+    },
+    {
+      "key": "energy-regenerative|es|5|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "es",
+      "seed": 5,
+      "finalBest": 0.1526104246978613,
+      "gen0Best": 0.08495783707594254,
+      "evaluations": 320,
+      "wallMs": 15997
+    },
+    {
+      "key": "energy-regenerative|random|5|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "random",
+      "seed": 5,
+      "finalBest": 0.12061911307266256,
+      "gen0Best": 0.08495783707594254,
+      "evaluations": 320,
+      "wallMs": 11668
+    },
+    {
+      "key": "crate-lift|novelty|1|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "novelty",
+      "seed": 1,
+      "finalBest": 0.3332879305458711,
+      "gen0Best": 0.24202002250027543,
+      "evaluations": 340,
+      "wallMs": 39764
+    },
+    {
+      "key": "crate-lift|ga|2|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "ga",
+      "seed": 2,
+      "finalBest": 0.4649934493097111,
+      "gen0Best": 0.29123539387359665,
+      "evaluations": 340,
+      "wallMs": 29237
+    },
+    {
+      "key": "crate-lift|nsga2|2|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "nsga2",
+      "seed": 2,
+      "finalBest": 0.39859346023589537,
+      "gen0Best": 0.29123539387359665,
+      "evaluations": 320,
+      "wallMs": 22124
+    },
+    {
+      "key": "crate-lift|novelty|3|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "novelty",
+      "seed": 3,
+      "finalBest": 0.30471490026343584,
+      "gen0Best": 0.10753911930102408,
+      "evaluations": 340,
+      "wallMs": 40188
+    },
+    {
+      "key": "crate-lift|ga|4|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "ga",
+      "seed": 4,
+      "finalBest": 0.4136884808825513,
+      "gen0Best": 0.25,
+      "evaluations": 340,
+      "wallMs": 20762
+    },
+    {
+      "key": "crate-lift|nsga2|4|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "nsga2",
+      "seed": 4,
+      "finalBest": 0.39373746551839944,
+      "gen0Best": 0.25,
+      "evaluations": 320,
+      "wallMs": 21382
+    },
+    {
+      "key": "crate-lift|novelty|5|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "novelty",
+      "seed": 5,
+      "finalBest": 0.3689727529842618,
+      "gen0Best": 0.25708938459950714,
+      "evaluations": 340,
+      "wallMs": 29931
+    },
+    {
+      "key": "handling-stack|ga|1|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "ga",
+      "seed": 1,
+      "finalBest": 0.9654916201883356,
+      "gen0Best": 0.17405031723248923,
+      "evaluations": 340,
+      "wallMs": 45410
+    },
+    {
+      "key": "handling-stack|nsga2|1|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "nsga2",
+      "seed": 1,
+      "finalBest": 0.24987418437105297,
+      "gen0Best": 0.17405031723248923,
+      "evaluations": 320,
+      "wallMs": 36979
+    },
+    {
+      "key": "handling-stack|novelty|2|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "novelty",
+      "seed": 2,
+      "finalBest": 0.25875179577059676,
+      "gen0Best": 0.09912759545320123,
+      "evaluations": 340,
+      "wallMs": 39639
+    },
+    {
+      "key": "handling-stack|ga|3|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "ga",
+      "seed": 3,
+      "finalBest": 0.25925925925925924,
+      "gen0Best": 0.2177412386962541,
+      "evaluations": 340,
+      "wallMs": 56488
+    },
+    {
+      "key": "handling-stack|nsga2|3|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "nsga2",
+      "seed": 3,
+      "finalBest": 0.25925925925925924,
+      "gen0Best": 0.2177412386962541,
+      "evaluations": 320,
+      "wallMs": 43700
+    },
+    {
+      "key": "handling-stack|novelty|4|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "novelty",
+      "seed": 4,
+      "finalBest": 0.295679012345679,
+      "gen0Best": 0.1571315988229548,
+      "evaluations": 340,
+      "wallMs": 39375
+    },
+    {
+      "key": "handling-stack|ga|5|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "ga",
+      "seed": 5,
+      "finalBest": 0.2552033483865898,
+      "gen0Best": 0.1628118051617153,
+      "evaluations": 340,
+      "wallMs": 50284
+    },
+    {
+      "key": "handling-stack|nsga2|5|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "nsga2",
+      "seed": 5,
+      "finalBest": 0.23713108763592516,
+      "gen0Best": 0.1628118051617153,
+      "evaluations": 320,
+      "wallMs": 50192
+    },
+    {
+      "key": "energy-regenerative|novelty|1|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "novelty",
+      "seed": 1,
+      "finalBest": 0.8280821654802306,
+      "gen0Best": 0.08579257320895572,
+      "evaluations": 340,
+      "wallMs": 15621
+    },
+    {
+      "key": "energy-regenerative|ga|2|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "ga",
+      "seed": 2,
+      "finalBest": 0.1161426426356444,
+      "gen0Best": 0.08704188946090806,
+      "evaluations": 340,
+      "wallMs": 16798
+    },
+    {
+      "key": "energy-regenerative|nsga2|2|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "nsga2",
+      "seed": 2,
+      "finalBest": 0.5683828730646137,
+      "gen0Best": 0.08704188946090806,
+      "evaluations": 320,
+      "wallMs": 17982
+    },
+    {
+      "key": "energy-regenerative|novelty|3|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "novelty",
+      "seed": 3,
+      "finalBest": 0.1432937289754884,
+      "gen0Best": 0.08564516606774315,
+      "evaluations": 340,
+      "wallMs": 15032
+    },
+    {
+      "key": "energy-regenerative|ga|4|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "ga",
+      "seed": 4,
+      "finalBest": 0.6043486480030573,
+      "gen0Best": 0.08488410885938948,
+      "evaluations": 340,
+      "wallMs": 15565
+    },
+    {
+      "key": "energy-regenerative|nsga2|4|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "nsga2",
+      "seed": 4,
+      "finalBest": 0.11587300353779598,
+      "gen0Best": 0.08488410885938948,
+      "evaluations": 320,
+      "wallMs": 15696
+    },
+    {
+      "key": "energy-regenerative|novelty|5|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "novelty",
+      "seed": 5,
+      "finalBest": 0.14002075006761755,
+      "gen0Best": 0.08495783707594254,
+      "evaluations": 340,
+      "wallMs": 18878
+    },
+    {
+      "key": "crate-lift|map-elites|1|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "map-elites",
+      "seed": 1,
+      "finalBest": 0.9728398323059082,
+      "gen0Best": 0.24202002250027543,
+      "evaluations": 320,
+      "wallMs": 38471
+    },
+    {
+      "key": "crate-lift|es|2|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "es",
+      "seed": 2,
+      "finalBest": 0.624747988093983,
+      "gen0Best": 0.29123539387359665,
+      "evaluations": 320,
+      "wallMs": 18902
+    },
+    {
+      "key": "crate-lift|random|2|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "random",
+      "seed": 2,
+      "finalBest": 0.6298948545257963,
+      "gen0Best": 0.29123539387359665,
+      "evaluations": 320,
+      "wallMs": 22626
+    },
+    {
+      "key": "crate-lift|map-elites|3|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "map-elites",
+      "seed": 3,
+      "finalBest": 0.36242445961063086,
+      "gen0Best": 0.10753911930102408,
+      "evaluations": 320,
+      "wallMs": 31558
+    },
+    {
+      "key": "crate-lift|es|4|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "es",
+      "seed": 4,
+      "finalBest": 0.5290812683173735,
+      "gen0Best": 0.25,
+      "evaluations": 320,
+      "wallMs": 18465
+    },
+    {
+      "key": "crate-lift|random|4|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "random",
+      "seed": 4,
+      "finalBest": 0.3391228143826004,
+      "gen0Best": 0.25,
+      "evaluations": 320,
+      "wallMs": 23915
+    },
+    {
+      "key": "crate-lift|map-elites|5|pop32|b320",
+      "challenge": "crate-lift",
+      "algorithm": "map-elites",
+      "seed": 5,
+      "finalBest": 0.25733899459166826,
+      "gen0Best": 0.25708938459950714,
+      "evaluations": 320,
+      "wallMs": 25826
+    },
+    {
+      "key": "handling-stack|es|1|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "es",
+      "seed": 1,
+      "finalBest": 1,
+      "gen0Best": 0.17405031723248923,
+      "evaluations": 320,
+      "wallMs": 32877
+    },
+    {
+      "key": "handling-stack|random|1|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "random",
+      "seed": 1,
+      "finalBest": 0.24298292963087723,
+      "gen0Best": 0.17405031723248923,
+      "evaluations": 320,
+      "wallMs": 37334
+    },
+    {
+      "key": "handling-stack|map-elites|2|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "map-elites",
+      "seed": 2,
+      "finalBest": 0.17050897762574135,
+      "gen0Best": 0.09912759545320123,
+      "evaluations": 320,
+      "wallMs": 36920
+    },
+    {
+      "key": "handling-stack|es|3|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "es",
+      "seed": 3,
+      "finalBest": 0.25925925925925924,
+      "gen0Best": 0.2177412386962541,
+      "evaluations": 320,
+      "wallMs": 41040
+    },
+    {
+      "key": "handling-stack|random|3|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "random",
+      "seed": 3,
+      "finalBest": 1,
+      "gen0Best": 0.2177412386962541,
+      "evaluations": 320,
+      "wallMs": 35841
+    },
+    {
+      "key": "handling-stack|map-elites|4|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "map-elites",
+      "seed": 4,
+      "finalBest": 0.24035354139943602,
+      "gen0Best": 0.1571315988229548,
+      "evaluations": 320,
+      "wallMs": 40690
+    },
+    {
+      "key": "handling-stack|es|5|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "es",
+      "seed": 5,
+      "finalBest": 0.537321025013078,
+      "gen0Best": 0.1628118051617153,
+      "evaluations": 320,
+      "wallMs": 52990
+    },
+    {
+      "key": "handling-stack|random|5|pop32|b320",
+      "challenge": "handling-stack",
+      "algorithm": "random",
+      "seed": 5,
+      "finalBest": 0.9777484634599125,
+      "gen0Best": 0.1628118051617153,
+      "evaluations": 320,
+      "wallMs": 37456
+    },
+    {
+      "key": "energy-regenerative|map-elites|1|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "map-elites",
+      "seed": 1,
+      "finalBest": 0.4733149170904065,
+      "gen0Best": 0.08579257320895572,
+      "evaluations": 320,
+      "wallMs": 16517
+    },
+    {
+      "key": "energy-regenerative|es|2|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "es",
+      "seed": 2,
+      "finalBest": 0.1351454517159194,
+      "gen0Best": 0.08704188946090806,
+      "evaluations": 320,
+      "wallMs": 15381
+    },
+    {
+      "key": "energy-regenerative|random|2|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "random",
+      "seed": 2,
+      "finalBest": 0.4612406032997517,
+      "gen0Best": 0.08704188946090806,
+      "evaluations": 320,
+      "wallMs": 11882
+    },
+    {
+      "key": "energy-regenerative|map-elites|3|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "map-elites",
+      "seed": 3,
+      "finalBest": 0.4635144316798252,
+      "gen0Best": 0.08564516606774315,
+      "evaluations": 320,
+      "wallMs": 14190
+    },
+    {
+      "key": "energy-regenerative|es|4|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "es",
+      "seed": 4,
+      "finalBest": 0.8626296652449522,
+      "gen0Best": 0.08488410885938948,
+      "evaluations": 320,
+      "wallMs": 11817
+    },
+    {
+      "key": "energy-regenerative|random|4|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "random",
+      "seed": 4,
+      "finalBest": 0.11499200032552084,
+      "gen0Best": 0.08488410885938948,
+      "evaluations": 320,
+      "wallMs": 12136
+    },
+    {
+      "key": "energy-regenerative|map-elites|5|pop32|b320",
+      "challenge": "energy-regenerative",
+      "algorithm": "map-elites",
+      "seed": 5,
+      "finalBest": 0.11921307898785927,
+      "gen0Best": 0.08495783707594254,
+      "evaluations": 320,
+      "wallMs": 16593
+    }
+  ]
+}

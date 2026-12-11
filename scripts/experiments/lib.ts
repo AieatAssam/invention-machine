@@ -13,7 +13,7 @@ import {
 import { validateChallenge } from '../../src/challenge';
 import { compareAlgorithms, behavioralDiversity, type RunRecord, type CurvePoint } from '../../src/evolution';
 import { genomeOps, loopCount, motorCount, PARAMETER_OPERATORS, TOPOLOGY_OPERATORS } from '../../src/genome';
-import { MainThreadBackend, defaultEvalSeed } from '../../src/runtime';
+import { MainThreadBackend, defaultEvalSeed, genomeContextFor } from '../../src/runtime';
 import { realRuntimeDeps } from '../../src/runtime/deps.real';
 
 // ───────────────────────────── challenges ─────────────────────────────
@@ -46,7 +46,7 @@ export function evalSeedFor(seed: number): number {
 /** Genome context exactly as runHeadless builds it. */
 export function contextFor(spec: ChallengeSpec, evalSeed: number): GenomeContext {
   const nominal = realRuntimeDeps.resolveChallenge(spec, { seed: evalSeed, variationIndex: 0 });
-  return { build: nominal.build, mounts: nominal.mounts };
+  return genomeContextFor(nominal);
 }
 
 // ───────────────────────────── topology ─────────────────────────────
