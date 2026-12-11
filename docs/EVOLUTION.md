@@ -665,112 +665,34 @@ tuning in §F. Items 1 and 2 were fixed in the challenge specs by their owner
 (crate-lift now scores 0 for doing nothing; gap-bridge was redesigned); the
 tables above still show the old specs.
 
-### F. After tuning (2026-12-10): evolution vs random search at interactive budgets
+### F. Evolution vs random search on the product path (2026-12-11, replaces the 2026-12-10 §F)
 
-Everything above §F is the original study (old engine, populations 16–20,
-budgets 208–500) and is kept as history. §F re-measures after fixing the
-engine defects found there and re-tuning the GA.
+**Status of the earlier §F.** The 2026-12-10 §F numbers (sprint, crate-lift, handling-sort-mass, loco-stairs at 640–960 evaluations) and the 96-evaluation numbers in `tests/experiments/improvement.test.ts` were produced by `scripts/experiments/lib.ts`. That runner built the genome context from the build and the mounts only. The product path (`runHeadless` → `genomeContextFor`) also passes the keep-out boxes and the object poses, and those change what the genome operators generate. The effect is large: for handling-stack, seed 1, the lab (`scripts/challenge-lab.ts`, re-run on 2026-12-11) gives generation-0 best 0.1741, while the old runner gave 0.0381. The old §F tables are therefore **superseded and must not be cited as product evidence**. Their raw files (`docs/experiments/tuned-*.json`) were not regenerated. `scripts/experiments` is outside the owner of this study, so the defect is fixed only in the new runner below. The earlier raw data of this study are kept as `tests/experiments/paired-study.legacy-context.{json,runs.jsonl}`.
 
-**Diagnosis (sprint, population 32, 480 evaluations, 4 seeds, operator-level
-logging with `RecordingEvaluator`).** Parent→child fitness correlation was
-0.54–0.77, i.e. mutation is heritable — the GA was not failing for lack of
-heritability. What it was doing wrong:
+**Design (product path).** `tests/experiments/paired-study.ts` (`runPairedCell`) runs each cell with the same evaluator as `runHeadless` (`MainThreadBackend.bind`, seed `defaultEvalSeed`, variation 0), the same nominal context (`genomeContextFor`), and the same engine defaults (`normalizeConfig`, population 32, speciation off). Five challenges with a gradient: crate-lift (seed, handling), handling-stack and handling-retrieve-alcove (handling), loco-rough (locomotion), energy-regenerative (energy). Seeds 1–10, all kept. Equal budget: 640 evaluations, scored by best-so-far at ≤ 640 (GA with 4 elites may use up to one extra batch before the cut; the score excludes it). Per challenge: wins, losses and ties over the paired seeds, an exact two-sided sign test, an exact two-sided Wilcoxon signed-rank test, and a seeded bootstrap 95 % CI of the mean paired difference. Holm's correction over the five challenges. Pooled over all 50 pairs, with an exact sign test, descriptive only (pairs from different challenges are not independent).
 
-- *Crossover was destructive*: recombined children (crossover + mutation,
-  25–66 per run) were **invalid in 9–34 %** of cases, beat their best parent in
-  only **0–21 %** and lost more than half of the parent's fitness in
-  **21–41 %**, whereas single-operator mutation children mostly improved in
-  15–54 % and were invalid in 0–10 % (per operator, per run). With unrelated parents `crossover` grafts a random sub-assembly of
-  one machine onto another, which mostly breaks a working mechanism.
-- *Adaptive operator selection barely moved probability mass*: 24 arms with an
-  optimistic prior q₀ = 0.5 and an EMA over 1–2 uses per arm per generation;
-  crossover children also blamed the mutation arm applied after crossover.
-- *Speciation weakened selection*: with speciation and fitness sharing the GA
-  reached 0.785 (mean of 4 seeds) vs 0.852 without, random 0.768.
-- *Random search wins by jackpots on sprint*: fitness saturates at 40 m
-  (0.889 = distance term maxed, upright term 0); about one random genome in a
-  few hundred is a wheeled cart that reaches it. A GA that commits early to a
-  slower lineage (e.g. seed 1: a cam crawler, climbing steadily 0.43 → 0.83
-  over 960 evaluations) can miss it, so on sprint the GA's advantage is the
-  upper tail (getting *above* 0.889 by also staying upright).
+Reproduce: `npx tsx tests/experiments/paired-study.ts --challenges crate-lift,loco-rough` (and the other shards listed in the file header), then `npx tsx tests/experiments/paired-study.ts --analyze-only`. Output: `tests/experiments/paired-study.json` (every per-seed number) and the raw log `tests/experiments/paired-study.runs.jsonl`. The 100 runs took about 40 minutes on three parallel shards.
 
-**Changes** (engine, `src/evolution/engine.ts`; all part of
-`adaptiveMutation`, see §1.3): decayed, shrunk operator credit; crossover
-gate; mating restriction; adaptive random immigrants (2–40 %, ≈ 4–5 % in
-practice); lineage keeps concrete operator labels; `compareAlgorithms` scores
-at ≤ budget. Default values: `populationSize` 48 → 32, `speciation` true →
-false (everything else unchanged). Measured effect of the gate: recombined
-children fell from ≈ 26 % of births (crossoverRate 0.3) to 12–14 %, while
-mutation-only children made up 82–84 % with 16–24 % improving on their parent
-and 90–96 % valid (pooled over the tuned GA runs below).
+| challenge (640) | GA mean ± sd | GA median | random mean ± sd | random median | mean GA − random [95 % CI] | wins/losses/ties | Wilcoxon p | Wilcoxon p (Holm) | sign p | sign p (Holm) | A12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| crate-lift | 0.864 ± 0.216 | 0.961 | 0.576 ± 0.149 | 0.578 | +0.288 [+0.162, +0.405] | 9/1/0 | 0.0059 | **0.029** | 0.0215 | 0.107 | 0.90 |
+| handling-stack | 0.688 ± 0.326 | 0.720 | 0.589 ± 0.369 | 0.461 | +0.098 [−0.236, +0.404] | 6/4/0 | 0.492 | 0.750 | 0.754 | 1.000 | 0.60 |
+| handling-retrieve-alcove | 0.802 ± 0.246 | 0.926 | 0.644 ± 0.257 | 0.540 | +0.159 [−0.101, +0.404] | 7/3/0 | 0.375 | 0.750 | 0.344 | 1.000 | 0.70 |
+| loco-rough | 0.477 ± 0.204 | 0.461 | 0.374 ± 0.118 | 0.387 | +0.103 [−0.001, +0.241] | 6/4/0 | 0.160 | 0.523 | 0.754 | 1.000 | 0.60 |
+| energy-regenerative | 0.546 ± 0.310 | 0.632 | 0.278 ± 0.154 | 0.272 | +0.268 [+0.010, +0.517] | 7/3/0 | 0.131 | 0.523 | 0.344 | 1.000 | 0.70 |
 
-**Protocol.** Equal evaluation budgets, best-so-far at ≤ budget (GA with 4
-elites breeds 28 per generation, so it is scored on *fewer* evaluations than
-random search: 956 vs 960, 620 vs 640); seeds 1–8; two-sided Mann–Whitney U,
-Vargha–Delaney A12 vs random search; one comparison per configuration and
-challenge (no multiple-comparison correction across the 8 GA-vs-random tests;
-with Holm over all 8, crate-lift A and B and sort-mass A stay below 0.05).
-Configuration B (pop 32, speciation off) was chosen before configuration A
-(the old default values, on the fixed engine) was run as the comparison row.
-Challenges: *sprint* (flat locomotion, 960 evaluations), the redesigned
-*crate-lift* (handling, 640), *handling-sort-mass* (library: sort parcels by
-mass, 640) and *loco-stairs* (library: terrain locomotion, 640). Random-search
-rows were run at population 32; random search is unaffected by every engine
-change (pure resampling).
-
-| challenge (budget) | configuration | seeds | final best mean ± sd | median | wins vs random (same seed) | vs random: p (MWU) | A12 vs random |
-|---|---|---|---|---|---|---|---|
-| sprint (960) | GA A: pop 48, speciation on (the old default values) | 8 | 0.892 ± 0.109 | 0.898 | 6/8 | 0.040 | 0.81 |
-| sprint (960) | GA B: pop 32, speciation off | 8 | 0.850 ± 0.164 | 0.871 | 5/8 | 0.431 | 0.63 |
-| sprint (960) | random search | 8 | 0.833 ± 0.087 | 0.889 | — | — | — |
-| crate-lift (640) | GA A: pop 48, speciation on (the old default values) | 8 | 0.282 ± 0.080 | 0.247 | 8/8 | 1.6e-4 | 1.00 |
-| crate-lift (640) | GA B: pop 32, speciation off | 8 | 0.319 ± 0.244 | 0.239 | 8/8 | 0.002 | 0.94 |
-| crate-lift (640) | random search | 8 | 0.179 ± 0.016 | 0.177 | — | — | — |
-| handling-sort-mass (640) | GA A: pop 48, speciation on (the old default values) | 8 | 0.516 ± 0.059 | 0.518 | 7/8 | 0.007 | 0.89 |
-| handling-sort-mass (640) | GA B: pop 32, speciation off | 8 | 0.477 ± 0.084 | 0.515 | 7/8 | 0.015 | 0.86 |
-| handling-sort-mass (640) | random search | 8 | 0.323 ± 0.112 | 0.289 | — | — | — |
-| loco-stairs (640) | GA A: pop 48, speciation on (the old default values) | 8 | 0.144 ± 0.178 | 0.066 | 7/8 | 0.105 | 0.75 |
-| loco-stairs (640) | GA B: pop 32, speciation off | 8 | 0.265 ± 0.343 | 0.093 | 6/8 | 0.038 | 0.81 |
-| loco-stairs (640) | random search | 8 | 0.066 ± 0.024 | 0.057 | — | — | — |
-
-Regenerate: `npx tsx scripts/experiments/compare.ts --challenges <c> --algorithms ga,random --seeds 8 --pop 32 --budget <B> --out docs/experiments/tuned-<tag>.json --jobs 2`
-(tags `sprint` 960, `crate-lift` 640, `sort-mass` = handling-sort-mass 640,
-`stairs` = loco-stairs 640); configuration A: the same with `--algorithms ga
---pop 48 --config '{"populationSize":48,"speciation":true,"crossoverRate":0.3,"elitism":4}' --out docs/experiments/before-<tag>.json`;
-table: `npx tsx scripts/experiments/tuning-table.ts`; per-run tables and
-figures (`tables.md`, `fig-curve-tuned-*.svg`, `fig-final-tuned-*.svg`):
-`npx tsx scripts/experiments/report.ts --extra long.json,ablation-ga-nospeciation.json,tuned-sprint.json,tuned-crate-lift.json,tuned-sort-mass.json,tuned-stairs.json`.
-
-![crate-lift tuned](experiments/fig-curve-tuned-crate-lift-crate-lift.svg)
-![sort-mass tuned](experiments/fig-curve-tuned-sort-mass-handling-sort-mass.svg)
-![stairs tuned](experiments/fig-curve-tuned-stairs-loco-stairs.svg)
-![sprint tuned](experiments/fig-curve-tuned-sprint-sprint.svg)
+Pooled over the 50 pairs (descriptive): GA wins 35, loses 15, ties 0; exact sign test p = 0.0066; mean difference +0.183.
 
 **Verdict.**
 
-1. With the default configuration (B) the GA beats random search
-   significantly on **crate-lift (8/8 seeds, p = 0.002, A12 0.94),
-   handling-sort-mass (7/8, p = 0.015, A12 0.86) and loco-stairs (6/8, p = 0.038,
-   A12 0.81)** at 640 evaluations — three challenges of different character.
-2. **Sprint remains a near-tie for configuration B** (0.850 vs 0.833, p = 0.43,
-   A12 0.63): the GA exceeds random search's 0.889 plateau in 4/8 seeds (0.90–1.0;
-   random 0/8 above 0.893) but falls short of it in 3/8 runs where random search
-   hits the jackpot. Configuration A (pop 48 + speciation) did significantly
-   better on sprint (0.892, p = 0.040, A12 0.81) but not on loco-stairs (p = 0.105);
-   A vs B differences are not significant on any challenge. The pre-registered
-   default B was kept; A is a reasonable alternative for flat locomotion.
-3. On loco-stairs the effect is driven by a few runs that discover a climbing
-   gait (0.74, 0.89) — median gain is small (0.093 vs 0.057); on crate-lift one
-   GA run (seed 7) found a real lift (0.91) while every other run of either
-   method stays near the "push the crate" level (0.15–0.31).
-4. **Attribution caveat.** The original negative result (§A) used populations
-   16–20 and ≤ 500 evaluations on the old engine. We did not re-run the old
-   engine at the new budgets, so part of the improvement over §A may come from
-   the larger budget and population rather than from the engine fixes. The
-   comparisons in this section are all on the fixed engine.
-5. At test-sized budgets (≤ 200 evaluations) the advantage is small and
-   seed-dependent: sprint, 8 seeds, 160 evaluations: GA 0.417 vs random 0.528
-   (random better); crate-lift, 96: 0.154 vs 0.140 (GA better on 5/8).
+1. **The GA has the higher mean on all five challenges.** The only result that survives correction is **crate-lift**: 9 of 10 seeds, Wilcoxon p = 0.0059 raw and 0.029 after Holm. The sign test on the same pairs is weaker (p = 0.022 raw, 0.107 after Holm), so the crate-lift result is significant under the rank test and not under the sign test.
+2. **handling-stack, handling-retrieve-alcove, loco-rough and energy-regenerative: the GA is ahead in the mean, but none is significant after correction** (Holm-adjusted Wilcoxon p ≥ 0.52). Their wins are 6–7 of 10 seeds, and the bootstrap intervals include zero for three of them.
+3. **Where random search matches or beats the GA (per seed, GA vs random best):** crate-lift seed 9 (0.501 vs 0.545). handling-stack seeds 3, 5, 8 (0.729 vs 1.000, 0.259 vs 0.997, 0.259 vs 0.976) and seed 7 (0.242 vs 0.259). handling-retrieve-alcove seeds 2, 7, 9 (0.365 vs 0.667, 0.695 vs 1.000, 0.420 vs 0.999). loco-rough seeds 1, 2, 6, 8. energy-regenerative seeds 2, 3, 7 (0.171 vs 0.461, 0.126 vs 0.402, 0.134 vs 0.387). On handling-stack and handling-retrieve-alcove random search reaches a near-maximal best (0.97–1.00) on several seeds where the GA does not within 640 evaluations, which is why the GA's advantage there is in the middle of the distribution and not at the top.
+4. Both methods improve on their generation-0 best: the GA on 10 of 10 seeds in all five challenges; random search on 9 or 10 seeds per challenge.
+
+**The earlier thin-margin test in context.** `tests/experiments/improvement.test.ts` (unchanged) asserts (b): mean GA > mean random at 96 evaluations on crate-lift (0.156 vs 0.151), measured with the defective context. On the product path the same budget does not favour the GA: its curves give GA 0.302 vs random 0.304 over the 10 seeds (3 wins, 4 losses; read from the stored 640-evaluation curves, which share their prefix with shorter runs, as the existing test (d) assumes). So at test-sized budgets the crate-lift advantage is not established on the product path, and that assertion should not be cited as product evidence. The durable claim is the 640-evaluation result above, and only for crate-lift after correction.
+
+**Regression test (product path, affordable in CI).** `tests/experiments/paired-regression.test.ts` runs energy-regenerative, 160 evaluations, seeds 1–10, GA vs random search, on 4 child processes (`tests/experiments/paired-cell-worker.ts`). It takes about 47 s and passes in every run. Three verbose runs gave identical per-seed values. Measured per seed (GA / random / generation 0): 1: 0.326 / 0.189 / 0.086; 2: 0.115 / 0.108 / 0.087; 3: 0.113 / 0.177 / 0.086; 4: 0.115 / 0.115 / 0.085; 5: 0.114 / 0.112 / 0.085; 6: 0.171 / 0.115 / 0.087; 7: 0.104 / 0.106 / 0.084; 8: 0.463 / 0.131 / 0.131; 9: 0.280 / 0.115 / 0.086; 10: 0.411 / 0.117 / 0.117. GA wins 8 of 10; mean paired difference +0.093 (bootstrap CI +0.015 to +0.175). Assertions: GA wins ≥ 7 of 10 seeds; mean paired difference ≥ +0.04; GA improves on its generation-0 best by ≥ 0.01 on every seed and by ≥ 0.05 on average. The margins are about half of the measured values or the lower end of the observed range. The challenge and the seeds were chosen after looking at the 640-evaluation study, so this is a regression guard on the measured behaviour, not independent evidence.
 
 ### Claims these experiments do NOT support
 

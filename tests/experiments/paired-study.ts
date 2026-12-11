@@ -34,7 +34,7 @@
  */
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ALGORITHM_IDS, type AlgorithmId, type ChallengeSpec, type GenomeContext } from '../../src/core';
+import type { AlgorithmId, ChallengeSpec, GenomeContext } from '../../src/core';
 import { Rng } from '../../src/core';
 import { compareAlgorithms, mean, median, std, type CurvePoint } from '../../src/evolution';
 import { genomeOps } from '../../src/genome';
