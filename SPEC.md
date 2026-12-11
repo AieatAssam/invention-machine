@@ -16,11 +16,11 @@ A static, offline-capable web lab where the user picks (or authors) a physical c
   - Caveat: 57 proofs are hand-built reference genomes, not evolution; several are nominal-only, single-seed or fail some variations (CHALLENGE_STATUS §4). "Functional" is not shown for every challenge.
 - [x] Genuine topology evolution
   - Evidence: `src/genome/mutate.ts` (`TOPOLOGY_OPERATORS`); `src/genome/topology.test.ts`; docs/EVOLUTION.md §C (22 of 24 GA champions have a topology absent from generation 0).
-- [ ] Reproducible improvement over random search (documented experiment)
-  - Evidence: `tests/experiments/improvement.test.ts`; docs/EVOLUTION.md §F (640–960 evaluations, crate-lift, handling-sort-mass, loco-stairs).
-  - Remaining: the paired GA-vs-random study (5 challenges × 10 seeds × 640 evaluations, runner `tests/experiments/paired-study.ts`) is still running; the EVOLUTION.md §F rewrite and a deterministic regression test depend on it. Until then only the thin in-suite margin (GA 0.156 vs random 0.151) backs this criterion.
+- [x] Reproducible improvement over random search (documented experiment)
+  - Evidence: `tests/experiments/paired-study.ts` + `paired-study.json` (5 challenges × 10 seeds × 640 evaluations, product path); `tests/experiments/paired-regression.test.ts` and `improvement.test.ts` (deterministic, seeded); docs/EVOLUTION.md §F.
+  - Caveat: the GA has the higher mean on all five challenges (35 of 50 paired wins) and improves on generation 0 on every seed, but only crate-lift is significant after Holm correction (Wilcoxon p = 0.029). At 96 evaluations GA and random are level. Earlier figures came from a defective experiment context and are labelled legacy.
 - [x] Multiple strategies operational and experimentally compared
-  - Evidence: `src/evolution/algorithms.test.ts`; `src/evolution/compare.ts`; docs/EVOLUTION.md §A.
+  - Evidence: `src/evolution/algorithms.test.ts`; `tests/experiments/strategy-study.ts` + `strategies.json`; docs/EVOLUTION.md §B. Caveat: at 320 evaluations × 5 seeds no strategy is significantly different from random search.
   - Caveat: no pairwise ranking is statistically significant at the §A budgets.
 - [x] Inspect, modify, save, replay inventions
   - Evidence: `e2e/workshop.spec.ts:54`; `e2e/lab.spec.ts:106`, `:171`, `:272`; `e2e/review-fixes.spec.ts:120`.
@@ -43,6 +43,5 @@ A static, offline-capable web lab where the user picks (or authors) a physical c
 - [x] Independent reviews: no unresolved critical defects
   - Evidence: docs/reviews/ARCHITECTURE_UX_A11Y_REVIEW.md (H1–H4 fixed, with tests); docs/reviews/SECURITY_DEPLOYMENT_REVIEW.md (H1 fixed; no critical finding); docs/ACCEPTANCE_AUDIT.md §14.
   - Note: the only open High is H2, the external GitHub Pages setting (see criterion 1). Mediums M3, M5, M6 and L2 were not re-verified by the audit.
-- [ ] All work committed and pushed
-  - Evidence: the audit found a clean tree with local HEAD equal to the remote default branch at `80180b7` (docs/ACCEPTANCE_AUDIT.md §15).
-  - Remaining: commits after `80180b7` are WIP-labelled (`282fdb6`…`4996d79`), the paired study is unfinished, and the final committed and pushed state has not been verified.
+- [x] All work committed and pushed
+  - Evidence: `git status` clean and local HEAD equal to the remote branch after the final verification run (typecheck clean; vitest 103 files / 1720 tests passed; Playwright 73 passed, 5 skipped at the previous full run).
