@@ -32,6 +32,11 @@ machine is in [EVOLUTION.md § Throughput](EVOLUTION.md#throughput) and
 Consequences of the planar assumption: walkers cannot fall sideways, wheels
 cannot steer or tip over laterally, bridges cannot buckle out of plane, and
 anything "behind" something else on another layer passes through it freely.
+Machine parts on **every** layer collide with terrain and with challenge objects;
+the only scenery they pass through is objects marked `sensor` or
+`collidesWithMachine: false` (e.g. the *crate-lift* crane mast "behind the working
+plane"), which the viewer draws as translucent background. See §9 for what the
+viewer shows where parts legitimately pass through each other, and how often.
 
 ## 2. Time integration and solver
 
@@ -273,3 +278,70 @@ invalidating the candidate; only a failed nominal variation (or a timeout)
 does (details in [EVOLUTION.md](EVOLUTION.md), "Robust evaluation").
 It costs `count`× more simulation per candidate. See
 [EVOLUTION.md § E](EVOLUTION.md#e-robustness) for measured generalisation gaps.
+
+## 9. Self-collision: what you see, how often, and stricter rules
+
+The engine is a standard rigid-body engine (Rapier2D). Machine parts that appear
+to "clip" through each other do so because of the deliberate filter rules in §1,
+not because the solver fails. Measured on five evolved champions and 40 random
+generation-0 machines (*sprint*, *crate-lift*, *loco-rough*, *handling-stack*,
+*gap-bridge*; pairwise overlap of the parts' collision shapes > 5 mm, every second
+step), before the 2026-12-11 fixes:
+
+| pair class | champions: overlapping pairs / frame | random machines |
+|---|---|---|
+| parts on different layers (crossing linkages) | 10.4 | 5.9 |
+| directly jointed parts | 2.0 | 0.6 |
+| same weld cluster | 0.2 | 0.5 |
+| parts vs. pass-through objects (sensor / `collidesWithMachine: false`) | 0.45 | 0.29 |
+| **pairs that should collide** (solver penetration) | 0.25 (one machine built with two parts inside each other, 166 mm) | 0.05 (≤ 46 mm, sustained under joint/motor load; more solver iterations do not change it) |
+
+What changed:
+
+- **Viewer.** Layers are drawn at distinct depths in 3D (they were already), and
+  parts on the same layer now get a small per-part depth offset so overlapping
+  jointed / welded parts no longer z-fight. Pass-through objects are drawn as
+  translucent plates behind the backmost layer (3D) or dashed and translucent
+  under the machine (flat view). In the flat view, back layers are drawn
+  slightly darker and each part has a thin halo, so a crossing reads as
+  "over/under". Terrain: duct and tunnel ceilings (an open chain with another
+  chain just below it) are drawn as a band above the chain, cut away in front of
+  the machine planes, instead of a fill down to the ground that buried the
+  passage; terrain pieces get per-piece depths (no coplanar faces) and section
+  outlines.
+- **Random generation and repair.** New parts start on their host's layer instead
+  of a random one and are placed (up to 4 candidate poses, modules up to 3
+  orientations, all from the seeded `Rng`) to avoid overlapping parts they are not
+  jointed to; `assignLayers` falls back to a DSatur colouring when its greedy pass
+  leaves overlapping, not jointed parts on one layer. Random machines: same-layer
+  built overlaps 1.6 % → 0 % of machines, crossing overlaps 3.0 → 2.1 per machine;
+  after 10 mutations: 6.8 % → 2.2 % and 5.7 → 4.4.
+
+**Stricter rules (evaluated, not enabled).** `EXPERIMENTAL_SELF_COLLISION` in
+`src/physics/constants.ts` (off by default, read once per simulation, not in the
+UI or the challenge format) prototypes (a) `singlePlane`: one collision plane for
+all machine parts (pairs overlapping as built are exempt), and (b)
+`jointedAnchorRadius`: directly jointed parts collide unless their deepest
+contact is within max(r, 0.6 × the larger smallest dimension) of the joint's
+anchors. Rapier's JS hooks filter whole pairs, not contact points, so (b) is
+re-decided each step and cannot let two links folding about a common pin touch:
+their overlap wedge is deepest at the pin. Measured 2026-12-11:
+
+| | default | (a) single plane | (b) anchor radius 0.04 m |
+|---|---|---|---|
+| challenge reference tests + adversarial suite failing | 0 | 9 (7 references: energy-transmission-efficiency, prec-indexing, robo-passive-walker, trans-around-obstacle, trans-reduction, trans-reverser, trans-speed-up; 2 adversarial) | 5 (4 references: civil-even-pads, civil-folding-mast, civil-impact-barrier, handling-irregular-lift; 1 adversarial) |
+| simulation throughput (steps/s, 165 machines) | ≈ 15 100 | ≈ 12 300 (−19 %) | ≈ 13 100 (−13 %) |
+| integrity-flagged runs (of 165) | 10 | 16 | 16 |
+| visible part-part overlap, champions (pairs / frame) | 2.39 | 2.33 | 2.25 |
+| visible part-part overlap, random machines | 6.40 | 5.78 | 6.35 |
+| solver penetration of pairs that should collide, random machines | ≤ 42 mm | ≤ 133 mm | ≤ 42 mm |
+
+Neither rule removes much visible overlap (most of it is built in and would
+have to be exempted anyway), and both break reference machines, cost
+throughput and invalidate more designs, so the defaults are unchanged.
+
+Known gap: a machine part may start up to max(0.01 m, 0.2 × its smallest
+dimension) inside scenery (§5). Held there by a ground pin or a motor it can stay
+1–6 cm inside an object for the whole run (measured on *gap-bridge* and
+*handling-stack* random machines); the penetration monitor allows up to
+0.5 × the smallest dimension.

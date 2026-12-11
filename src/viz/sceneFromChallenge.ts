@@ -28,7 +28,7 @@ export function sceneFromChallenge(spec: ChallengeSpec, genome?: Genome | null):
   const poses: number[] = [];
   const mat = (id: string) => spec.materials?.[id];
   for (const t of spec.terrain ?? []) {
-    bodies.push({ index: bodies.length, id: t.id, source: 'terrain', shapes: [t.shape], layer: 0, dynamic: false, mass: 0, color: mat(t.material)?.color, material: t.material, label: undefined });
+    bodies.push({ index: bodies.length, id: t.id, source: 'terrain', shapes: [t.shape], layer: 0, dynamic: false, mass: 0, color: mat(t.material)?.color, material: t.material, label: t.label });
     const p = t.pose ?? { x: 0, y: 0, angle: 0 };
     poses.push(p.x, p.y, p.angle ?? 0);
   }
@@ -38,6 +38,7 @@ export function sceneFromChallenge(spec: ChallengeSpec, genome?: Genome | null):
     bodies.push({
       index: bodies.length, id: o.id, source: 'object', shapes: o.shapes, layer: 0, dynamic: o.body === 'dynamic', mass,
       color: o.color ?? mat(o.material)?.color, material: o.material, label: o.label,
+      ...(o.sensor === true || o.collidesWithMachine === false ? { passThrough: true } : {}),
     });
     poses.push(o.pose.x, o.pose.y, o.pose.angle ?? 0);
   }

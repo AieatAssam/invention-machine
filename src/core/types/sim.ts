@@ -123,6 +123,12 @@ export interface SceneBody {
   dynamic: boolean;
   mass: number;
   label?: string;
+  /**
+   * Optional render hint (objects): machine parts pass through this body (a sensor, or
+   * `collidesWithMachine: false`, e.g. scenery "behind the working plane"). Renderers draw it as
+   * background, not as a solid in the machine's planes.
+   */
+  passThrough?: boolean;
 }
 export interface SceneJoint {
   index: number;

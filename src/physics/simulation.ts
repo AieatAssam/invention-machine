@@ -335,7 +335,8 @@ export class PhysicsSimulation implements Simulation {
       filterContactPair: (c1, c2) => {
         const o1 = this.colliderOwner.get(c1), o2 = this.colliderOwner.get(c2);
         if (o1 === undefined || o2 === undefined) return 1;
-        return this.exclude.has(pairKey(o1, o2)) ? null : 1; // 1 = SolverFlags.COMPUTE_IMPULSE
+        const k = pairKey(o1, o2);
+        return this.exclude.has(k) || this.condBlocked.has(k) ? null : 1; // 1 = SolverFlags.COMPUTE_IMPULSE
       },
       filterIntersectionPair: () => true,
     };
@@ -343,6 +344,8 @@ export class PhysicsSimulation implements Simulation {
     this.world = new R.World({ x: this.gx, y: this.gy });
     this.world.timestep = this.dt;
     this.world.numSolverIterations = K.SOLVER_ITERATIONS;
+    this.xSinglePlane = K.EXPERIMENTAL_SELF_COLLISION.singlePlane === true;
+    this.xAnchorR = Math.max(0, num(K.EXPERIMENTAL_SELF_COLLISION.jointedAnchorRadius, 0));
     this.anchorBody = this.world.createRigidBody(R.RigidBodyDesc.fixed());
 
     try {
@@ -359,6 +362,14 @@ export class PhysicsSimulation implements Simulation {
   }
 
   private pendingInvalid: string | null = null;
+  /** EXPERIMENTAL_SELF_COLLISION snapshot (constants.ts): all machine parts on one collision plane. */
+  private xSinglePlane = false;
+  /** EXPERIMENTAL_SELF_COLLISION snapshot: > 0 — jointed parts collide away from their joint anchors. */
+  private xAnchorR = 0;
+  /** Jointed part pairs filtered per step (xAnchorR > 0): [part p, part q, joint index]. */
+  private condPairs: [number, number, number][] = [];
+  /** pairKeys of condPairs whose contact is currently near a joint anchor (no contact this step). */
+  private condBlocked = new Set<number>();
 
   private build(spec: ChallengeSpec, genome: Genome | null): void {
     // ── challenge ──
@@ -441,7 +452,8 @@ export class PhysicsSimulation implements Simulation {
     this.flushImpulses();
     this.updatePrediction();
 
-    if (this.exclude.size) {
+    if (this.condPairs.length) this.updateCondPairs();
+    if (this.exclude.size || this.condPairs.length) {
       if (!this.eventQueue) this.eventQueue = new this.R.EventQueue(true);
       this.world.step(this.eventQueue, this.hooks);
     } else this.world.step();
@@ -1016,7 +1028,7 @@ export class PhysicsSimulation implements Simulation {
           setFrames(f);
           j.fric = f;
         }
-        if (j.fric && contactsOff && !this.hookJoint(j)) j.fric.setContactsEnabled(false); // same contact rule as the main joint
+        if (j.fric && contactsOff && !this.hookJoint(j) && !this.condJoint(j)) j.fric.setContactsEnabled(false); // same contact rule as the main joint
         const ax = (j.kind === 'revolute' ? R.JointAxis.AngX : R.JointAxis.LinX) as unknown as Parameters<typeof raw.jointSetMotorMaxForce>[1];
         raw.jointConfigureMotorModel(f.handle, ax, R.MotorModel.ForceBased as unknown as Parameters<typeof raw.jointConfigureMotorModel>[2]);
         raw.jointSetMotorMaxForce(f.handle, ax, fc);
@@ -1026,7 +1038,7 @@ export class PhysicsSimulation implements Simulation {
     // Directly jointed parts never collide. For two single bodies Rapier's per-body-pair joint flag does exactly
     // that; when a weld cluster is involved the flag would silence its OTHER parts too, so the pair is filtered
     // per part by the contact hook instead (refreshContactFilter).
-    if (contactsOff && !this.hookJoint(j)) h.setContactsEnabled(false);
+    if (contactsOff && !this.hookJoint(j) && !this.condJoint(j)) h.setContactsEnabled(false);
     j.handle = h;
     if (j.load && j.load.coulomb > 0 && (j.kind === 'revolute' || j.kind === 'prismatic')) this.setFrictionTarget(j);
     if (j.kind === 'distance' && !j.rope && j.length > 1e-3) {
@@ -1055,6 +1067,50 @@ export class PhysicsSimulation implements Simulation {
     return (j.a >= 0 && j.a < this.nParts && !!this.members[this.car[j.a]]) || (j.b >= 0 && j.b < this.nParts && !!this.members[this.car[j.b]]);
   }
 
+  /** EXPERIMENTAL (xAnchorR > 0): a machine joint between two machine parts whose contact is filtered per step. */
+  private condJoint(j: JointRec): boolean {
+    return this.xAnchorR > 0 && j.source === 'machine' && !j.internal && j.a >= 0 && j.b >= 0 && j.a < this.nParts && j.b < this.nParts;
+  }
+
+  /** Anchor radius of the per-step filter for a jointed pair (see EXPERIMENTAL_SELF_COLLISION). */
+  private condRadius(p: number, q: number): number {
+    return Math.max(this.xAnchorR, 0.6 * Math.max(this.bodies[p].minDim, this.bodies[q].minDim));
+  }
+
+  /** Deepest contact point of parts p and q within `pred` (m), or null. */
+  private pairContactPoint(p: number, q: number, pred: number): { x: number; y: number; d: number } | null {
+    let best: { x: number; y: number; d: number } | null = null;
+    for (const hp of this.bodies[p].colliders) {
+      const cp = this.world.getCollider(hp);
+      if (!cp) continue;
+      for (const hq of this.bodies[q].colliders) {
+        const cq = this.world.getCollider(hq);
+        if (!cq) continue;
+        const sc = cp.contactCollider(cq, pred);
+        if (sc && (!best || sc.distance < best.d)) best = { x: (sc.point1.x + sc.point2.x) / 2, y: (sc.point1.y + sc.point2.y) / 2, d: sc.distance };
+      }
+    }
+    return best;
+  }
+
+  /** True if (x, y) lies within r of one of joint j's anchors (world). */
+  private nearAnchor(j: JointRec, x: number, y: number, r: number): boolean {
+    const A = this.vecA, B = this.vecB;
+    this.anchorWorld(j.a, j.ax, j.ay, A);
+    this.anchorWorld(j.b, j.bx, j.by, B);
+    return Math.hypot(x - A.x, y - A.y) <= r || Math.hypot(x - B.x, y - B.y) <= r;
+  }
+
+  /** EXPERIMENTAL: block this step's contact of each jointed pair whose deepest contact is near a joint anchor. */
+  private updateCondPairs(): void {
+    this.condBlocked.clear();
+    const pred = Math.max(K.PREDICTION_MIN, this.predDist || 0);
+    for (const [p, q, ji] of this.condPairs) {
+      const c = this.pairContactPoint(p, q, pred);
+      if (c && this.nearAnchor(this.joints[ji], c.x, c.y, this.condRadius(p, q))) this.condBlocked.add(pairKey(p, q));
+    }
+  }
+
   /** Contact owner code of a joint end: the anchor body carries the terrain colliders. */
   private ownerOf(b: number): number { return b === ANCHOR ? TERRAIN : b; }
 
@@ -1065,8 +1121,16 @@ export class PhysicsSimulation implements Simulation {
   private refreshContactFilter(): void {
     this.exclude.clear();
     const want = new Uint8Array(this.nParts);
+    this.condPairs = [];
+    this.condBlocked.clear();
+    const exempt = new Set([...this.builtOverlaps, ...this.splitOverlaps].map(([p, q]) => pairKey(p, q)));
+    this.joints.forEach((j, ji) => {
+      if (j.broken || !j.handle || !this.condJoint(j) || this.car[j.a] === this.car[j.b] || exempt.has(pairKey(j.a, j.b))) return;
+      this.condPairs.push([j.a, j.b, ji]);
+      want[j.a] = 1; want[j.b] = 1;
+    });
     for (const j of this.joints) {
-      if (j.broken || j.internal || !j.handle || !this.hookJoint(j)) continue;
+      if (j.broken || j.internal || !j.handle || !this.hookJoint(j) || this.condJoint(j)) continue;
       this.exclude.add(pairKey(this.ownerOf(j.a), this.ownerOf(j.b)));
       if (j.a >= 0 && j.a < this.nParts) want[j.a] = 1;
       if (j.b >= 0 && j.b < this.nParts) want[j.b] = 1;
@@ -1095,7 +1159,25 @@ export class PhysicsSimulation implements Simulation {
       const X = this.car[j.a], Y = this.car[j.b], key = pairKey(X, Y);
       if (seen.has(key)) continue;
       seen.add(key);
+      if (this.condJoint(j)) continue; // EXPERIMENTAL: handled below
       for (const p of this.members[X] ?? [X]) for (const q of this.members[Y] ?? [Y]) {
+        if (this.deepOverlap(p, q)) this.builtOverlaps.push([p, q]);
+      }
+    }
+    if (this.xAnchorR > 0) {
+      // jointed pairs that overlap as built away from their anchors would start deep in contact: exempt them
+      for (const j of this.joints) {
+        if (j.broken || !j.handle || !this.condJoint(j) || this.car[j.a] === this.car[j.b] || !this.deepOverlap(j.a, j.b)) continue;
+        const c = this.pairContactPoint(j.a, j.b, 0);
+        if (c && !this.nearAnchor(j, c.x, c.y, this.condRadius(j.a, j.b))) this.builtOverlaps.push([j.a, j.b]);
+      }
+    }
+    if (this.xSinglePlane) {
+      // one plane: parts that are not jointed but overlap as built (they were on different layers) are exempt
+      const jointed = new Set<number>();
+      for (const j of this.joints) if (j.source === 'machine' && j.a >= 0 && j.b >= 0) jointed.add(pairKey(j.a, j.b));
+      for (let p = 0; p < this.nParts; p++) for (let q = p + 1; q < this.nParts; q++) {
+        if (this.car[p] === this.car[q] || jointed.has(pairKey(p, q))) continue;
         if (this.deepOverlap(p, q)) this.builtOverlaps.push([p, q]);
       }
     }
@@ -1112,7 +1194,7 @@ export class PhysicsSimulation implements Simulation {
 
   /** Two machine parts on the same layer whose colliders currently overlap deeper than BUILT_OVERLAP_TOL. */
   private deepOverlap(p: number, q: number): boolean {
-    const layer = (i: number) => clamp(Math.floor(num(this.bodies[i].part?.layer, 0)), 0, GENOME_LIMITS.maxLayers - 1);
+    const layer = (i: number) => this.xSinglePlane ? 0 : clamp(Math.floor(num(this.bodies[i].part?.layer, 0)), 0, GENOME_LIMITS.maxLayers - 1);
     if (layer(p) !== layer(q)) return false;
     for (const hp of this.bodies[p].colliders) {
       const cp = this.world.getCollider(hp);
@@ -1233,7 +1315,7 @@ export class PhysicsSimulation implements Simulation {
     const density = clamp(num(p.density, 100), GENOME_LIMITS.minDensity, GENOME_LIMITS.maxDensity);
     const friction = clamp(num(p.friction, 0.6), 0, GENOME_LIMITS.maxFriction);
     const restitution = clamp(num(p.restitution, 0), 0, GENOME_LIMITS.maxRestitution);
-    const layer = clamp(Math.floor(num(p.layer, 0)), 0, GENOME_LIMITS.maxLayers - 1);
+    const layer = this.xSinglePlane ? 0 : clamp(Math.floor(num(p.layer, 0)), 0, GENOME_LIMITS.maxLayers - 1);
     const grp = K.groups(K.layerBit(layer), K.ENV_BIT | K.layerBit(layer));
     geo.shapes.forEach((s, k) => {
       for (const d of this.shapeDescs(s, pose)) {
@@ -2947,6 +3029,7 @@ export class PhysicsSimulation implements Simulation {
         bodies.push({
           index: i, id: r.id, source: 'object', shapes: o.shapes ?? [], layer: 0, color: o.color ?? this.spec.materials?.[o.material]?.color,
           material: o.material, dynamic: o.body === 'dynamic', mass: r.nominalMass, label: o.label,
+          ...(o.sensor === true || o.collidesWithMachine === false ? { passThrough: true } : {}),
         });
       }
     });

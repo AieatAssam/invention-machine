@@ -83,3 +83,15 @@ export const INITIAL_OVERLAP_FRAC = 0.2;
 export const BUILT_OVERLAP_TOL = 1e-3;
 /** Tolerance (m) on the build envelope. */
 export const ENVELOPE_TOL = 1e-3;
+
+/**
+ * EXPERIMENTAL, OFF by default — stricter machine self-collision, for evaluation only (docs/PHYSICS.md §"Self-collision
+ * experiments"; every challenge reference machine is tuned to the default rules). Read once per simulation, when it
+ * is created. Not exposed in the UI or the challenge format.
+ *  - `singlePlane`: collision layers are ignored — all machine parts collide on one plane. Pairs that are not jointed
+ *    but overlap as built (> BUILT_OVERLAP_TOL) are exempt, as jointed ones already are.
+ *  - `jointedAnchorRadius` (> 0 enables, m): directly jointed machine parts DO collide, except while their deepest
+ *    contact lies within max(radius, 0.6 × the larger part's smallest dimension) of one of that joint's anchors
+ *    (evaluated per step, pair-level: Rapier's JS hooks cannot filter single contact points).
+ */
+export const EXPERIMENTAL_SELF_COLLISION: { singlePlane: boolean; jointedAnchorRadius: number } = { singlePlane: false, jointedAnchorRadius: 0 };

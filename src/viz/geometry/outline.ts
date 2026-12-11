@@ -308,9 +308,18 @@ export function terrainPoints(shape: ShapeSpec): Vec2[] {
   return [];
 }
 
-/** Ground strip for an open chain. x-monotonic chains become one solid fill to `floorY`; others become thick per-segment slabs. */
-export function terrainStripPieces(points: Vec2[], floorY?: number): OutlinePiece[] {
+/**
+ * How an open terrain chain is filled. `floorY`: x-monotonic ground chains are filled down to it (local frame);
+ * `ceiling` (m): the chain is the underside of rock (a duct / tunnel ceiling with ground below it) and is drawn as a
+ * band of this thickness ABOVE the chain, so the passage under it stays open.
+ */
+export interface TerrainFill { floorY?: number; ceiling?: number }
+
+/** Ground strip for an open chain. x-monotonic chains become one solid fill to `floorY` (or a ceiling band, see TerrainFill); others become thick per-segment slabs. */
+export function terrainStripPieces(points: Vec2[], fill?: number | TerrainFill): OutlinePiece[] {
   if (points.length < 2) return [];
+  const f: TerrainFill = typeof fill === 'number' ? { floorY: fill } : fill ?? {};
+  const floorY = f.floorY;
   let minY = Infinity, minX = Infinity, maxX = -Infinity;
   for (const p of points) { minY = Math.min(minY, p.y); minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); }
   const span = maxX - minX;
@@ -319,6 +328,13 @@ export function terrainStripPieces(points: Vec2[], floorY?: number): OutlinePiec
   for (let i = 1; i < points.length; i++) {
     if (!(points[i].x > points[i - 1].x)) increasing = false;
     if (!(points[i].x < points[i - 1].x)) decreasing = false;
+  }
+  if ((increasing || decreasing) && f.ceiling && f.ceiling > 0) {
+    const pts = increasing ? points : [...points].reverse();
+    const flat: number[] = [];
+    for (const p of pts) flat.push(p.x, p.y);
+    for (let i = pts.length - 1; i >= 0; i--) flat.push(pts[i].x, pts[i].y + f.ceiling);
+    return [piece('terrain', new Float32Array(flat))];
   }
   if (increasing || decreasing) {
     const pts = increasing ? points : [...points].reverse();
@@ -341,7 +357,7 @@ export function terrainStripPieces(points: Vec2[], floorY?: number): OutlinePiec
 }
 
 /** Generic outline for a collision shape (objects, terrain, unknown parts). */
-export function shapePieces(shape: ShapeSpec, finish: Finish, floorY?: number): OutlinePiece[] {
+export function shapePieces(shape: ShapeSpec, finish: Finish, floorY?: number | TerrainFill): OutlinePiece[] {
   switch (shape.type) {
     case 'box': {
       const o = shape.offset;
@@ -370,7 +386,7 @@ function circlesOf(shapes: ShapeSpec[]) {
 }
 
 /** Pieces for a scene body, using its part kind when present. */
-export function bodyPieces(body: VizBody, floorY?: number): OutlinePiece[] {
+export function bodyPieces(body: VizBody, floorY?: number | TerrainFill): OutlinePiece[] {
   const shapes = body.shapes ?? [];
   const s0 = shapes[0];
   if (body.source === 'machine' && body.partKind && s0) {
@@ -422,7 +438,7 @@ function offsetPieces(pieces: OutlinePiece[], off?: { x: number; y: number; angl
   return pieces;
 }
 
-export function bodyOutline(body: VizBody, floorY?: number): BodyOutline {
+export function bodyOutline(body: VizBody, floorY?: number | TerrainFill): BodyOutline {
   const pieces = bodyPieces(body, floorY);
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, radius = 0;
   for (const p of pieces) {
@@ -475,4 +491,87 @@ export function pointInContour(c: ArrayLike<number>, x: number, y: number): bool
     if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
   }
   return inside;
+}
+
+// ───────────────────────────── terrain plan ─────────────────────────────
+
+export interface TerrainPlanEntry extends TerrainFill {
+  /** Draw order / depth rank among terrain bodies: 0 = walkable ground in front, higher = further back. */
+  rank: number;
+}
+
+/**
+ * Scene-level terrain layout (world poses known): a common floor for ground fills (in each body's LOCAL frame),
+ * and which x-monotonic chains are CEILINGS — another chain runs below them within a few metres over most of their
+ * span (ducts, tunnels, alcove roofs). Ceilings are drawn as a band above the chain instead of a fill down to the
+ * floor, which used to bury the passage under one solid, coplanar slab (z-fighting with the ground fill).
+ * Pure and deterministic; poses default to the identity.
+ */
+export function terrainPlan(
+  bodies: readonly { index: number; source: string; shapes: ShapeSpec[] }[],
+  poseOf: (index: number) => { x: number; y: number; angle: number } | null = () => null,
+): Map<number, TerrainPlanEntry> {
+  type Chain = { i: number; pts: Vec2[]; minX: number; maxX: number; mono: boolean };
+  const chains: Chain[] = [];
+  let tMin = Infinity, tMinX = Infinity, tMaxX = -Infinity;
+  const world = (i: number, p: Vec2): Vec2 => {
+    const q = poseOf(i);
+    if (!q || !Number.isFinite(q.x) || !Number.isFinite(q.y)) return p;
+    const c = Math.cos(q.angle || 0), s = Math.sin(q.angle || 0);
+    return { x: q.x + c * p.x - s * p.y, y: q.y + s * p.x + c * p.y };
+  };
+  for (const b of bodies) {
+    if (b.source !== 'terrain') continue;
+    for (const sh of b.shapes) {
+      const pts = terrainPoints(sh).map((p) => world(b.index, p));
+      if (pts.length < 2) continue;
+      let inc = true, dec = true, minX = Infinity, maxX = -Infinity;
+      for (let k = 0; k < pts.length; k++) {
+        const p = pts[k];
+        tMin = Math.min(tMin, p.y); tMinX = Math.min(tMinX, p.x); tMaxX = Math.max(tMaxX, p.x);
+        minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+        if (k && !(p.x > pts[k - 1].x)) inc = false;
+        if (k && !(p.x < pts[k - 1].x)) dec = false;
+      }
+      chains.push({ i: b.index, pts: inc ? pts : dec ? [...pts].reverse() : pts, minX, maxX, mono: inc || dec });
+    }
+  }
+  const yAt = (c: Chain, x: number): number | null => {
+    if (!c.mono || x < c.minX || x > c.maxX) return null;
+    const P = c.pts;
+    for (let k = 1; k < P.length; k++) if (x <= P[k].x) { const t = (x - P[k - 1].x) / Math.max(1e-9, P[k].x - P[k - 1].x); return P[k - 1].y + t * (P[k].y - P[k - 1].y); }
+    return P[P.length - 1].y;
+  };
+  const floorW = Number.isFinite(tMin) ? tMin - Math.min(6, Math.max(0.6, (tMaxX - tMinX) * 0.05)) : undefined;
+  const ceilingOf = new Map<number, number>();
+  for (const c of chains) {
+    if (!c.mono || c.maxX - c.minX < 1e-6) continue;
+    const N = 24;
+    let hits = 0, gapSum = 0;
+    for (let k = 0; k <= N; k++) {
+      const x = c.minX + ((c.maxX - c.minX) * k) / N, y = yAt(c, x)!;
+      let best = Infinity;
+      for (const o of chains) {
+        if (o === c) continue;
+        const yo = yAt(o, x);
+        if (yo !== null && yo < y - 0.02 && y - yo < best) best = y - yo;
+      }
+      if (best <= 4) { hits++; gapSum += best; }
+    }
+    if (hits >= 0.6 * (N + 1)) ceilingOf.set(c.i, Math.min(1, Math.max(0.15, (gapSum / hits) * 0.6)));
+  }
+  const out = new Map<number, TerrainPlanEntry>();
+  let rank = 0;
+  // walkable chains first (front), then solids, then ceilings (cut away to the back)
+  const order = bodies.filter((b) => b.source === 'terrain').map((b) => {
+    const isChain = chains.some((c) => c.i === b.index);
+    return { b, key: ceilingOf.has(b.index) ? 2 : isChain ? 0 : 1 };
+  }).sort((a, b) => a.key - b.key || a.b.index - b.b.index);
+  for (const { b } of order) {
+    const q = poseOf(b.index);
+    // floor in the body's local frame (vertical offset only: terrain chains are not rotated in practice)
+    const floorY = floorW === undefined ? undefined : floorW - (q && Number.isFinite(q.y) ? q.y : 0);
+    out.set(b.index, { floorY, ceiling: ceilingOf.get(b.index), rank: rank++ });
+  }
+  return out;
 }

@@ -6,7 +6,7 @@
  * OffscreenCanvas in workers.
  */
 import type { Frame, SceneDescription } from '../../core';
-import { bodyOutline, type BodyOutline } from '../geometry/outline';
+import { bodyOutline, terrainPlan, type BodyOutline } from '../geometry/outline';
 import { localToWorld, machineCom } from '../frameMath';
 import { ACCENT, ENV, FINISH, FONT_MONO, REGION_COLOR, logScale, heatColor } from '../palette';
 import type { OverlayOptions, VizBody, VizJoint } from '../types';
@@ -38,6 +38,10 @@ interface Prepared {
   order: number[];
   forceRef: number;
   sizeRef: number;
+  /** Terrain outlines re-planned with world poses (ceilings, common floor) at the first drawn frame. */
+  terrainPlanned: boolean;
+  /** More than one machine layer in use: draw layer cues (back layers darker, halo where parts cross). */
+  multiLayer: boolean;
 }
 
 const prepCache = new WeakMap<SceneDescription, Prepared>();
@@ -52,13 +56,25 @@ export function prepareScene(scene: SceneDescription): Prepared {
   scene.bodies.forEach((b, i) => { if (b.source === 'machine') sizes.push(outlines[i].radius); });
   sizes.sort((a, b) => a - b);
   const sizeRef = sizes.length ? sizes[Math.floor(sizes.length / 2)] : 0.3;
-  p = { outlines, order, forceRef: Math.max(1, total * 9.81 * 0.1), sizeRef };
+  const layers = new Set(scene.bodies.filter((b) => b.source === 'machine').map((b) => b.layer));
+  p = { outlines, order, forceRef: Math.max(1, total * 9.81 * 0.1), sizeRef, terrainPlanned: false, multiLayer: layers.size > 1 };
   prepCache.set(scene, p);
   return p;
 }
 
-function rank(b: { source: string; layer: number }): number {
-  return b.source === 'terrain' ? -10 : b.source === 'object' ? b.layer - 0.5 : b.layer;
+function rank(b: { source: string; layer: number; passThrough?: boolean }): number {
+  // pass-through scenery sits behind every machine layer
+  return b.source === 'terrain' ? -10 : b.source === 'object' ? (b.passThrough ? -5 : b.layer - 0.5) : b.layer;
+}
+
+/** Re-plan terrain outlines (ceilings drawn as bands, fills to a common floor) once world poses are known. */
+function planTerrain(scene: SceneDescription, prep: Prepared, T: ArrayLike<number>): void {
+  prep.terrainPlanned = true;
+  const plan = terrainPlan(scene.bodies, (i) => {
+    const x = T[i * 3], y = T[i * 3 + 1], a = T[i * 3 + 2];
+    return Number.isFinite(x) && Number.isFinite(y) ? { x, y, angle: Number.isFinite(a) ? a : 0 } : null;
+  });
+  for (const [i, e] of plan) prep.outlines[i] = bodyOutline(scene.bodies[i] as VizBody, e);
 }
 
 /** Content bounds [minX, minY, maxX, maxY] for fitting a view. */
@@ -69,8 +85,15 @@ export function contentBounds(scene: SceneDescription, frame: Frame | null, whic
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     minX = Math.min(minX, x - r); maxX = Math.max(maxX, x + r); minY = Math.min(minY, y - r); maxY = Math.max(maxY, y + r);
   };
+  const hasMachine = scene.bodies.some((b) => b.source === 'machine');
   for (const b of scene.bodies) {
-    if (b.source === 'terrain') continue;
+    if (b.source === 'terrain') {
+      // no machine yet: frame named terrain features (a duct, an alcove) too; a tall wall adds ≤ 2 m of height
+      if (hasMachine || which !== 'scene' || !b.label) continue;
+      const x = frame ? frame.transforms[b.index * 3] : 0, y = frame ? frame.transforms[b.index * 3 + 1] : 0, bb = prep.outlines[b.index].aabb;
+      add(x + bb[0], y + bb[1], 0); add(x + bb[2], y + Math.min(bb[3], bb[1] + 2), 0);
+      continue;
+    }
     if (which === 'machine' && b.source !== 'machine') continue;
     const x = frame ? frame.transforms[b.index * 3] : 0, y = frame ? frame.transforms[b.index * 3 + 1] : 0;
     add(x, y, prep.outlines[b.index].radius);
@@ -154,6 +177,7 @@ export function drawSchematic(ctx: Ctx2D, scene: SceneDescription, frame: Frame,
   const full = opts.detail !== 'mini';
   const px = 1 / view.scale; // one CSS pixel in metres
   const T = frame.transforms;
+  if (!prep.terrainPlanned) planTerrain(scene, prep, T);
 
   // background
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
@@ -214,21 +238,37 @@ export function drawSchematic(ctx: Ctx2D, scene: SceneDescription, frame: Frame,
       heatColor(t, heat);
       heatFill = `rgb(${(heat.r * 200) | 0},${(heat.g * 200) | 0},${(heat.b * 200) | 0})`;
     }
+    const ghost = b.source === 'object' && !!b.passThrough;
+    const layerCue = full && prep.multiLayer && b.source === 'machine';
+    if (ghost) ctx.globalAlpha = 0.32;
     for (const p of o.pieces) {
       const st = FINISH[p.finish];
       ctx.beginPath();
       trace(ctx, p.outer);
       if (full || p.holes.length < 4) for (const h of p.holes) trace(ctx, h);
+      if (layerCue) {
+        // a thin background-coloured halo: where a part crosses one on a lower layer it reads as "over", not "in"
+        ctx.lineWidth = 3.2 * px; ctx.strokeStyle = ENV.background; ctx.stroke();
+      }
       ctx.fillStyle = heatFill ?? (b.color && b.source !== 'machine' ? b.color : st.fill);
       ctx.fill('evenodd');
+      if (layerCue && b.layer < 3) {
+        // back layers are drawn darker (as in the 3D view, where they sit further away)
+        ctx.globalAlpha = 0.09 * (3 - Math.max(0, b.layer));
+        ctx.fillStyle = ENV.background; ctx.fill('evenodd');
+        ctx.globalAlpha = 1;
+      }
       if (b.source === 'terrain') {
         ctx.lineWidth = 1.5 * px; ctx.strokeStyle = ENV.terrainEdge;
       } else {
         ctx.lineWidth = (opts.selectedBody === i ? 2.2 : 1) * px;
         ctx.strokeStyle = opts.selectedBody === i ? ACCENT.cyan : st.stroke;
       }
+      if (ghost) ctx.setLineDash([5 * px, 4 * px]);
       ctx.stroke();
+      if (ghost) ctx.setLineDash([]);
     }
+    if (ghost) ctx.globalAlpha = 1;
     if (o.marks.length) {
       ctx.beginPath();
       for (const m of o.marks) { ctx.moveTo(m[0], m[1]); for (let k = 2; k < m.length; k += 2) ctx.lineTo(m[k], m[k + 1]); }

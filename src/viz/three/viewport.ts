@@ -13,12 +13,12 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Frame, Replay, SceneDescription } from '../../core';
-import { bodyOutline, terrainPoints, type BodyOutline } from '../geometry/outline';
+import { bodyOutline, terrainPlan, terrainPoints, type BodyOutline, type TerrainPlanEntry } from '../geometry/outline';
 import { createFrame, layerZ, localToWorld, machineCom, poseToMatrix, sampleReplay } from '../frameMath';
 import { ACCENT, REGION_COLOR, heatColor, logScale, ENV } from '../palette';
 import { DEFAULT_OVERLAYS, type HudData, type OverlayOptions, type PickResult, type Quality, type VizBody, type VizJoint } from '../types';
 import { fillHud, newHud } from '../hud';
-import { GeometryCache, writeCoil } from './geometry';
+import { GeometryCache, pieceEdges, writeCoil } from './geometry';
 import { Materials } from './materials';
 import { LabelFactory } from './labels';
 import { createBackplane, createShadowCatcher, niceStep } from './grid';
@@ -341,6 +341,13 @@ export class LabViewport {
     this.updateOverlays(frame);
     if (!this.envLaid) {
       this.envLaid = true;
+      this.replanTerrain(frame);
+      for (let i = 0; i < this.bodies.length; i++) {
+        const v = this.bodies[i];
+        if (v.body.source !== 'terrain') continue;
+        poseToMatrix(T[i * 3] || 0, T[i * 3 + 1] || 0, T[i * 3 + 2] || 0, v.z, v.group.matrix.elements);
+        v.group.matrixWorldNeedsUpdate = true;
+      }
       this.layoutEnvironment();
       if (!this.fittedOnce) {
         this.fittedOnce = true;
@@ -742,9 +749,140 @@ export class LabViewport {
   }
 
   private bodyZ(b: VizBody): number {
-    if (b.source === 'terrain' || !this.overlays.layers) return 0;
-    if (b.source === 'object') return 0;
-    return layerZ(b.layer, this.pitch);
+    if (b.source === 'terrain' || b.source === 'object') return 0;
+    const nudge = this.zNudge[b.index] ?? 0;
+    if (!this.overlays.layers) return nudge;
+    return layerZ(b.layer, this.pitch) + nudge;
+  }
+
+  /** Terrain fills/ranks in use (rebuilt with world poses at the first frame) and the key of that plan. */
+  private terrainPlanUsed = new Map<number, TerrainPlanEntry>();
+  private terrainPlanKey = '';
+  /** Per-body z nudge (m) inside its layer slab: overlapping same-plane parts never share a coplanar face. */
+  private zNudge = new Float32Array(0);
+
+  /**
+   * Machine parts on the same plane (same layer, or all parts with layers flattened) that overlap — jointed
+   * pairs, parts of a weld cluster, built-overlap exemptions — would have coplanar faces and z-fight. Each gets a
+   * small deterministic offset by its rank on that plane (±0.06 pitch, well inside the 0.38-pitch gap between
+   * layer slabs).
+   */
+  private computeZNudges(scene: SceneDescription): void {
+    this.zNudge = new Float32Array(scene.bodies.length);
+    const rank = new Map<number, number>();
+    for (const b of scene.bodies) {
+      if (b.source !== 'machine') continue;
+      const key = this.overlays.layers ? Math.max(0, Math.min(3, Math.round(b.layer ?? 0))) : 0;
+      const k = rank.get(key) ?? 0;
+      rank.set(key, k + 1);
+      this.zNudge[b.index] = (((k * 3) % 7) - 3) * this.pitch * 0.02;
+    }
+  }
+
+  private bodyDepths() {
+    const terrainDepth = this.pitch * 12;
+    return { pd: this.partDepth, terrainDepth, objectDepth: this.pitch * 4.2, ghostDepth: this.pitch * 0.55 };
+  }
+
+  /** z (m) of a pass-through object: a thin plate just behind the backmost machine layer. */
+  private ghostZ(): number {
+    const back = this.overlays.layers ? layerZ(0, this.pitch) : 0;
+    return back - this.partDepth / 2 - this.pitch * 0.15 - this.bodyDepths().ghostDepth / 2;
+  }
+
+  private buildBodyView(b: VizBody): BodyView {
+    const { pd, terrainDepth, objectDepth, ghostDepth } = this.bodyDepths();
+    const bevelFor = (o: BodyOutline) => Math.min(pd * 0.14, o.size * 0.06);
+    const isTerrain = b.source === 'terrain';
+    const ghost = b.source === 'object' && !!b.passThrough;
+    const plan = isTerrain ? this.terrainPlanUsed.get(b.index) : undefined;
+    const outline = bodyOutline(b, isTerrain ? plan : undefined);
+    const group = new THREE.Group();
+    group.matrixAutoUpdate = false;
+    // terrain: ground in front, deeper ranks slightly shallower (no coplanar front faces where fills overlap);
+    // ceilings are cut away in front of the machine planes so the passage below them stays visible
+    let tDepth = terrainDepth * (1 - 0.06 * Math.min(6, plan?.rank ?? 0));
+    let z = this.bodyZ(b);
+    if (isTerrain && plan?.ceiling) {
+      const front = (this.overlays.layers ? layerZ(0, this.pitch) : 0) - pd / 2 - this.pitch * 0.2;
+      const back = -terrainDepth / 2;
+      tDepth = Math.max(this.pitch, front - back);
+      z = (front + back) / 2;
+    }
+    if (ghost) z = this.ghostZ();
+    const view: BodyView = { body: b, outline, group, meshes: [], edges: [], baseMats: [], heatMat: null, z };
+    const depthBase = isTerrain ? tDepth : ghost ? ghostDepth : b.source === 'object' ? objectDepth : pd;
+    for (const p of outline.pieces) {
+      const depth = depthBase * (isTerrain ? 1 : p.depth);
+      const cached = this.geo.get(p, depth, isTerrain ? 0 : bevelFor(outline));
+      let mat: THREE.MeshStandardMaterial = this.mats.finish[p.finish];
+      if (ghost) mat = this.mats.ghost(b.color ?? '#7d8790');
+      else if (isTerrain && plan?.ceiling) mat = this.mats.forColor(p.finish, this.mats.shade(b.color ?? '#59636e', 0.72));
+      else if (b.color && b.source !== 'machine') mat = this.mats.forColor(p.finish, b.color);
+      const mesh = new THREE.Mesh(cached.mesh, mat);
+      mesh.matrixAutoUpdate = false;
+      mesh.castShadow = !isTerrain && !ghost;
+      mesh.receiveShadow = !ghost;
+      mesh.userData.bodyIndex = b.index;
+      group.add(mesh);
+      view.meshes.push(mesh);
+      view.baseMats.push(mat);
+      if (!isTerrain) {
+        const e = new THREE.LineSegments(cached.edges, ghost ? this.mats.edgeGhost : b.source === 'object' ? this.mats.edgeStrong : this.mats.edge);
+        e.matrixAutoUpdate = false;
+        group.add(e);
+        view.edges.push(e);
+      } else {
+        // outline of the terrain section (front face) + the walkable top edge
+        const e = new THREE.LineSegments(pieceEdges(p, depth + 0.0004, false), this.mats.edgeTerrainSoft);
+        e.matrixAutoUpdate = false; e.userData.ownGeometry = true;
+        group.add(e); view.edges.push(e);
+        const top = plan?.ceiling ? null : terrainTopLine(b, depth / 2 + 0.0005);
+        if (top) { const l = new THREE.LineSegments(top, this.mats.edgeTerrain); l.matrixAutoUpdate = false; group.add(l); view.edges.push(l); }
+      }
+    }
+    if (b.label && this.overlays.labels) {
+      const s = this.labels.make(b.label, { color: ghost ? '#8a98a6' : '#c8d4de', px: 11, uppercase: true }, 'center', 'bottom');
+      s.position.set(0, outline.aabb[3] + this.sizeRef * 0.15, depthBase / 2);
+      s.userData.overlay = 'labels';
+      group.add(s);
+    }
+    return view;
+  }
+
+  /**
+   * At the first frame (world poses of terrain known): re-plan the terrain fills (ceilings, common floor) and
+   * rebuild the terrain views if the plan changed.
+   */
+  private replanTerrain(frame: Frame): void {
+    const scene = this.scene;
+    if (!scene) return;
+    const T = frame.transforms;
+    const plan = terrainPlan(scene.bodies, (i) => {
+      const x = T[i * 3], y = T[i * 3 + 1], a = T[i * 3 + 2];
+      return Number.isFinite(x) && Number.isFinite(y) ? { x, y, angle: Number.isFinite(a) ? a : 0 } : null;
+    });
+    const key = JSON.stringify([...plan.entries()]);
+    if (key === this.terrainPlanKey) return;
+    const changed = key !== JSON.stringify([...this.terrainPlanUsed.entries()]);
+    this.terrainPlanKey = key;
+    if (!changed) return;
+    this.terrainPlanUsed = plan;
+    let tMin = Infinity;
+    for (const [i, e] of plan) if (e.floorY !== undefined) tMin = Math.min(tMin, e.floorY + (T[i * 3 + 1] || 0));
+    this.terrainFloor = Number.isFinite(tMin) ? tMin : this.terrainFloor;
+    for (let i = 0; i < this.bodies.length; i++) {
+      const old = this.bodies[i];
+      if (old.body.source !== 'terrain') continue;
+      old.group.traverse((c) => { const m = c as THREE.Mesh; if (m.userData?.ownGeometry || (m as unknown as THREE.LineSegments).material === this.mats.edgeTerrain) m.geometry?.dispose(); });
+      for (const c of [...old.group.children]) if ((c as THREE.Sprite).isSprite) this.labels.release(c as THREE.Sprite);
+      old.group.removeFromParent();
+      const v = this.buildBodyView(old.body);
+      this.world.add(v.group);
+      this.bodies[i] = v;
+    }
+    this.applyHeatMaterials();
+    this.applyVisibility();
   }
 
   private buildScene(scene: SceneDescription): void {
@@ -754,57 +892,15 @@ export class LabViewport {
     this.mats.gearDash.dashSize = this.sizeRef * 0.06; this.mats.gearDash.gapSize = this.sizeRef * 0.06;
     if (this.geo.size > 1500) this.geo.dispose();
 
-    const pd = this.partDepth;
-    const terrainDepth = this.pitch * 12;
-    const objectDepth = this.pitch * 4.2;
-    const bevelFor = (o: BodyOutline) => Math.min(pd * 0.14, o.size * 0.06);
-
-    // common floor for terrain strips: below the lowest terrain point in the scene
-    let tMin = Infinity, tMinX = Infinity, tMaxX = -Infinity;
-    for (const b of scene.bodies) if (b.source === 'terrain') for (const s of b.shapes) for (const p of terrainPoints(s)) {
-      tMin = Math.min(tMin, p.y); tMinX = Math.min(tMinX, p.x); tMaxX = Math.max(tMaxX, p.x);
-    }
-    const floorY = Number.isFinite(tMin) ? tMin - Math.min(6, Math.max(0.6, (tMaxX - tMinX) * 0.05)) : undefined;
-    this.terrainFloor = floorY ?? null;
-
+    this.computeZNudges(scene);
+    this.terrainPlanUsed = terrainPlan(scene.bodies);
+    this.terrainPlanKey = '';
+    let tMin = Infinity;
+    for (const e of this.terrainPlanUsed.values()) if (e.floorY !== undefined) tMin = Math.min(tMin, e.floorY);
+    this.terrainFloor = Number.isFinite(tMin) ? tMin : null;
     for (const b of scene.bodies as VizBody[]) {
-      const isTerrain = b.source === 'terrain';
-      const outline = bodyOutline(b, isTerrain ? floorY : undefined);
-      const group = new THREE.Group();
-      group.matrixAutoUpdate = false;
-      const view: BodyView = { body: b, outline, group, meshes: [], edges: [], baseMats: [], heatMat: null, z: this.bodyZ(b) };
-      const depthBase = isTerrain ? terrainDepth : b.source === 'object' ? objectDepth : pd;
-      for (const p of outline.pieces) {
-        const depth = depthBase * (isTerrain ? 1 : p.depth);
-        const cached = this.geo.get(p, depth, isTerrain ? 0 : bevelFor(outline));
-        let mat: THREE.MeshStandardMaterial = this.mats.finish[p.finish];
-        if (b.color && b.source !== 'machine') mat = this.mats.forColor(p.finish, b.color);
-        const mesh = new THREE.Mesh(cached.mesh, mat);
-        mesh.matrixAutoUpdate = false;
-        mesh.castShadow = !isTerrain;
-        mesh.receiveShadow = true;
-        mesh.userData.bodyIndex = b.index;
-        group.add(mesh);
-        view.meshes.push(mesh);
-        view.baseMats.push(mat);
-        if (!isTerrain) {
-          const e = new THREE.LineSegments(cached.edges, b.source === 'object' ? this.mats.edgeStrong : this.mats.edge);
-          e.matrixAutoUpdate = false;
-          group.add(e);
-          view.edges.push(e);
-        } else {
-          // highlight the walkable top edge of terrain
-          const top = terrainTopLine(b, depth / 2 + 0.0005);
-          if (top) { const l = new THREE.LineSegments(top, this.mats.edgeTerrain); l.matrixAutoUpdate = false; group.add(l); view.edges.push(l); }
-        }
-      }
-      if (b.label && this.overlays.labels) {
-        const s = this.labels.make(b.label, { color: '#c8d4de', px: 11, uppercase: true }, 'center', 'bottom');
-        s.position.set(0, outline.aabb[3] + this.sizeRef * 0.15, depthBase / 2);
-        s.userData.overlay = 'labels';
-        group.add(s);
-      }
-      this.world.add(group);
+      const view = this.buildBodyView(b);
+      this.world.add(view.group);
       this.bodies.push(view);
     }
     this.applyHeatMaterials();
@@ -1391,9 +1487,18 @@ export class LabViewport {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return;
       minX = Math.min(minX, x - r); maxX = Math.max(maxX, x + r); minY = Math.min(minY, y - r); maxY = Math.max(maxY, y + r);
     };
+    const hasMachine = this.bodies.some((v) => v.body.source === 'machine');
     for (const v of this.bodies) {
-      if (v.body.source === 'terrain') continue;
       if (!T) continue;
+      if (v.body.source === 'terrain') {
+        // no machine yet (challenge preview): frame the named terrain features too (a duct, an alcove), not
+        // only the target region, so the whole course is in view
+        if (hasMachine || !v.body.label || !includeRegions) continue;
+        const x = T[v.body.index * 3] || 0, y = T[v.body.index * 3 + 1] || 0, bb = v.outline.aabb;
+        // (a tall wall adds at most 2 m of height: framing it whole would shrink the course to a sliver)
+        add(x + bb[0], y + bb[1], 0); add(x + bb[2], y + Math.min(bb[3], bb[1] + 2), 0);
+        continue;
+      }
       add(T[v.body.index * 3], T[v.body.index * 3 + 1], v.outline.radius);
     }
     if (includeRegions) {

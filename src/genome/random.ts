@@ -6,6 +6,7 @@ import type { ModuleKind } from './library';
 import { Draft, MODULE_BUILDERS, availableModules } from './modules';
 import { add, clamp, rot, toWorld } from './math';
 import { regularPolygon, repair } from './repair';
+import { partsOverlap } from './validate';
 import { buildScale, longAxisAngle, sceneryViolations, usableMountsFor } from './mountGeom';
 import { attachToMountRaw, bridgeRandomPair, mountPairs, mountReach } from './mountOps';
 import {
@@ -35,6 +36,9 @@ export function randomDims(kind: PartKind, s: number, rng: Rng): Record<string, 
   }
 }
 
+/** Candidate placements tried per new primitive part (see attachPrimitive). */
+export const PLACEMENT_TRIES = 4;
+
 const JOINT_WEIGHTS: [JointKind, number][] = [['revolute', 5], ['weld', 3], ['prismatic', 1], ['spring', 1.2], ['distance', 0.6]];
 
 export function pickJointKind(ctx: GenomeContext, rng: Rng, g: Genome, mount?: MountSpec): JointKind | null {
@@ -58,18 +62,34 @@ export function attachPrimitive(d: Draft, host: BodyRef, W: Vec2, mount?: MountS
   const kind = rng.pick(ctx.build.allowedParts);
   const jk = pickJointKind(ctx, rng, g, mount);
   if (!jk) return null;
-  const angle = (kind === 'beam' || kind === 'plate') && rng.bool(0.3) ? longAxisAngle(ctx) + rng.gauss(0, 0.2) : rng.range(-Math.PI, Math.PI);
   const dims = randomDims(kind, d.s, rng);
-  const tmp = { id: 'tmp', kind, x: 0, y: 0, angle, density: 1, friction: 0, restitution: 0, layer: 0, ...dims } as unknown as PartGene;
-  const aps = attachmentPoints(tmp);
-  const q = rng.bool(0.25) ? aps[0] : rng.pick(aps);
-  let target = W;
-  if (jk === 'spring' || jk === 'distance') {
-    const off = rot({ x: d.s * rng.range(0.2, 0.6), y: 0 }, rng.range(-Math.PI, Math.PI));
-    target = add(W, off);
+  // Layer policy: a new part starts on its host's plane (a mount's part on layer 0), so it really collides with
+  // the rest of the machine; repair's assignLayers moves it to another plane only where it crosses a part it is not
+  // jointed to (a linkage built on offset planes).
+  const hostPart = 'part' in host ? g.parts.find((x) => x.id === host.part) : undefined;
+  const layer = hostPart ? hostPart.layer : 0;
+  // Placement: up to PLACEMENT_TRIES candidate poses (angle, attachment point, rod offset); the first that does
+  // not overlap any part other than the host wins, else the one overlapping the fewest (random machines used to
+  // start with ≈ 3 gratuitous overlaps each, all hidden by scattering parts over the four layers).
+  let best: { pos: Vec2; angle: number; target: Vec2; hits: number } | null = null;
+  for (let t = 0; t < PLACEMENT_TRIES && (!best || best.hits > 0); t++) {
+    const angle = (kind === 'beam' || kind === 'plate') && rng.bool(0.3) ? longAxisAngle(ctx) + rng.gauss(0, 0.2) : rng.range(-Math.PI, Math.PI);
+    const tmp = { id: 'tmp', kind, x: 0, y: 0, angle, density: 1, friction: 0, restitution: 0, layer, ...dims } as unknown as PartGene;
+    const aps = attachmentPoints(tmp);
+    const q = rng.bool(0.25) ? aps[0] : rng.pick(aps);
+    let target = W;
+    if (jk === 'spring' || jk === 'distance') {
+      const off = rot({ x: d.s * rng.range(0.2, 0.6), y: 0 }, rng.range(-Math.PI, Math.PI));
+      target = add(W, off);
+    }
+    const pos = add(target, rot({ x: -q.x, y: -q.y }, angle));
+    tmp.x = pos.x; tmp.y = pos.y;
+    let hits = 0;
+    for (const o of g.parts) if (o !== hostPart && partsOverlap(tmp, o)) hits++;
+    if (!best || hits < best.hits) best = { pos, angle, target, hits };
   }
-  const pos = add(target, rot({ x: -q.x, y: -q.y }, angle));
-  const p = d.addPart(kind, pos, angle, dims, rng.int(0, L.maxLayers - 1));
+  const { pos, angle, target } = best!;
+  const p = d.addPart(kind, pos, angle, dims, layer);
   const ref = { part: p.id };
   if (jk === 'spring' || jk === 'distance') {
     d.link(jk, host, W, ref, target, jk === 'spring'
@@ -102,6 +122,19 @@ export function usableMounts(g: Genome, ctx: GenomeContextExt): { m: MountSpec; 
   return usableMountsFor(g, ctx).map(({ m, pos }) => ({ m, pos }));
 }
 
+/** Overlaps between parts added since `before` and the parts that were already there, not counting directly jointed pairs. */
+function newOverlaps(before: Genome, after: Genome): number {
+  const old = new Set(before.parts.map((p) => p.id));
+  const adj = new Set<string>();
+  for (const j of after.joints) if ('part' in j.a && 'part' in j.b) { adj.add(`${j.a.part}|${j.b.part}`); adj.add(`${j.b.part}|${j.a.part}`); }
+  let n = 0;
+  for (const p of after.parts) {
+    if (old.has(p.id)) continue;
+    for (const q of after.parts) if (old.has(q.id) && !adj.has(`${p.id}|${q.id}`) && partsOverlap(p, q)) n++;
+  }
+  return n;
+}
+
 /** Random module hosted at a random attachment point of a random part (or a mount). */
 export function addRandomModule(d0: Genome, ctx: GenomeContext, rng: Rng, host?: { ref: BodyRef; at: Vec2 }, kinds?: ModuleKind[]): boolean {
   const avail = rng.shuffle([...(kinds ?? availableModules(ctx))]);
@@ -112,12 +145,20 @@ export function addRandomModule(d0: Genome, ctx: GenomeContext, rng: Rng, host?:
       const ap = rng.pick(attachmentPoints(p));
       h = { ref: { part: p.id }, at: toWorld(p, ap) };
     }
-    const res = MODULE_BUILDERS[k](d0, ctx, rng, {
-      ...(h ? { host: h.ref, at: h.at } : {}),
-      angle: rng.range(-Math.PI, Math.PI),
-      scale: buildScale(ctx) * rng.range(0.6, 1.2),
-    });
-    if (res) return true;
+    // Up to PLACEMENT_TRIES - 1 orientations: the first whose new parts overlap no existing part they are not
+    // jointed to wins, else the one with the fewest such overlaps (see attachPrimitive).
+    const scale = buildScale(ctx) * rng.range(0.6, 1.2);
+    const before = cloneGenome(d0);
+    let best: { g: Genome; hits: number } | null = null;
+    for (let t = 0; t < PLACEMENT_TRIES - 1 && (!best || best.hits > 0); t++) {
+      if (t) Object.assign(d0, cloneGenome(before));
+      const res = MODULE_BUILDERS[k](d0, ctx, rng, { ...(h ? { host: h.ref, at: h.at } : {}), angle: rng.range(-Math.PI, Math.PI), scale });
+      if (!res) continue;
+      const hits = newOverlaps(before, d0);
+      if (!best || hits < best.hits) best = { g: cloneGenome(d0), hits };
+    }
+    if (best) { Object.assign(d0, best.g); return true; }
+    Object.assign(d0, before);
   }
   return false;
 }

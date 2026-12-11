@@ -994,6 +994,42 @@ export function assignLayers(g: Genome): void {
     if (!usedL.has(g.parts[i].layer)) continue;
     for (let l = 0; l < L.maxLayers; l++) if (!usedL.has(l)) { g.parts[i].layer = l; break; }
   }
+  // The greedy pass keeps every part it can and moves parts in index order, so a dense cluster of crossings can
+  // end with two overlapping, not jointed parts on one plane (the contact solver then fights the joints holding
+  // them inside each other, visibly, for the whole run). A DSatur colouring of the overlap graph usually finds a
+  // conflict-free assignment; it is used only when it leaves fewer same-plane overlaps.
+  const conflicts = (lay: (i: number) => number) => { let c = 0; for (let i = 0; i < overl.length; i++) for (const k of overl[i]) if (k > i && lay(i) === lay(k)) c++; return c; };
+  const now = conflicts((i) => g.parts[i].layer);
+  if (!now) return;
+  const col = dsatur(overl, g.parts.map((p) => p.layer), L.maxLayers);
+  if (conflicts((i) => col[i]) < now) g.parts.forEach((p, i) => { p.layer = col[i]; });
+}
+
+/**
+ * DSatur graph colouring with `k` colours (deterministic): vertices in order of most distinct neighbour colours,
+ * then degree, then index; each takes its preferred colour (`pref`, its current layer) if free, else the lowest
+ * free colour, else the colour least used among its neighbours. Isolated vertices keep `pref`.
+ */
+function dsatur(adj: number[][], pref: number[], k: number): number[] {
+  const n = adj.length, col = new Array<number>(n).fill(-1);
+  for (let i = 0; i < n; i++) if (!adj[i].length) col[i] = pref[i];
+  for (;;) {
+    let v = -1, vs = -1, vd = -1;
+    for (let i = 0; i < n; i++) {
+      if (col[i] >= 0) continue;
+      const sat = new Set(adj[i].map((j) => col[j]).filter((c) => c >= 0)).size;
+      if (sat > vs || (sat === vs && adj[i].length > vd)) { v = i; vs = sat; vd = adj[i].length; }
+    }
+    if (v < 0) return col;
+    const used = new Array<number>(k).fill(0);
+    for (const j of adj[v]) if (col[j] >= 0) used[col[j]]++;
+    if (pref[v] >= 0 && pref[v] < k && !used[pref[v]]) col[v] = pref[v];
+    else {
+      let c = used.findIndex((u) => u === 0);
+      if (c < 0) { c = 0; for (let l = 1; l < k; l++) if (used[l] < used[c]) c = l; }
+      col[v] = c;
+    }
+  }
 }
 
 // ───────────────────────── repair driver ─────────────────────────

@@ -10,6 +10,11 @@ export class Materials {
   readonly edgeStrong = new THREE.LineBasicMaterial({ color: ENV.edge, transparent: true, opacity: 0.55, depthWrite: false });
   readonly edgeSelected = new THREE.LineBasicMaterial({ color: ACCENT.cyan, toneMapped: false, depthTest: false, transparent: true, opacity: 1 });
   readonly edgeTerrain = new THREE.LineBasicMaterial({ color: ENV.terrainEdge, transparent: true, opacity: 0.9 });
+  /** Section outline of terrain pieces (front face): makes overlapping / adjoining terrain legible. */
+  readonly edgeTerrainSoft = new THREE.LineBasicMaterial({ color: ENV.terrainEdge, transparent: true, opacity: 0.45, depthWrite: false });
+  /** Outline of pass-through (background) objects. */
+  readonly edgeGhost = new THREE.LineBasicMaterial({ color: ENV.edge, transparent: true, opacity: 0.35, depthWrite: false });
+  private ghosts = new Map<string, THREE.MeshStandardMaterial>();
   readonly pin = new THREE.MeshStandardMaterial({ color: '#c9d2da', metalness: 0.95, roughness: 0.22 });
   readonly housing = new THREE.MeshStandardMaterial({ color: '#23292f', metalness: 0.6, roughness: 0.45 });
   readonly rail = new THREE.MeshStandardMaterial({ color: '#6f7c88', metalness: 0.9, roughness: 0.3 });
@@ -57,6 +62,24 @@ export class Materials {
     return m;
   }
 
+  /**
+   * Background scenery that machine parts pass through (sensor objects, `collidesWithMachine: false`):
+   * translucent, no depth writes, so it reads as "behind the working plane", never as a solid the machine clips.
+   */
+  ghost(color: string): THREE.MeshStandardMaterial {
+    let m = this.ghosts.get(color);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({ color, metalness: 0, roughness: 0.9, transparent: true, opacity: 0.28, depthWrite: false });
+      this.ghosts.set(color, m);
+    }
+    return m;
+  }
+
+  /** `color` scaled towards black by factor f (0..1), as a hex string. */
+  shade(color: string, f: number): string {
+    return '#' + new THREE.Color(color).multiplyScalar(f).getHexString();
+  }
+
   setEnvIntensity(v: number): void {
     for (const m of Object.values(this.finish)) m.envMapIntensity = v;
     for (const m of this.byColor.values()) m.envMapIntensity = v;
@@ -64,13 +87,15 @@ export class Materials {
 
   dispose(): void {
     const all: THREE.Material[] = [
-      ...Object.values(this.finish), ...this.byColor.values(), this.edge, this.edgeStrong, this.edgeSelected, this.edgeTerrain,
+      ...Object.values(this.finish), ...this.byColor.values(), ...this.ghosts.values(), this.edge, this.edgeStrong, this.edgeSelected, this.edgeTerrain,
+      this.edgeTerrainSoft, this.edgeGhost,
       this.pin, this.housing, this.rail, this.weld, this.mount, this.ideal, this.idealGhost, this.idealDash, this.ropeDash,
       this.gearDash, this.broken, this.selectRing, this.trail, this.comLight, this.comDark,
       ...Object.values(this.regionFill), ...Object.values(this.regionEdge),
     ];
     for (const m of all) m.dispose();
     this.byColor.clear();
+    this.ghosts.clear();
   }
 }
 

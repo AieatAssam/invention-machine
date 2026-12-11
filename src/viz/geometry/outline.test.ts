@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ShapeSpec } from '../../core';
 import { PART_KINDS } from '../../core';
 import {
-  bodyOutline, convexHull, gearProfile, pointInContour, shapePieces, signedArea, terrainStripPieces, estimateTeeth,
+  bodyOutline, convexHull, gearProfile, pointInContour, shapePieces, signedArea, terrainStripPieces, estimateTeeth, terrainPlan,
 } from './outline';
 import { FIXTURE_SCENE } from '../demo/fixture';
 import type { VizBody } from '../types';
@@ -77,5 +77,51 @@ describe('outline builders', () => {
     const pieces = terrainStripPieces([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0.5, y: 1.2 }]);
     expect(pieces.length).toBe(3);
     for (const p of pieces) expect(Math.abs(signedArea(p.outer))).toBeGreaterThan(0);
+  });
+});
+
+describe('terrain plan (ducts / tunnels)', () => {
+  // a winding floor (heightfield posed at x = -2), a ceiling 0.7 m above it (polyline), a bedrock slab and a wall
+  const floorH = [0, 0, 0.5, 0.5, 0, 0, 0, 0];
+  const ceil = [{ x: 0, y: 0.7 }, { x: 1, y: 1.2 }, { x: 2, y: 1.2 }, { x: 3, y: 0.7 }, { x: 4, y: 0.7 }];
+  const bodies = [
+    { index: 0, source: 'terrain', shapes: [{ type: 'heightfield', heights: floorH, spacing: 1 } as ShapeSpec] },
+    { index: 1, source: 'terrain', shapes: [{ type: 'box', width: 10, height: 1 } as ShapeSpec] },
+    { index: 2, source: 'terrain', shapes: [{ type: 'polyline', points: ceil } as ShapeSpec] },
+    { index: 3, source: 'machine', shapes: [{ type: 'box', width: 1, height: 0.2 } as ShapeSpec] },
+  ];
+  const poses: Record<number, { x: number; y: number; angle: number }> = { 0: { x: -1, y: 0, angle: 0 }, 1: { x: 0, y: -0.6, angle: 0 }, 2: { x: 0, y: 0, angle: 0 } };
+
+  it('detects the ceiling (another chain runs below it) and ranks walkable ground in front', () => {
+    const plan = terrainPlan(bodies, (i) => poses[i] ?? null);
+    expect(plan.has(3)).toBe(false); // terrain only
+    expect(plan.get(2)!.ceiling).toBeGreaterThan(0.1);
+    expect(plan.get(0)!.ceiling).toBeUndefined();
+    expect(plan.get(0)!.rank).toBe(0);
+    expect(plan.get(2)!.rank).toBeGreaterThan(plan.get(1)!.rank);
+    // common floor, in each body's local frame
+    expect(plan.get(1)!.floorY! + poses[1].y).toBeCloseTo(plan.get(0)!.floorY! + poses[0].y, 9);
+    // deterministic
+    expect(JSON.stringify([...terrainPlan(bodies, (i) => poses[i] ?? null)])).toBe(JSON.stringify([...plan]));
+  });
+
+  it('a lone ground chain is never a ceiling', () => {
+    const plan = terrainPlan([bodies[2]]);
+    expect(plan.get(2)!.ceiling).toBeUndefined();
+  });
+
+  it('a ceiling is drawn as a band above the chain, leaving the passage below open', () => {
+    const [p] = terrainStripPieces(ceil, { ceiling: 0.3 });
+    let minY = Infinity, maxY = -Infinity;
+    for (let i = 1; i < p.outer.length; i += 2) { minY = Math.min(minY, p.outer[i]); maxY = Math.max(maxY, p.outer[i]); }
+    expect(minY).toBeCloseTo(0.7, 6);
+    expect(maxY).toBeCloseTo(1.5, 6);
+    expect(Math.abs(signedArea(p.outer))).toBeCloseTo(0.3 * 4, 6); // constant-thickness band over a 4 m span
+    // the passage (just below the chain) is outside the fill
+    expect(pointInContour(p.outer, 2, 1.1)).toBe(false);
+    expect(pointInContour(p.outer, 2, 1.3)).toBe(true);
+    // a plain fill (old behaviour) would cover it
+    const [fill] = terrainStripPieces(ceil, { floorY: -1 });
+    expect(pointInContour(fill.outer, 2, 1.1)).toBe(true);
   });
 });
