@@ -1,33 +1,46 @@
 /**
  * Paired GA-vs-random-search study on the REAL physics stack (docs/EVOLUTION.md §F, criterion 5).
  *
- *   npx tsx tests/experiments/paired-study.ts                       # full study (resumable)
- *   npx tsx tests/experiments/paired-study.ts --analyze-only        # recompute tables from the raw runs
- *   npx tsx tests/experiments/paired-study.ts --seeds 10 --budget 640 --pop 32 \
- *       --challenges crate-lift,handling-stack,handling-retrieve-alcove,loco-rough,energy-regenerative
+ *   npx tsx tests/experiments/paired-study.ts --challenges crate-lift,handling-stack   # one shard (resumable)
+ *   npx tsx tests/experiments/paired-study.ts --analyze-only                          # tables and JSON from the raw runs
  *
- * Design (fixed before any result was seen):
- *   - challenges: crate-lift (seed, handling), handling-stack, handling-retrieve-alcove (handling), loco-rough
- *     (locomotion), energy-regenerative (energy). Each has shaping objectives, i.e. a gradient for search.
- *   - seeds 1..10, all kept; for every (challenge, seed) GA and random search run from the SAME evaluation seed.
- *   - equal evaluation budget 640; every run is scored by best-so-far at <= 640 evaluations (bestAt).
- *   - GA: populationSize 32, speciation off (configuration B of docs/EVOLUTION.md §F, the engine default).
- *   - random search: populationSize 32 (pure resampling, the same batch size).
+ * Full study: three shards in parallel (they append to one JSONL, one write per line), then --analyze-only:
+ *   npx tsx tests/experiments/paired-study.ts --challenges crate-lift,loco-rough
+ *   npx tsx tests/experiments/paired-study.ts --challenges handling-stack,energy-regenerative
+ *   npx tsx tests/experiments/paired-study.ts --challenges handling-retrieve-alcove
+ *   npx tsx tests/experiments/paired-study.ts --analyze-only
  *
- * Per challenge the paired statistics are computed over the seeds: wins/losses/ties (GA vs random on the same
- * seed), an exact two-sided sign test, an exact two-sided Wilcoxon signed-rank test (midranks for tied |d|, so
- * exact only without ties), the mean paired difference with a seeded bootstrap 95 % CI. Holm's step-down
- * correction is applied across the challenges to both tests.
+ * Product equivalence (checked against scripts/challenge-lab.ts, which calls runHeadless): each run builds the
+ * same evaluator (MainThreadBackend.bind with seed = defaultEvalSeed({seed}), variation 0), the same nominal
+ * GenomeContext (genomeContextFor(resolveChallenge(...)), including keep-out boxes and object poses), the same
+ * engine defaults (normalizeConfig, i.e. DEFAULT_EVOLUTION_CONFIG with populationSize 32, speciation false).
+ * Sanity check: handling-stack, GA, seed 1 must reproduce the lab's gen-0 best 0.1741 and its curve.
+ * A previous version of this runner used a GenomeContext without keepOut and objectPoses; its results are kept as
+ * tests/experiments/paired-study.legacy-context.{json,runs.jsonl} and are NOT used for any claim.
  *
- * Output: tests/experiments/paired-study.json (summary + every per-seed number) and the append-only raw log
- * tests/experiments/paired-study.runs.jsonl (resumable; one line per run, with the full CellResult).
- * Runs are strictly sequential (one physics process at a time).
+ * Design (fixed before results of this version):
+ *   - challenges: crate-lift (seed, handling), handling-stack, handling-retrieve-alcove (handling),
+ *     loco-rough (locomotion), energy-regenerative (energy).
+ *   - seeds 1..10, all kept; GA and random search share the evaluation seed of each seed number.
+ *   - equal budget 640 evaluations, scored by best-so-far at <= 640 (bestAt on the run's curve).
+ *
+ * Per challenge: paired wins/losses/ties, exact two-sided sign test, exact two-sided Wilcoxon signed-rank
+ * (midranks for ties), seeded bootstrap 95 % CI of the mean paired difference, Holm across the challenges.
+ * Pooled over all pairs: wins/losses/ties and an exact sign test, labelled as pooled (pairs of different
+ * challenges are not independent, so it is descriptive).
+ *
+ * Output: tests/experiments/paired-study.json (summary, per-challenge stats, every per-seed number) and the
+ * append-only raw log tests/experiments/paired-study.runs.jsonl (one line per run, including the curve).
  */
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { writeFileSync } from 'node:fs';
-import { appendCell, cellKey, parseArgs, readCells, runCell, type CellResult, type CellSpec } from '../../scripts/experiments/lib';
+import { ALGORITHM_IDS, type AlgorithmId, type ChallengeSpec, type GenomeContext } from '../../src/core';
 import { Rng } from '../../src/core';
-import { mean, median, std } from '../../src/evolution';
+import { compareAlgorithms, mean, median, std, type CurvePoint } from '../../src/evolution';
+import { genomeOps } from '../../src/genome';
+import { MainThreadBackend, defaultEvalSeed, genomeContextFor } from '../../src/runtime';
+import { realRuntimeDeps } from '../../src/runtime/deps.real';
+import { bestAt, loadChallenge, parseArgs } from '../../scripts/experiments/lib';
 
 export const DEFAULT_CHALLENGES = ['crate-lift', 'handling-stack', 'handling-retrieve-alcove', 'loco-rough', 'energy-regenerative'];
 export const DEFAULT_SEEDS = 10;
@@ -36,6 +49,44 @@ export const DEFAULT_POP = 32;
 const TIE_EPS = 1e-9;
 const BOOT_RESAMPLES = 10_000;
 const BOOT_SEED = 0x5eed;
+const OUT_DEFAULT = fileURLToPath(new URL('./paired-study.json', import.meta.url));
+
+// ───────────────────────────── one product-equivalent run ─────────────────────────────
+
+export interface PairedRun {
+  key: string; challenge: string; algorithm: AlgorithmId; seed: number; evalSeed: number; pop: number; budget: number;
+  finalBest: number; gen0Best: number; evaluations: number; curve: CurvePoint[]; wallMs: number;
+}
+
+export const runKey = (c: { challenge: string; algorithm: string; seed: number; pop: number; budget: number }) =>
+  `${c.challenge}|${c.algorithm}|${c.seed}|pop${c.pop}|b${c.budget}`;
+
+/** Same evaluator, context and engine configuration as runHeadless (src/runtime/headless.ts). */
+export async function runPairedCell(challenge: string, algorithm: AlgorithmId, seed: number, pop: number, budget: number): Promise<PairedRun> {
+  const t0 = Date.now();
+  const spec: ChallengeSpec = await loadChallenge(challenge);
+  const evalSeed = defaultEvalSeed({ seed } as never);
+  const nominal = realRuntimeDeps.resolveChallenge(spec, { seed: evalSeed, variationIndex: 0 });
+  const ctx: GenomeContext = genomeContextFor(nominal);
+  const backend = new MainThreadBackend(realRuntimeDeps, { perfMode: 'max', sliceMs: Infinity });
+  // GA breeds (pop − elites) per generation; enough generations to reach the budget (as in scripts/experiments/lib.ts).
+  const generations = Math.ceil((3 * Math.max(0, budget - pop)) / (2 * pop)) + 4;
+  let run;
+  try {
+    const evaluator = backend.bind(spec, { seed: evalSeed, variation: 0 });
+    const res = await compareAlgorithms({
+      algorithms: [algorithm], seeds: [seed], generations, evaluationBudget: budget,
+      config: { populationSize: pop, speciation: false },
+      ops: genomeOps, ctx, makeEvaluator: () => evaluator,
+    });
+    run = res.summaries[0].runs[0];
+  } finally { backend.dispose(); }
+  return {
+    key: runKey({ challenge, algorithm, seed, pop, budget }), challenge, algorithm, seed, evalSeed, pop, budget,
+    finalBest: bestAt(run.curve, budget), gen0Best: run.curve[0]?.best ?? Number.NaN,
+    evaluations: run.evaluations, curve: run.curve, wallMs: Date.now() - t0,
+  };
+}
 
 // ───────────────────────────── exact tests ─────────────────────────────
 
@@ -57,10 +108,7 @@ export function signTestTwoSided(diffs: number[]): number {
   return Math.min(1, (2 * tail) / 2 ** n);
 }
 
-/**
- * Two-sided Wilcoxon signed-rank test, exact by enumeration of all 2^n sign patterns over the midranks of |d|.
- * Exact when there are no tied |d|; with ties it uses midranks and is then the exact null for those ranks.
- */
+/** Two-sided Wilcoxon signed-rank test by enumeration of all 2^n sign patterns (midranks for tied |d|). */
 export function wilcoxonTwoSided(diffs: number[]): number {
   const nz = diffs.filter((d) => Math.abs(d) > TIE_EPS);
   const n = nz.length;
@@ -86,7 +134,7 @@ export function wilcoxonTwoSided(diffs: number[]): number {
   return Math.min(1, count / 2 ** n);
 }
 
-/** Holm step-down adjusted p-values, returned in the input order. */
+/** Holm step-down adjusted p-values, in input order. */
 export function holm(ps: number[]): number[] {
   const m = ps.length;
   const idx = ps.map((p, i) => ({ p, i })).sort((a, b) => a.p - b.p);
@@ -99,7 +147,7 @@ export function holm(ps: number[]): number[] {
   return adj;
 }
 
-/** Seeded bootstrap 95 % CI of the mean paired difference. */
+/** Seeded percentile bootstrap 95 % CI of the mean paired difference. */
 export function bootstrapCI(diffs: number[], seed = BOOT_SEED): [number, number] {
   const rng = new Rng(seed);
   const n = diffs.length;
@@ -113,13 +161,12 @@ export function bootstrapCI(diffs: number[], seed = BOOT_SEED): [number, number]
   return [means[Math.floor(0.025 * BOOT_RESAMPLES)], means[Math.floor(0.975 * BOOT_RESAMPLES) - 1]];
 }
 
-// ───────────────────────────── per-challenge statistics ─────────────────────────────
+// ───────────────────────────── statistics ─────────────────────────────
 
+export interface ArmStats { finalBest: number[]; mean: number; sd: number; median: number; gen0Mean: number; improvedOverGen0: number }
 export interface ChallengeStats {
-  challenge: string;
-  seeds: number[];
-  ga: { finalBest: number[]; mean: number; sd: number; median: number; gen0Mean: number; improvedOverGen0: number };
-  random: { finalBest: number[]; mean: number; sd: number; median: number; gen0Mean: number; improvedOverGen0: number };
+  challenge: string; seeds: number[];
+  ga: ArmStats; random: ArmStats;
   paired: {
     diff: number[]; meanDiff: number; medianDiff: number; ci95: [number, number];
     wins: number; losses: number; ties: number; probSuperiority: number;
@@ -127,27 +174,25 @@ export interface ChallengeStats {
   };
 }
 
-/** Pure analysis over the raw per-seed cells (GA and random cells for every challenge and seed). */
-export function analyse(cells: CellResult[], challenges: string[], seeds: number[]): ChallengeStats[] {
+/** Pure analysis over the raw runs (both arms for every challenge and seed). */
+export function analyse(runs: PairedRun[], challenges: string[], seeds: number[], pop: number, budget: number): ChallengeStats[] {
+  const pick = (ch: string, al: AlgorithmId, s: number) => runs.find((r) => r.challenge === ch && r.algorithm === al && r.seed === s && r.pop === pop && r.budget === budget);
   const out: ChallengeStats[] = [];
   for (const challenge of challenges) {
-    const gaCells = seeds.map((s) => cells.find((c) => c.challenge === challenge && c.algorithm === 'ga' && c.seed === s));
-    const rnCells = seeds.map((s) => cells.find((c) => c.challenge === challenge && c.algorithm === 'random' && c.seed === s));
-    if (gaCells.some((c) => !c) || rnCells.some((c) => !c)) continue;
-    const g = gaCells as CellResult[], r = rnCells as CellResult[];
-    const gf = g.map((c) => c.finalBest), rf = r.map((c) => c.finalBest);
+    const g = seeds.map((s) => pick(challenge, 'ga', s)), r = seeds.map((s) => pick(challenge, 'random', s));
+    if (g.some((x) => !x) || r.some((x) => !x)) continue;
+    const gr = g as PairedRun[], rr = r as PairedRun[];
+    const gf = gr.map((x) => x.finalBest), rf = rr.map((x) => x.finalBest);
     const diff = gf.map((x, i) => x - rf[i]);
     const wins = diff.filter((d) => d > TIE_EPS).length;
     const losses = diff.filter((d) => d < -TIE_EPS).length;
     const ties = diff.length - wins - losses;
-    const side = (cs: CellResult[], f: number[]) => ({
+    const arm = (rs: PairedRun[], f: number[]): ArmStats => ({
       finalBest: f, mean: mean(f), sd: std(f, true), median: median(f),
-      gen0Mean: mean(cs.map((c) => c.gen0Best)),
-      improvedOverGen0: cs.filter((c) => c.finalBest > c.gen0Best).length,
+      gen0Mean: mean(rs.map((x) => x.gen0Best)), improvedOverGen0: rs.filter((x) => x.finalBest > x.gen0Best + TIE_EPS).length,
     });
     out.push({
-      challenge, seeds,
-      ga: side(g, gf), random: side(r, rf),
+      challenge, seeds, ga: arm(gr, gf), random: arm(rr, rf),
       paired: {
         diff, meanDiff: mean(diff), medianDiff: median(diff), ci95: bootstrapCI(diff),
         wins, losses, ties, probSuperiority: (wins + 0.5 * ties) / diff.length,
@@ -162,7 +207,18 @@ export function analyse(cells: CellResult[], challenges: string[], seeds: number
   return out;
 }
 
-// ───────────────────────────── driver ─────────────────────────────
+/** Pooled descriptive result over all pairs (challenge × seed); pairs of different challenges are not independent. */
+export function pooled(stats: ChallengeStats[]): { pairs: number; wins: number; losses: number; ties: number; pSign: number; meanDiff: number } {
+  const diffs = stats.flatMap((s) => s.paired.diff);
+  return {
+    pairs: diffs.length,
+    wins: diffs.filter((d) => d > TIE_EPS).length,
+    losses: diffs.filter((d) => d < -TIE_EPS).length,
+    ties: diffs.filter((d) => Math.abs(d) <= TIE_EPS).length,
+    pSign: signTestTwoSided(diffs),
+    meanDiff: mean(diffs),
+  };
+}
 
 const fmt = (x: number, d = 3) => (Number.isFinite(x) ? x.toFixed(d) : 'n/a');
 
@@ -177,57 +233,74 @@ export function markdownTable(stats: ChallengeStats[]): string {
     '|---|---|---|---|---|---|---|---|---|---|---|---|', ...rows].join('\n');
 }
 
+// ───────────────────────────── driver ─────────────────────────────
+
+function readRuns(path: string): PairedRun[] {
+  if (!existsSync(path)) return [];
+  const out: PairedRun[] = [];
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try { out.push(JSON.parse(line) as PairedRun); } catch { /* torn line from a killed shard: ignore */ }
+  }
+  return out;
+}
+
 async function main(): Promise<void> {
   const a = parseArgs(process.argv.slice(2));
   const challenges = (a.get('challenges', DEFAULT_CHALLENGES.join(',')) as string).split(',').filter(Boolean);
   const nSeeds = Number(a.get('seeds', String(DEFAULT_SEEDS)));
   const budget = Number(a.get('budget', String(DEFAULT_BUDGET)));
   const pop = Number(a.get('pop', String(DEFAULT_POP)));
-  const outPath = a.get('out', fileURLToPath(new URL('./paired-study.json', import.meta.url))) as string;
+  const outPath = a.get('out', OUT_DEFAULT) as string;
   const jsonl = outPath.replace(/\.json$/, '') + '.runs.jsonl';
   const seeds = Array.from({ length: nSeeds }, (_, i) => i + 1);
-  const config = { speciation: false };
 
   if (!a.has('analyze-only')) {
-    const done = readCells(jsonl);
-    const cells: CellSpec[] = [];
+    const done = new Set(readRuns(jsonl).map((r) => r.key));
+    const pending: { challenge: string; algorithm: AlgorithmId; seed: number }[] = [];
     for (const challenge of challenges) for (const seed of seeds) for (const algorithm of ['ga', 'random'] as const) {
-      cells.push({ challenge, algorithm, seed, pop, budget, robust: false, config });
+      if (!done.has(runKey({ challenge, algorithm, seed, pop, budget }))) pending.push({ challenge, algorithm, seed });
     }
-    const pending = cells.filter((c) => !done.has(cellKey(c)));
-    console.log(`${cells.length} runs (${pending.length} pending), budget ${budget}, pop ${pop}, seeds 1..${nSeeds} → ${jsonl}`);
+    console.log(`${pending.length} runs pending for ${challenges.join(',')} (budget ${budget}, pop ${pop}) → ${jsonl}`);
     let i = 0;
-    for (const c of pending) {
+    for (const p of pending) {
       i++;
-      const r = await runCell(c);
-      appendCell(jsonl, r);
-      console.log(`${i}/${pending.length} ${cellKey(c)}  gen0 ${r.gen0Best.toFixed(4)} → best ${r.finalBest.toFixed(4)}  evals ${r.evaluations}  ${(r.wallMs / 1000).toFixed(1)}s`);
+      const r = await runPairedCell(p.challenge, p.algorithm, p.seed, pop, budget);
+      appendFileSync(jsonl, JSON.stringify(r) + '\n');
+      console.log(`${i}/${pending.length} ${r.key}  gen0 ${r.gen0Best.toFixed(4)} → best ${r.finalBest.toFixed(4)}  evals ${r.evaluations}  ${(r.wallMs / 1000).toFixed(1)}s`);
     }
+    return;
   }
 
-  const all = [...readCells(jsonl).values()];
-  const cells = all.filter((c) => challenges.includes(c.challenge) && seeds.includes(c.seed) && c.budget === budget && c.pop === pop);
-  const missing = challenges.flatMap((ch) => seeds.flatMap((s) => (['ga', 'random'] as const).map((al) => cellKey({ challenge: ch, algorithm: al, seed: s })))).filter((k) => !cells.some((c) => c.key === k));
+  const runs = readRuns(jsonl);
+  const missing = challenges.flatMap((ch) => seeds.flatMap((s) => (['ga', 'random'] as const).map((al) => runKey({ challenge: ch, algorithm: al, seed: s, pop, budget }))))
+    .filter((k) => !runs.some((r) => r.key === k));
   if (missing.length) { console.error(`${missing.length} runs missing, e.g. ${missing[0]}`); process.exit(1); }
-
-  const stats = analyse(cells, challenges, seeds);
+  const stats = analyse(runs, challenges, seeds, pop, budget);
+  const pool = pooled(stats);
+  const holmFamily = stats.map((s) => s.challenge);
   const summary = {
     protocol: {
-      challenges, seeds, budget, pop, config,
-      ga: 'compareAlgorithms, algorithm ga, populationSize pop, speciation off; scored best-so-far at <= budget',
-      random: 'compareAlgorithms, algorithm random, populationSize pop; scored best-so-far at <= budget',
+      challenges, seeds, budget, pop, config: { populationSize: pop, speciation: false },
+      runner: 'runPairedCell: MainThreadBackend.bind(spec,{seed: defaultEvalSeed, variation 0}), genomeContextFor(nominal), compareAlgorithms (normalizeConfig defaults)',
+      ga: 'algorithm ga; scored best-so-far at <= budget',
+      random: 'algorithm random; same population size; scored best-so-far at <= budget',
       tests: 'paired by seed; exact two-sided sign test and exact two-sided Wilcoxon signed-rank (midranks); Holm across challenges',
+      pooled: 'all challenge × seed pairs, exact sign test; descriptive only (pairs of different challenges are not independent)',
       bootstrap: `seeded (0x${BOOT_SEED.toString(16)}), ${BOOT_RESAMPLES} resamples, percentile 95 % CI of the mean paired difference`,
+      holmFamily,
     },
-    command: 'npx tsx tests/experiments/paired-study.ts',
+    command: 'npx tsx tests/experiments/paired-study.ts --analyze-only (after the shard runs listed in the file header)',
     challenges: stats,
-    runs: cells.map((c) => ({
-      key: c.key, challenge: c.challenge, algorithm: c.algorithm, seed: c.seed, evalSeed: c.evalSeed,
-      finalBest: c.finalBest, gen0Best: c.gen0Best, evaluations: c.evaluations, evalHash: c.evalHash, wallMs: c.wallMs,
+    pooled: pool,
+    runs: runs.map((r) => ({
+      key: r.key, challenge: r.challenge, algorithm: r.algorithm, seed: r.seed, evalSeed: r.evalSeed,
+      finalBest: r.finalBest, gen0Best: r.gen0Best, evaluations: r.evaluations, wallMs: r.wallMs,
     })),
   };
   writeFileSync(outPath, JSON.stringify(summary, null, 2) + '\n');
   console.log(markdownTable(stats));
+  console.log(`pooled: ${pool.pairs} pairs, GA wins/losses/ties ${pool.wins}/${pool.losses}/${pool.ties}, sign p ${fmt(pool.pSign, 4)}, mean diff ${fmt(pool.meanDiff, 4)}`);
   console.log(`summary → ${outPath}`);
 }
 
