@@ -6,9 +6,9 @@ The authoritative product brief is the mission statement in PROGRESS.md §Brief 
 A static, offline-capable web lab where the user picks (or authors) a physical challenge and watches populations of mechanical inventions evolve to solve it; with inspection, manual workshop, gallery, replay, and rich import/export.
 
 ## Acceptance criteria
-- [ ] Static GitHub Pages build (relative paths), Actions test+build+deploy
+- [x] Static GitHub Pages build (relative paths), Actions test+build+deploy
   - Evidence: build, relative paths, `check:dist` and CI all green (docs/ACCEPTANCE_AUDIT.md §1; `.github/workflows/deploy.yml`).
-  - Remaining: owner must enable Pages (Settings → Pages → Source: GitHub Actions), then re-run the deploy; the Deploy job is skipped until then (docs/DEPLOYMENT.md §1).
+  - Deployed: Pages enabled by the owner; manual deploy run 48767516925 (gate, CI, Deploy) succeeded and https://aieatassam.github.io/invention-machine/ returns HTTP 200. Later pushes deploy only when CI passes.
 - [x] Create / import / edit / export / solve custom challenges
   - Evidence: `e2e/custom-challenge.spec.ts` (imports a challenge JSON, solves it in the Lab with the real engine for ≥2 generations, exports and round-trips it, rejects a hostile file; desktop and mobile, 3 repetitions each); `e2e/editor.spec.ts`.
 - [x] ≥100 distinct schema-validated, functional challenges across 10 categories
@@ -18,7 +18,7 @@ A static, offline-capable web lab where the user picks (or authors) a physical c
   - Evidence: `src/genome/mutate.ts` (`TOPOLOGY_OPERATORS`); `src/genome/topology.test.ts`; docs/EVOLUTION.md §C (22 of 24 GA champions have a topology absent from generation 0).
 - [x] Reproducible improvement over random search (documented experiment)
   - Evidence: `tests/experiments/paired-study.ts` + `paired-study.json` (5 challenges × 10 seeds × 640 evaluations, product path); `tests/experiments/paired-regression.test.ts` and `improvement.test.ts` (deterministic, seeded); docs/EVOLUTION.md §F.
-  - Caveat: the GA has the higher mean on all five challenges (35 of 50 paired wins) and improves on generation 0 on every seed, but only crate-lift is significant after Holm correction (Wilcoxon p = 0.029). At 96 evaluations GA and random are level. Earlier figures came from a defective experiment context and are labelled legacy.
+  - Caveat: on the current generator the GA has the higher mean on all five challenges (38 of 50 paired wins); loco-rough and energy-regenerative are significant after Holm correction, both borderline (Wilcoxon p = 0.049); crate-lift, significant on the previous generator, no longer is. Random search matches or beats the GA on individual seeds, and at 160 evaluations on energy-regenerative they are level (5 of 10), so the regression test asserts mean advantage and gain over generation 0, not a per-seed majority. Earlier figures are kept as `pre-layer-policy` and `legacy-context` files.
 - [x] Multiple strategies operational and experimentally compared
   - Evidence: `src/evolution/algorithms.test.ts`; `tests/experiments/strategy-study.ts` + `strategies.json`; docs/EVOLUTION.md §B. Caveat: at 320 evaluations × 5 seeds no strategy is significantly different from random search.
   - Caveat: no pairwise ranking is statistically significant at the §A budgets.

@@ -29,33 +29,33 @@
     "score": "best-so-far at <= budget evaluations"
   },
   "command": "npx tsx tests/experiments/strategy-study.ts",
-  "wallSeconds": 681.458,
+  "wallSeconds": 915.205,
   "summary": {
     "perChallenge": [
       {
         "challenge": "crate-lift",
         "random": {
-          "mean": 0.45462796954092183,
-          "sd": 0.10772184721558047,
-          "median": 0.4349238009807241
+          "mean": 0.4678423617901311,
+          "sd": 0.12516435502613021,
+          "median": 0.47319704441870586
         },
         "algorithms": [
           {
             "algorithm": "ga",
-            "mean": 0.6369073164006637,
-            "sd": 0.3018641336244651,
-            "median": 0.4649934493097111,
+            "mean": 0.6732491642753272,
+            "sd": 0.3111806087150031,
+            "median": 0.8953745473514904,
             "wins": 3,
             "losses": 2,
             "ties": 0,
-            "pWilcoxon": 0.4375,
+            "pWilcoxon": 0.3125,
             "pSign": 1,
             "finalBest": [
-              0.9853286309675737,
-              0.4649934493097111,
-              0.9454106959429655,
-              0.4136884808825513,
-              0.3751153249005174
+              0.9027464498173107,
+              0.9000689978202285,
+              0.8953745473514904,
+              0.3772450615444475,
+              0.2908107648431591
             ],
             "evaluations": [
               340,
@@ -67,20 +67,20 @@
           },
           {
             "algorithm": "es",
-            "mean": 0.4416822778030001,
-            "sd": 0.15904348582930225,
-            "median": 0.4514564044641794,
-            "wins": 2,
-            "losses": 3,
+            "mean": 0.5270955841058608,
+            "sd": 0.23217326009211955,
+            "median": 0.48253158227665216,
+            "wins": 3,
+            "losses": 2,
             "ties": 0,
             "pWilcoxon": 0.8125,
             "pSign": 1,
             "finalBest": [
-              0.4032123843582466,
-              0.624747988093983,
-              0.19991334378121806,
-              0.5290812683173735,
-              0.4514564044641794
+              0.8710221080329468,
+              0.48253158227665216,
+              0.27040445290172005,
+              0.6252285582932219,
+              0.3862912190247626
             ],
             "evaluations": [
               320,
@@ -92,20 +92,20 @@
           },
           {
             "algorithm": "novelty",
-            "mean": 0.3574075635637655,
-            "sd": 0.09528601349730229,
-            "median": 0.3332879305458711,
-            "wins": 0,
-            "losses": 5,
+            "mean": 0.36516944564265097,
+            "sd": 0.1050559349088205,
+            "median": 0.3462108052708703,
+            "wins": 1,
+            "losses": 4,
             "ties": 0,
-            "pWilcoxon": 0.0625,
-            "pSign": 0.0625,
+            "pWilcoxon": 0.3125,
+            "pSign": 0.375,
             "finalBest": [
-              0.3332879305458711,
-              0.5139203375377396,
-              0.30471490026343584,
-              0.26614189648751924,
-              0.3689727529842618
+              0.3063123535493971,
+              0.5213512507351962,
+              0.2457990238111313,
+              0.40617379484666,
+              0.3462108052708703
             ],
             "evaluations": [
               340,
@@ -117,20 +117,20 @@
           },
           {
             "algorithm": "map-elites",
-            "mean": 0.4602616858473083,
-            "sd": 0.28981566793156793,
-            "median": 0.35949585641482185,
-            "wins": 2,
-            "losses": 3,
+            "mean": 0.33903446693503997,
+            "sd": 0.08289929552004668,
+            "median": 0.3705238238212572,
+            "wins": 1,
+            "losses": 4,
             "ties": 0,
-            "pWilcoxon": 0.8125,
-            "pSign": 1,
+            "pWilcoxon": 0.125,
+            "pSign": 0.375,
             "finalBest": [
-              0.9728398323059082,
-              0.35949585641482185,
-              0.36242445961063086,
-              0.349209286313512,
-              0.25733899459166826
+              0.4377890979723156,
+              0.3705238238212572,
+              0.2504511086918289,
+              0.3815693659434307,
+              0.2548389382463675
             ],
             "evaluations": [
               320,
@@ -142,20 +142,20 @@
           },
           {
             "algorithm": "nsga2",
-            "mean": 0.4595333354286139,
-            "sd": 0.2833869197027359,
-            "median": 0.39373746551839944,
-            "wins": 2,
-            "losses": 3,
+            "mean": 0.39091905619138106,
+            "sd": 0.10229506011998805,
+            "median": 0.41461128452324947,
+            "wins": 1,
+            "losses": 4,
             "ties": 0,
-            "pWilcoxon": 1,
-            "pSign": 1,
+            "pWilcoxon": 0.1875,
+            "pSign": 0.375,
             "finalBest": [
-              0.9429358569058506,
-              0.39859346023589537,
-              0.1920197148648178,
-              0.39373746551839944,
-              0.3703801796181067
+              0.41461128452324947,
+              0.3624047961314525,
+              0.4914450376547484,
+              0.45664004607122116,
+              0.22949411657623378
             ],
             "evaluations": [
               320,
@@ -167,20 +167,20 @@
           },
           {
             "algorithm": "random",
-            "mean": 0.45462796954092183,
-            "sd": 0.10772184721558047,
-            "median": 0.4349238009807241,
+            "mean": 0.4678423617901311,
+            "sd": 0.12516435502613021,
+            "median": 0.47319704441870586,
             "wins": 0,
             "losses": 0,
             "ties": 5,
             "pWilcoxon": 1,
             "pSign": 1,
             "finalBest": [
-              0.45873945882903683,
-              0.6298948545257963,
-              0.4349238009807241,
-              0.3391228143826004,
-              0.41045891898645154
+              0.5357035867026131,
+              0.3117700734080289,
+              0.6322329356453635,
+              0.47319704441870586,
+              0.3863081687759438
             ],
             "evaluations": [
               320,
@@ -195,27 +195,27 @@
       {
         "challenge": "handling-stack",
         "random": {
-          "mean": 0.5426971840651827,
-          "sd": 0.4073876451417087,
-          "median": 0.24981729793734483
+          "mean": 0.4998515969820165,
+          "sd": 0.3943460640687846,
+          "median": 0.23041074131896852
         },
         "algorithms": [
           {
             "algorithm": "ga",
-            "mean": 0.39548714418784503,
-            "sd": 0.31876047877447555,
-            "median": 0.25925925925925924,
-            "wins": 2,
-            "losses": 3,
+            "mean": 0.8244199854159092,
+            "sd": 0.3340772622286455,
+            "median": 0.9988813009875559,
+            "wins": 4,
+            "losses": 1,
             "ties": 0,
-            "pWilcoxon": 0.625,
-            "pSign": 1,
+            "pWilcoxon": 0.1875,
+            "pSign": 0.375,
             "finalBest": [
-              0.9654916201883356,
-              0.25925925925925924,
-              0.25925925925925924,
-              0.23822223384578103,
-              0.2552033483865898
+              0.8903935400521021,
+              1,
+              0.23282508603988758,
+              0.9988813009875559,
+              1
             ],
             "evaluations": [
               340,
@@ -227,20 +227,20 @@
           },
           {
             "algorithm": "es",
-            "mean": 0.6922962181282977,
-            "sd": 0.3168801277965354,
-            "median": 0.6649008063691508,
-            "wins": 3,
-            "losses": 2,
+            "mean": 0.36509331640933207,
+            "sd": 0.3287490339261277,
+            "median": 0.2355212797798828,
+            "wins": 2,
+            "losses": 3,
             "ties": 0,
             "pWilcoxon": 0.625,
             "pSign": 1,
             "finalBest": [
-              1,
-              1,
-              0.25925925925925924,
-              0.6649008063691508,
-              0.537321025013078
+              0.2355212797798828,
+              0.15709129258165097,
+              0.23290067418309437,
+              0.9495726363368813,
+              0.2503806991651509
             ],
             "evaluations": [
               320,
@@ -252,20 +252,20 @@
           },
           {
             "algorithm": "novelty",
-            "mean": 0.2691349768683896,
-            "sd": 0.050998104581029303,
+            "mean": 0.38573859531346283,
+            "sd": 0.3468938193655044,
             "median": 0.25925925925925924,
-            "wins": 3,
-            "losses": 2,
+            "wins": 2,
+            "losses": 3,
             "ties": 0,
             "pWilcoxon": 0.8125,
             "pSign": 1,
             "finalBest": [
-              0.3348166380244621,
-              0.25875179577059676,
-              0.25925925925925924,
-              0.295679012345679,
-              0.19716817894195107
+              0.21836289746022364,
+              0.15964745021204998,
+              1,
+              0.2914233696357813,
+              0.25925925925925924
             ],
             "evaluations": [
               340,
@@ -277,20 +277,20 @@
           },
           {
             "algorithm": "map-elites",
-            "mean": 0.2378410235228528,
-            "sd": 0.061245811099095576,
-            "median": 0.24035354139943602,
-            "wins": 1,
-            "losses": 4,
+            "mean": 0.35919177033112826,
+            "sd": 0.3487913900052857,
+            "median": 0.2417930301867033,
+            "wins": 2,
+            "losses": 3,
             "ties": 0,
-            "pWilcoxon": 0.3125,
-            "pSign": 0.375,
+            "pWilcoxon": 0.625,
+            "pSign": 1,
             "finalBest": [
-              0.32977047237109847,
-              0.17050897762574135,
-              0.25297214761689396,
-              0.24035354139943602,
-              0.19559997860109413
+              0.19550827836897408,
+              0.13722630068383124,
+              0.24312221783745305,
+              0.9783090245786796,
+              0.2417930301867033
             ],
             "evaluations": [
               320,
@@ -302,20 +302,20 @@
           },
           {
             "algorithm": "nsga2",
-            "mean": 0.2529566099569512,
-            "sd": 0.009735484950806837,
-            "median": 0.25925925925925924,
-            "wins": 3,
+            "mean": 0.5166315962111109,
+            "sd": 0.43312352728765363,
+            "median": 0.2328531690973055,
+            "wins": 2,
             "losses": 2,
-            "ties": 0,
-            "pWilcoxon": 0.8125,
+            "ties": 1,
+            "pWilcoxon": 1,
             "pSign": 1,
             "finalBest": [
-              0.24987418437105297,
-              0.25925925925925924,
-              0.25925925925925924,
-              0.25925925925925924,
-              0.23713108763592516
+              1,
+              0.15004253724657438,
+              0.2328531690973055,
+              0.979523325723315,
+              0.22073894898835977
             ],
             "evaluations": [
               320,
@@ -327,20 +327,20 @@
           },
           {
             "algorithm": "random",
-            "mean": 0.5426971840651827,
-            "sd": 0.4073876451417087,
-            "median": 0.24981729793734483,
+            "mean": 0.4998515969820165,
+            "sd": 0.3943460640687846,
+            "median": 0.23041074131896852,
             "wins": 0,
             "losses": 0,
             "ties": 5,
             "pWilcoxon": 1,
             "pSign": 1,
             "finalBest": [
-              0.24298292963087723,
-              0.24293722929777922,
               1,
-              0.24981729793734483,
-              0.9777484634599125
+              0.19306977566567485,
+              0.21986378228852796,
+              0.23041074131896852,
+              0.8559136856369113
             ],
             "evaluations": [
               320,
@@ -355,27 +355,27 @@
       {
         "challenge": "energy-regenerative",
         "random": {
-          "mean": 0.2126545494437746,
-          "sd": 0.14283587981941803,
-          "median": 0.17725523452860956
+          "mean": 0.1370497899598683,
+          "sd": 0.029497996242988614,
+          "median": 0.11666153881130199
         },
         "algorithms": [
           {
             "algorithm": "ga",
-            "mean": 0.3977579866788462,
-            "sd": 0.25558989825573913,
-            "median": 0.5605801407302544,
-            "wins": 3,
-            "losses": 2,
+            "mean": 0.28751048368738696,
+            "sd": 0.22702040803245327,
+            "median": 0.1644384141713447,
+            "wins": 2,
+            "losses": 3,
             "ties": 0,
-            "pWilcoxon": 0.3125,
+            "pWilcoxon": 0.8125,
             "pSign": 1,
             "finalBest": [
-              0.5872608675220853,
-              0.1161426426356444,
-              0.12045763450318954,
-              0.6043486480030573,
-              0.5605801407302544
+              0.4273364235218014,
+              0.11115711695353189,
+              0.1644384141713447,
+              0.6199151856479637,
+              0.1147052781422933
             ],
             "evaluations": [
               340,
@@ -387,20 +387,20 @@
           },
           {
             "algorithm": "es",
-            "mean": 0.388540372742951,
-            "sd": 0.34550168016953525,
-            "median": 0.1526104246978613,
-            "wins": 3,
-            "losses": 2,
+            "mean": 0.5876282636787334,
+            "sd": 0.30284538905753267,
+            "median": 0.5801837065936223,
+            "wins": 5,
+            "losses": 0,
             "ties": 0,
-            "pWilcoxon": 0.625,
-            "pSign": 1,
+            "pWilcoxon": 0.0625,
+            "pSign": 0.0625,
             "finalBest": [
-              0.13853731661584703,
-              0.1351454517159194,
-              0.6537790054401753,
-              0.8626296652449522,
-              0.1526104246978613
+              0.8396895464403684,
+              0.48706402172036406,
+              0.5801837065936223,
+              0.8916221550589902,
+              0.13958188858032225
             ],
             "evaluations": [
               320,
@@ -412,20 +412,20 @@
           },
           {
             "algorithm": "novelty",
-            "mean": 0.3924219797905618,
-            "sd": 0.2889323433723272,
-            "median": 0.335392326879551,
-            "wins": 4,
-            "losses": 1,
+            "mean": 0.3921217482586695,
+            "sd": 0.26817268669413763,
+            "median": 0.3337165676745545,
+            "wins": 5,
+            "losses": 0,
             "ties": 0,
-            "pWilcoxon": 0.1875,
-            "pSign": 0.375,
+            "pWilcoxon": 0.0625,
+            "pSign": 0.0625,
             "finalBest": [
-              0.8280821654802306,
-              0.5153209275499215,
-              0.1432937289754884,
-              0.335392326879551,
-              0.14002075006761755
+              0.3337165676745545,
+              0.5217663521242144,
+              0.788320462599866,
+              0.18314983713081162,
+              0.13365552176390103
             ],
             "evaluations": [
               340,
@@ -437,20 +437,20 @@
           },
           {
             "algorithm": "map-elites",
-            "mean": 0.3969139178663017,
-            "sd": 0.293388466587275,
-            "median": 0.4635144316798252,
+            "mean": 0.3202804713625683,
+            "sd": 0.26971716938055784,
+            "median": 0.1346408144248332,
             "wins": 3,
             "losses": 2,
             "ties": 0,
-            "pWilcoxon": 0.625,
+            "pWilcoxon": 0.4375,
             "pSign": 1,
             "finalBest": [
-              0.4733149170904065,
-              0.11223750357204576,
-              0.4635144316798252,
-              0.8162896580013719,
-              0.11921307898785927
+              0.6632632253975631,
+              0.5628469240326045,
+              0.12695314254760742,
+              0.1346408144248332,
+              0.11369825041023321
             ],
             "evaluations": [
               320,
@@ -462,20 +462,20 @@
           },
           {
             "algorithm": "nsga2",
-            "mean": 0.21046181744840875,
-            "sd": 0.20040197094046466,
-            "median": 0.11816688081173558,
-            "wins": 2,
-            "losses": 3,
+            "mean": 0.49874443180772027,
+            "sd": 0.23815090139402648,
+            "median": 0.5548933827938913,
+            "wins": 4,
+            "losses": 1,
             "ties": 0,
-            "pWilcoxon": 0.8125,
-            "pSign": 1,
+            "pWilcoxon": 0.125,
+            "pSign": 0.375,
             "finalBest": [
-              0.1398434814453125,
-              0.5683828730646137,
-              0.11816688081173558,
-              0.11587300353779598,
-              0.11004284838258609
+              0.5548933827938913,
+              0.11482261351725413,
+              0.6707625597926941,
+              0.7081412569049216,
+              0.4451023460298402
             ],
             "evaluations": [
               320,
@@ -487,20 +487,20 @@
           },
           {
             "algorithm": "random",
-            "mean": 0.2126545494437746,
-            "sd": 0.14283587981941803,
-            "median": 0.17725523452860956,
+            "mean": 0.1370497899598683,
+            "sd": 0.029497996242988614,
+            "median": 0.11666153881130199,
             "wins": 0,
             "losses": 0,
             "ties": 5,
             "pWilcoxon": 1,
             "pSign": 1,
             "finalBest": [
-              0.18916579599232833,
-              0.4612406032997517,
-              0.17725523452860956,
-              0.11499200032552084,
-              0.12061911307266256
+              0.16762875441880926,
+              0.11501351105372382,
+              0.17102624432633814,
+              0.1149189011891683,
+              0.11666153881130199
             ],
             "evaluations": [
               320,
@@ -517,35 +517,35 @@
       {
         "algorithm": "ga",
         "pairs": 15,
-        "wins": 8,
-        "losses": 7,
+        "wins": 9,
+        "losses": 6,
         "ties": 0,
-        "meanDiff": 0.07339091473915862,
-        "pWilcoxon": 0.5994873046875,
-        "pSign": 1,
-        "pWilcoxonHolm": 1,
+        "meanDiff": 0.22681196154886915,
+        "pWilcoxon": 0.041259765625,
+        "pSign": 0.60723876953125,
+        "pWilcoxonHolm": 0.206298828125,
         "pSignHolm": 1
       },
       {
         "algorithm": "es",
         "pairs": 15,
-        "wins": 8,
-        "losses": 7,
+        "wins": 10,
+        "losses": 5,
         "ties": 0,
-        "meanDiff": 0.10417972187478988,
-        "pWilcoxon": 0.48870849609375,
-        "pSign": 1,
-        "pWilcoxonHolm": 1,
+        "meanDiff": 0.12502447182063678,
+        "pWilcoxon": 0.22930908203125,
+        "pSign": 0.3017578125,
+        "pWilcoxonHolm": 0.917236328125,
         "pSignHolm": 1
       },
       {
         "algorithm": "novelty",
         "pairs": 15,
-        "wins": 7,
-        "losses": 8,
+        "wins": 8,
+        "losses": 7,
         "ties": 0,
-        "meanDiff": -0.06367172760905408,
-        "pWilcoxon": 0.48870849609375,
+        "meanDiff": 0.012762013494255816,
+        "pWilcoxon": 0.846923828125,
         "pSign": 1,
         "pWilcoxonHolm": 1,
         "pSignHolm": 1
@@ -556,8 +556,8 @@
         "wins": 6,
         "losses": 9,
         "ties": 0,
-        "meanDiff": -0.038321025271138814,
-        "pWilcoxon": 0.7197265625,
+        "meanDiff": -0.028745680034426437,
+        "pWilcoxon": 0.52447509765625,
         "pSign": 0.60723876953125,
         "pWilcoxonHolm": 1,
         "pSignHolm": 1
@@ -566,10 +566,10 @@
         "algorithm": "nsga2",
         "pairs": 15,
         "wins": 7,
-        "losses": 8,
-        "ties": 0,
-        "meanDiff": -0.09567598007196843,
-        "pWilcoxon": 0.33026123046875,
+        "losses": 7,
+        "ties": 1,
+        "meanDiff": 0.10051711182606547,
+        "pWilcoxon": 0.5416259765625,
         "pSign": 1,
         "pWilcoxonHolm": 1,
         "pSignHolm": 1
@@ -582,900 +582,900 @@
       "challenge": "crate-lift",
       "algorithm": "ga",
       "seed": 1,
-      "finalBest": 0.9853286309675737,
-      "gen0Best": 0.24202002250027543,
+      "finalBest": 0.9027464498173107,
+      "gen0Best": 0.20240874860547875,
       "evaluations": 340,
-      "wallMs": 27745
+      "wallMs": 34195
     },
     {
       "key": "crate-lift|nsga2|1|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "nsga2",
       "seed": 1,
-      "finalBest": 0.9429358569058506,
-      "gen0Best": 0.24202002250027543,
+      "finalBest": 0.41461128452324947,
+      "gen0Best": 0.20240874860547875,
       "evaluations": 320,
-      "wallMs": 24777
+      "wallMs": 28998
     },
     {
       "key": "crate-lift|novelty|2|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "novelty",
       "seed": 2,
-      "finalBest": 0.5139203375377396,
-      "gen0Best": 0.29123539387359665,
+      "finalBest": 0.5213512507351962,
+      "gen0Best": 0.2843269832029823,
       "evaluations": 340,
-      "wallMs": 28627
+      "wallMs": 37218
     },
     {
       "key": "crate-lift|ga|3|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "ga",
       "seed": 3,
-      "finalBest": 0.9454106959429655,
-      "gen0Best": 0.10753911930102408,
+      "finalBest": 0.8953745473514904,
+      "gen0Best": 0.14642663160199978,
       "evaluations": 340,
-      "wallMs": 22912
+      "wallMs": 38800
     },
     {
       "key": "crate-lift|nsga2|3|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "nsga2",
       "seed": 3,
-      "finalBest": 0.1920197148648178,
-      "gen0Best": 0.10753911930102408,
+      "finalBest": 0.4914450376547484,
+      "gen0Best": 0.14642663160199978,
       "evaluations": 320,
-      "wallMs": 26456
+      "wallMs": 43471
     },
     {
       "key": "crate-lift|novelty|4|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "novelty",
       "seed": 4,
-      "finalBest": 0.26614189648751924,
-      "gen0Best": 0.25,
+      "finalBest": 0.40617379484666,
+      "gen0Best": 0.33235690820554514,
       "evaluations": 340,
-      "wallMs": 26561
+      "wallMs": 36243
     },
     {
       "key": "crate-lift|ga|5|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "ga",
       "seed": 5,
-      "finalBest": 0.3751153249005174,
-      "gen0Best": 0.25708938459950714,
+      "finalBest": 0.2908107648431591,
+      "gen0Best": 0.1456099512099811,
       "evaluations": 340,
-      "wallMs": 23865
+      "wallMs": 34179
     },
     {
       "key": "crate-lift|nsga2|5|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "nsga2",
       "seed": 5,
-      "finalBest": 0.3703801796181067,
-      "gen0Best": 0.25708938459950714,
+      "finalBest": 0.22949411657623378,
+      "gen0Best": 0.1456099512099811,
       "evaluations": 320,
-      "wallMs": 20977
+      "wallMs": 44294
     },
     {
       "key": "handling-stack|novelty|1|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "novelty",
       "seed": 1,
-      "finalBest": 0.3348166380244621,
-      "gen0Best": 0.17405031723248923,
+      "finalBest": 0.21836289746022364,
+      "gen0Best": 0.11846021525000588,
       "evaluations": 340,
-      "wallMs": 45007
+      "wallMs": 65193
     },
     {
       "key": "handling-stack|ga|2|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "ga",
       "seed": 2,
-      "finalBest": 0.25925925925925924,
-      "gen0Best": 0.09912759545320123,
+      "finalBest": 1,
+      "gen0Best": 0.08820371493693013,
       "evaluations": 340,
-      "wallMs": 39206
+      "wallMs": 56383
     },
     {
       "key": "handling-stack|nsga2|2|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "nsga2",
       "seed": 2,
-      "finalBest": 0.25925925925925924,
-      "gen0Best": 0.09912759545320123,
+      "finalBest": 0.15004253724657438,
+      "gen0Best": 0.08820371493693013,
       "evaluations": 320,
-      "wallMs": 40689
+      "wallMs": 57867
     },
     {
       "key": "handling-stack|novelty|3|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "novelty",
       "seed": 3,
-      "finalBest": 0.25925925925925924,
-      "gen0Best": 0.2177412386962541,
+      "finalBest": 1,
+      "gen0Best": 0.217250994333072,
       "evaluations": 340,
-      "wallMs": 49514
+      "wallMs": 45945
     },
     {
       "key": "handling-stack|ga|4|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "ga",
       "seed": 4,
-      "finalBest": 0.23822223384578103,
-      "gen0Best": 0.1571315988229548,
+      "finalBest": 0.9988813009875559,
+      "gen0Best": 0.18278739058896787,
       "evaluations": 340,
-      "wallMs": 44371
+      "wallMs": 48501
     },
     {
       "key": "handling-stack|nsga2|4|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "nsga2",
       "seed": 4,
-      "finalBest": 0.25925925925925924,
-      "gen0Best": 0.1571315988229548,
+      "finalBest": 0.979523325723315,
+      "gen0Best": 0.18278739058896787,
       "evaluations": 320,
-      "wallMs": 37014
+      "wallMs": 52042
     },
     {
       "key": "handling-stack|novelty|5|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "novelty",
       "seed": 5,
-      "finalBest": 0.19716817894195107,
-      "gen0Best": 0.1628118051617153,
+      "finalBest": 0.25925925925925924,
+      "gen0Best": 0.1445892439855815,
       "evaluations": 340,
-      "wallMs": 55560
+      "wallMs": 84609
     },
     {
       "key": "energy-regenerative|ga|1|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "ga",
       "seed": 1,
-      "finalBest": 0.5872608675220853,
-      "gen0Best": 0.08579257320895572,
+      "finalBest": 0.4273364235218014,
+      "gen0Best": 0.11469291216532389,
       "evaluations": 340,
-      "wallMs": 13856
+      "wallMs": 20938
     },
     {
       "key": "energy-regenerative|nsga2|1|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "nsga2",
       "seed": 1,
-      "finalBest": 0.1398434814453125,
-      "gen0Best": 0.08579257320895572,
+      "finalBest": 0.5548933827938913,
+      "gen0Best": 0.11469291216532389,
       "evaluations": 320,
-      "wallMs": 12563
+      "wallMs": 19503
     },
     {
       "key": "energy-regenerative|novelty|2|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "novelty",
       "seed": 2,
-      "finalBest": 0.5153209275499215,
-      "gen0Best": 0.08704188946090806,
+      "finalBest": 0.5217663521242144,
+      "gen0Best": 0.08601276245117187,
       "evaluations": 340,
-      "wallMs": 18119
+      "wallMs": 25666
     },
     {
       "key": "energy-regenerative|ga|3|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "ga",
       "seed": 3,
-      "finalBest": 0.12045763450318954,
-      "gen0Best": 0.08564516606774315,
+      "finalBest": 0.1644384141713447,
+      "gen0Best": 0.10188218917846678,
       "evaluations": 340,
-      "wallMs": 16463
+      "wallMs": 23502
     },
     {
       "key": "energy-regenerative|nsga2|3|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "nsga2",
       "seed": 3,
-      "finalBest": 0.11816688081173558,
-      "gen0Best": 0.08564516606774315,
+      "finalBest": 0.6707625597926941,
+      "gen0Best": 0.10188218917846678,
       "evaluations": 320,
-      "wallMs": 12962
+      "wallMs": 21941
     },
     {
       "key": "energy-regenerative|novelty|4|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "novelty",
       "seed": 4,
-      "finalBest": 0.335392326879551,
-      "gen0Best": 0.08488410885938948,
+      "finalBest": 0.18314983713081162,
+      "gen0Best": 0.10975881884836672,
       "evaluations": 340,
-      "wallMs": 15508
+      "wallMs": 22762
     },
     {
       "key": "energy-regenerative|ga|5|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "ga",
       "seed": 5,
-      "finalBest": 0.5605801407302544,
-      "gen0Best": 0.08495783707594254,
+      "finalBest": 0.1147052781422933,
+      "gen0Best": 0.08571714875530455,
       "evaluations": 340,
-      "wallMs": 16514
+      "wallMs": 19327
     },
     {
       "key": "energy-regenerative|nsga2|5|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "nsga2",
       "seed": 5,
-      "finalBest": 0.11004284838258609,
-      "gen0Best": 0.08495783707594254,
+      "finalBest": 0.4451023460298402,
+      "gen0Best": 0.08571714875530455,
       "evaluations": 320,
-      "wallMs": 16523
+      "wallMs": 19723
     },
     {
       "key": "crate-lift|es|1|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "es",
       "seed": 1,
-      "finalBest": 0.4032123843582466,
-      "gen0Best": 0.24202002250027543,
+      "finalBest": 0.8710221080329468,
+      "gen0Best": 0.20240874860547875,
       "evaluations": 320,
-      "wallMs": 26744
+      "wallMs": 29395
     },
     {
       "key": "crate-lift|random|1|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "random",
       "seed": 1,
-      "finalBest": 0.45873945882903683,
-      "gen0Best": 0.24202002250027543,
+      "finalBest": 0.5357035867026131,
+      "gen0Best": 0.20240874860547875,
       "evaluations": 320,
-      "wallMs": 22292
+      "wallMs": 30434
     },
     {
       "key": "crate-lift|map-elites|2|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "map-elites",
       "seed": 2,
-      "finalBest": 0.35949585641482185,
-      "gen0Best": 0.29123539387359665,
+      "finalBest": 0.3705238238212572,
+      "gen0Best": 0.2843269832029823,
       "evaluations": 320,
-      "wallMs": 25644
+      "wallMs": 39403
     },
     {
       "key": "crate-lift|es|3|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "es",
       "seed": 3,
-      "finalBest": 0.19991334378121806,
-      "gen0Best": 0.10753911930102408,
+      "finalBest": 0.27040445290172005,
+      "gen0Best": 0.14642663160199978,
       "evaluations": 320,
-      "wallMs": 22336
+      "wallMs": 35964
     },
     {
       "key": "crate-lift|random|3|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "random",
       "seed": 3,
-      "finalBest": 0.4349238009807241,
-      "gen0Best": 0.10753911930102408,
+      "finalBest": 0.6322329356453635,
+      "gen0Best": 0.14642663160199978,
       "evaluations": 320,
-      "wallMs": 21569
+      "wallMs": 29267
     },
     {
       "key": "crate-lift|map-elites|4|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "map-elites",
       "seed": 4,
-      "finalBest": 0.349209286313512,
-      "gen0Best": 0.25,
+      "finalBest": 0.3815693659434307,
+      "gen0Best": 0.33235690820554514,
       "evaluations": 320,
-      "wallMs": 25761
+      "wallMs": 37336
     },
     {
       "key": "crate-lift|es|5|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "es",
       "seed": 5,
-      "finalBest": 0.4514564044641794,
-      "gen0Best": 0.25708938459950714,
+      "finalBest": 0.3862912190247626,
+      "gen0Best": 0.1456099512099811,
       "evaluations": 320,
-      "wallMs": 21271
+      "wallMs": 31825
     },
     {
       "key": "crate-lift|random|5|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "random",
       "seed": 5,
-      "finalBest": 0.41045891898645154,
-      "gen0Best": 0.25708938459950714,
+      "finalBest": 0.3863081687759438,
+      "gen0Best": 0.1456099512099811,
       "evaluations": 320,
-      "wallMs": 21340
+      "wallMs": 28974
     },
     {
       "key": "handling-stack|map-elites|1|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "map-elites",
       "seed": 1,
-      "finalBest": 0.32977047237109847,
-      "gen0Best": 0.17405031723248923,
+      "finalBest": 0.19550827836897408,
+      "gen0Best": 0.11846021525000588,
       "evaluations": 320,
-      "wallMs": 42675
+      "wallMs": 64804
     },
     {
       "key": "handling-stack|es|2|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "es",
       "seed": 2,
-      "finalBest": 1,
-      "gen0Best": 0.09912759545320123,
+      "finalBest": 0.15709129258165097,
+      "gen0Best": 0.08820371493693013,
       "evaluations": 320,
-      "wallMs": 37506
+      "wallMs": 75623
     },
     {
       "key": "handling-stack|random|2|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "random",
       "seed": 2,
-      "finalBest": 0.24293722929777922,
-      "gen0Best": 0.09912759545320123,
+      "finalBest": 0.19306977566567485,
+      "gen0Best": 0.08820371493693013,
       "evaluations": 320,
-      "wallMs": 35785
+      "wallMs": 47604
     },
     {
       "key": "handling-stack|map-elites|3|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "map-elites",
       "seed": 3,
-      "finalBest": 0.25297214761689396,
-      "gen0Best": 0.2177412386962541,
+      "finalBest": 0.24312221783745305,
+      "gen0Best": 0.217250994333072,
       "evaluations": 320,
-      "wallMs": 47246
+      "wallMs": 60165
     },
     {
       "key": "handling-stack|es|4|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "es",
       "seed": 4,
-      "finalBest": 0.6649008063691508,
-      "gen0Best": 0.1571315988229548,
+      "finalBest": 0.9495726363368813,
+      "gen0Best": 0.18278739058896787,
       "evaluations": 320,
-      "wallMs": 43200
+      "wallMs": 40162
     },
     {
       "key": "handling-stack|random|4|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "random",
       "seed": 4,
-      "finalBest": 0.24981729793734483,
-      "gen0Best": 0.1571315988229548,
+      "finalBest": 0.23041074131896852,
+      "gen0Best": 0.18278739058896787,
       "evaluations": 320,
-      "wallMs": 36336
+      "wallMs": 54279
     },
     {
       "key": "handling-stack|map-elites|5|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "map-elites",
       "seed": 5,
-      "finalBest": 0.19559997860109413,
-      "gen0Best": 0.1628118051617153,
+      "finalBest": 0.2417930301867033,
+      "gen0Best": 0.1445892439855815,
       "evaluations": 320,
-      "wallMs": 40757
+      "wallMs": 86084
     },
     {
       "key": "energy-regenerative|es|1|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "es",
       "seed": 1,
-      "finalBest": 0.13853731661584703,
-      "gen0Best": 0.08579257320895572,
+      "finalBest": 0.8396895464403684,
+      "gen0Best": 0.11469291216532389,
       "evaluations": 320,
-      "wallMs": 13891
+      "wallMs": 25345
     },
     {
       "key": "energy-regenerative|random|1|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "random",
       "seed": 1,
-      "finalBest": 0.18916579599232833,
-      "gen0Best": 0.08579257320895572,
+      "finalBest": 0.16762875441880926,
+      "gen0Best": 0.11469291216532389,
       "evaluations": 320,
-      "wallMs": 11734
+      "wallMs": 19044
     },
     {
       "key": "energy-regenerative|map-elites|2|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "map-elites",
       "seed": 2,
-      "finalBest": 0.11223750357204576,
-      "gen0Best": 0.08704188946090806,
+      "finalBest": 0.5628469240326045,
+      "gen0Best": 0.08601276245117187,
       "evaluations": 320,
-      "wallMs": 15072
+      "wallMs": 23159
     },
     {
       "key": "energy-regenerative|es|3|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "es",
       "seed": 3,
-      "finalBest": 0.6537790054401753,
-      "gen0Best": 0.08564516606774315,
+      "finalBest": 0.5801837065936223,
+      "gen0Best": 0.10188218917846678,
       "evaluations": 320,
-      "wallMs": 16191
+      "wallMs": 20862
     },
     {
       "key": "energy-regenerative|random|3|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "random",
       "seed": 3,
-      "finalBest": 0.17725523452860956,
-      "gen0Best": 0.08564516606774315,
+      "finalBest": 0.17102624432633814,
+      "gen0Best": 0.10188218917846678,
       "evaluations": 320,
-      "wallMs": 11544
+      "wallMs": 18231
     },
     {
       "key": "energy-regenerative|map-elites|4|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "map-elites",
       "seed": 4,
-      "finalBest": 0.8162896580013719,
-      "gen0Best": 0.08488410885938948,
+      "finalBest": 0.1346408144248332,
+      "gen0Best": 0.10975881884836672,
       "evaluations": 320,
-      "wallMs": 15034
+      "wallMs": 24411
     },
     {
       "key": "energy-regenerative|es|5|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "es",
       "seed": 5,
-      "finalBest": 0.1526104246978613,
-      "gen0Best": 0.08495783707594254,
+      "finalBest": 0.13958188858032225,
+      "gen0Best": 0.08571714875530455,
       "evaluations": 320,
-      "wallMs": 15997
+      "wallMs": 19953
     },
     {
       "key": "energy-regenerative|random|5|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "random",
       "seed": 5,
-      "finalBest": 0.12061911307266256,
-      "gen0Best": 0.08495783707594254,
+      "finalBest": 0.11666153881130199,
+      "gen0Best": 0.08571714875530455,
       "evaluations": 320,
-      "wallMs": 11668
+      "wallMs": 15111
     },
     {
       "key": "crate-lift|novelty|1|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "novelty",
       "seed": 1,
-      "finalBest": 0.3332879305458711,
-      "gen0Best": 0.24202002250027543,
+      "finalBest": 0.3063123535493971,
+      "gen0Best": 0.20240874860547875,
       "evaluations": 340,
-      "wallMs": 39764
+      "wallMs": 48768
     },
     {
       "key": "crate-lift|ga|2|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "ga",
       "seed": 2,
-      "finalBest": 0.4649934493097111,
-      "gen0Best": 0.29123539387359665,
+      "finalBest": 0.9000689978202285,
+      "gen0Best": 0.2843269832029823,
       "evaluations": 340,
-      "wallMs": 29237
+      "wallMs": 30881
     },
     {
       "key": "crate-lift|nsga2|2|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "nsga2",
       "seed": 2,
-      "finalBest": 0.39859346023589537,
-      "gen0Best": 0.29123539387359665,
+      "finalBest": 0.3624047961314525,
+      "gen0Best": 0.2843269832029823,
       "evaluations": 320,
-      "wallMs": 22124
+      "wallMs": 38842
     },
     {
       "key": "crate-lift|novelty|3|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "novelty",
       "seed": 3,
-      "finalBest": 0.30471490026343584,
-      "gen0Best": 0.10753911930102408,
+      "finalBest": 0.2457990238111313,
+      "gen0Best": 0.14642663160199978,
       "evaluations": 340,
-      "wallMs": 40188
+      "wallMs": 49406
     },
     {
       "key": "crate-lift|ga|4|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "ga",
       "seed": 4,
-      "finalBest": 0.4136884808825513,
-      "gen0Best": 0.25,
+      "finalBest": 0.3772450615444475,
+      "gen0Best": 0.33235690820554514,
       "evaluations": 340,
-      "wallMs": 20762
+      "wallMs": 28460
     },
     {
       "key": "crate-lift|nsga2|4|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "nsga2",
       "seed": 4,
-      "finalBest": 0.39373746551839944,
-      "gen0Best": 0.25,
+      "finalBest": 0.45664004607122116,
+      "gen0Best": 0.33235690820554514,
       "evaluations": 320,
-      "wallMs": 21382
+      "wallMs": 26329
     },
     {
       "key": "crate-lift|novelty|5|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "novelty",
       "seed": 5,
-      "finalBest": 0.3689727529842618,
-      "gen0Best": 0.25708938459950714,
+      "finalBest": 0.3462108052708703,
+      "gen0Best": 0.1456099512099811,
       "evaluations": 340,
-      "wallMs": 29931
+      "wallMs": 46774
     },
     {
       "key": "handling-stack|ga|1|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "ga",
       "seed": 1,
-      "finalBest": 0.9654916201883356,
-      "gen0Best": 0.17405031723248923,
+      "finalBest": 0.8903935400521021,
+      "gen0Best": 0.11846021525000588,
       "evaluations": 340,
-      "wallMs": 45410
+      "wallMs": 58534
     },
     {
       "key": "handling-stack|nsga2|1|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "nsga2",
       "seed": 1,
-      "finalBest": 0.24987418437105297,
-      "gen0Best": 0.17405031723248923,
+      "finalBest": 1,
+      "gen0Best": 0.11846021525000588,
       "evaluations": 320,
-      "wallMs": 36979
+      "wallMs": 85766
     },
     {
       "key": "handling-stack|novelty|2|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "novelty",
       "seed": 2,
-      "finalBest": 0.25875179577059676,
-      "gen0Best": 0.09912759545320123,
+      "finalBest": 0.15964745021204998,
+      "gen0Best": 0.08820371493693013,
       "evaluations": 340,
-      "wallMs": 39639
+      "wallMs": 60482
     },
     {
       "key": "handling-stack|ga|3|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "ga",
       "seed": 3,
-      "finalBest": 0.25925925925925924,
-      "gen0Best": 0.2177412386962541,
+      "finalBest": 0.23282508603988758,
+      "gen0Best": 0.217250994333072,
       "evaluations": 340,
-      "wallMs": 56488
+      "wallMs": 49990
     },
     {
       "key": "handling-stack|nsga2|3|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "nsga2",
       "seed": 3,
-      "finalBest": 0.25925925925925924,
-      "gen0Best": 0.2177412386962541,
+      "finalBest": 0.2328531690973055,
+      "gen0Best": 0.217250994333072,
       "evaluations": 320,
-      "wallMs": 43700
+      "wallMs": 44374
     },
     {
       "key": "handling-stack|novelty|4|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "novelty",
       "seed": 4,
-      "finalBest": 0.295679012345679,
-      "gen0Best": 0.1571315988229548,
+      "finalBest": 0.2914233696357813,
+      "gen0Best": 0.18278739058896787,
       "evaluations": 340,
-      "wallMs": 39375
+      "wallMs": 65173
     },
     {
       "key": "handling-stack|ga|5|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "ga",
       "seed": 5,
-      "finalBest": 0.2552033483865898,
-      "gen0Best": 0.1628118051617153,
+      "finalBest": 1,
+      "gen0Best": 0.1445892439855815,
       "evaluations": 340,
-      "wallMs": 50284
+      "wallMs": 63187
     },
     {
       "key": "handling-stack|nsga2|5|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "nsga2",
       "seed": 5,
-      "finalBest": 0.23713108763592516,
-      "gen0Best": 0.1628118051617153,
+      "finalBest": 0.22073894898835977,
+      "gen0Best": 0.1445892439855815,
       "evaluations": 320,
-      "wallMs": 50192
+      "wallMs": 63818
     },
     {
       "key": "energy-regenerative|novelty|1|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "novelty",
       "seed": 1,
-      "finalBest": 0.8280821654802306,
-      "gen0Best": 0.08579257320895572,
+      "finalBest": 0.3337165676745545,
+      "gen0Best": 0.11469291216532389,
       "evaluations": 340,
-      "wallMs": 15621
+      "wallMs": 24164
     },
     {
       "key": "energy-regenerative|ga|2|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "ga",
       "seed": 2,
-      "finalBest": 0.1161426426356444,
-      "gen0Best": 0.08704188946090806,
+      "finalBest": 0.11115711695353189,
+      "gen0Best": 0.08601276245117187,
       "evaluations": 340,
-      "wallMs": 16798
+      "wallMs": 31299
     },
     {
       "key": "energy-regenerative|nsga2|2|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "nsga2",
       "seed": 2,
-      "finalBest": 0.5683828730646137,
-      "gen0Best": 0.08704188946090806,
+      "finalBest": 0.11482261351725413,
+      "gen0Best": 0.08601276245117187,
       "evaluations": 320,
-      "wallMs": 17982
+      "wallMs": 19961
     },
     {
       "key": "energy-regenerative|novelty|3|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "novelty",
       "seed": 3,
-      "finalBest": 0.1432937289754884,
-      "gen0Best": 0.08564516606774315,
+      "finalBest": 0.788320462599866,
+      "gen0Best": 0.10188218917846678,
       "evaluations": 340,
-      "wallMs": 15032
+      "wallMs": 18210
     },
     {
       "key": "energy-regenerative|ga|4|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "ga",
       "seed": 4,
-      "finalBest": 0.6043486480030573,
-      "gen0Best": 0.08488410885938948,
+      "finalBest": 0.6199151856479637,
+      "gen0Best": 0.10975881884836672,
       "evaluations": 340,
-      "wallMs": 15565
+      "wallMs": 17786
     },
     {
       "key": "energy-regenerative|nsga2|4|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "nsga2",
       "seed": 4,
-      "finalBest": 0.11587300353779598,
-      "gen0Best": 0.08488410885938948,
+      "finalBest": 0.7081412569049216,
+      "gen0Best": 0.10975881884836672,
       "evaluations": 320,
-      "wallMs": 15696
+      "wallMs": 22778
     },
     {
       "key": "energy-regenerative|novelty|5|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "novelty",
       "seed": 5,
-      "finalBest": 0.14002075006761755,
-      "gen0Best": 0.08495783707594254,
+      "finalBest": 0.13365552176390103,
+      "gen0Best": 0.08571714875530455,
       "evaluations": 340,
-      "wallMs": 18878
+      "wallMs": 19615
     },
     {
       "key": "crate-lift|map-elites|1|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "map-elites",
       "seed": 1,
-      "finalBest": 0.9728398323059082,
-      "gen0Best": 0.24202002250027543,
+      "finalBest": 0.4377890979723156,
+      "gen0Best": 0.20240874860547875,
       "evaluations": 320,
-      "wallMs": 38471
+      "wallMs": 41087
     },
     {
       "key": "crate-lift|es|2|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "es",
       "seed": 2,
-      "finalBest": 0.624747988093983,
-      "gen0Best": 0.29123539387359665,
+      "finalBest": 0.48253158227665216,
+      "gen0Best": 0.2843269832029823,
       "evaluations": 320,
-      "wallMs": 18902
+      "wallMs": 26964
     },
     {
       "key": "crate-lift|random|2|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "random",
       "seed": 2,
-      "finalBest": 0.6298948545257963,
-      "gen0Best": 0.29123539387359665,
+      "finalBest": 0.3117700734080289,
+      "gen0Best": 0.2843269832029823,
       "evaluations": 320,
-      "wallMs": 22626
+      "wallMs": 29882
     },
     {
       "key": "crate-lift|map-elites|3|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "map-elites",
       "seed": 3,
-      "finalBest": 0.36242445961063086,
-      "gen0Best": 0.10753911930102408,
+      "finalBest": 0.2504511086918289,
+      "gen0Best": 0.14642663160199978,
       "evaluations": 320,
-      "wallMs": 31558
+      "wallMs": 44886
     },
     {
       "key": "crate-lift|es|4|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "es",
       "seed": 4,
-      "finalBest": 0.5290812683173735,
-      "gen0Best": 0.25,
+      "finalBest": 0.6252285582932219,
+      "gen0Best": 0.33235690820554514,
       "evaluations": 320,
-      "wallMs": 18465
+      "wallMs": 20951
     },
     {
       "key": "crate-lift|random|4|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "random",
       "seed": 4,
-      "finalBest": 0.3391228143826004,
-      "gen0Best": 0.25,
+      "finalBest": 0.47319704441870586,
+      "gen0Best": 0.33235690820554514,
       "evaluations": 320,
-      "wallMs": 23915
+      "wallMs": 27207
     },
     {
       "key": "crate-lift|map-elites|5|pop32|b320",
       "challenge": "crate-lift",
       "algorithm": "map-elites",
       "seed": 5,
-      "finalBest": 0.25733899459166826,
-      "gen0Best": 0.25708938459950714,
+      "finalBest": 0.2548389382463675,
+      "gen0Best": 0.1456099512099811,
       "evaluations": 320,
-      "wallMs": 25826
+      "wallMs": 44387
     },
     {
       "key": "handling-stack|es|1|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "es",
       "seed": 1,
-      "finalBest": 1,
-      "gen0Best": 0.17405031723248923,
+      "finalBest": 0.2355212797798828,
+      "gen0Best": 0.11846021525000588,
       "evaluations": 320,
-      "wallMs": 32877
+      "wallMs": 58320
     },
     {
       "key": "handling-stack|random|1|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "random",
       "seed": 1,
-      "finalBest": 0.24298292963087723,
-      "gen0Best": 0.17405031723248923,
+      "finalBest": 1,
+      "gen0Best": 0.11846021525000588,
       "evaluations": 320,
-      "wallMs": 37334
+      "wallMs": 51636
     },
     {
       "key": "handling-stack|map-elites|2|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "map-elites",
       "seed": 2,
-      "finalBest": 0.17050897762574135,
-      "gen0Best": 0.09912759545320123,
+      "finalBest": 0.13722630068383124,
+      "gen0Best": 0.08820371493693013,
       "evaluations": 320,
-      "wallMs": 36920
+      "wallMs": 63877
     },
     {
       "key": "handling-stack|es|3|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "es",
       "seed": 3,
-      "finalBest": 0.25925925925925924,
-      "gen0Best": 0.2177412386962541,
+      "finalBest": 0.23290067418309437,
+      "gen0Best": 0.217250994333072,
       "evaluations": 320,
-      "wallMs": 41040
+      "wallMs": 38457
     },
     {
       "key": "handling-stack|random|3|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "random",
       "seed": 3,
-      "finalBest": 1,
-      "gen0Best": 0.2177412386962541,
+      "finalBest": 0.21986378228852796,
+      "gen0Best": 0.217250994333072,
       "evaluations": 320,
-      "wallMs": 35841
+      "wallMs": 49373
     },
     {
       "key": "handling-stack|map-elites|4|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "map-elites",
       "seed": 4,
-      "finalBest": 0.24035354139943602,
-      "gen0Best": 0.1571315988229548,
+      "finalBest": 0.9783090245786796,
+      "gen0Best": 0.18278739058896787,
       "evaluations": 320,
-      "wallMs": 40690
+      "wallMs": 51191
     },
     {
       "key": "handling-stack|es|5|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "es",
       "seed": 5,
-      "finalBest": 0.537321025013078,
-      "gen0Best": 0.1628118051617153,
+      "finalBest": 0.2503806991651509,
+      "gen0Best": 0.1445892439855815,
       "evaluations": 320,
-      "wallMs": 52990
+      "wallMs": 56010
     },
     {
       "key": "handling-stack|random|5|pop32|b320",
       "challenge": "handling-stack",
       "algorithm": "random",
       "seed": 5,
-      "finalBest": 0.9777484634599125,
-      "gen0Best": 0.1628118051617153,
+      "finalBest": 0.8559136856369113,
+      "gen0Best": 0.1445892439855815,
       "evaluations": 320,
-      "wallMs": 37456
+      "wallMs": 59113
     },
     {
       "key": "energy-regenerative|map-elites|1|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "map-elites",
       "seed": 1,
-      "finalBest": 0.4733149170904065,
-      "gen0Best": 0.08579257320895572,
+      "finalBest": 0.6632632253975631,
+      "gen0Best": 0.11469291216532389,
       "evaluations": 320,
-      "wallMs": 16517
+      "wallMs": 27291
     },
     {
       "key": "energy-regenerative|es|2|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "es",
       "seed": 2,
-      "finalBest": 0.1351454517159194,
-      "gen0Best": 0.08704188946090806,
+      "finalBest": 0.48706402172036406,
+      "gen0Best": 0.08601276245117187,
       "evaluations": 320,
-      "wallMs": 15381
+      "wallMs": 25744
     },
     {
       "key": "energy-regenerative|random|2|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "random",
       "seed": 2,
-      "finalBest": 0.4612406032997517,
-      "gen0Best": 0.08704188946090806,
+      "finalBest": 0.11501351105372382,
+      "gen0Best": 0.08601276245117187,
       "evaluations": 320,
-      "wallMs": 11882
+      "wallMs": 19529
     },
     {
       "key": "energy-regenerative|map-elites|3|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "map-elites",
       "seed": 3,
-      "finalBest": 0.4635144316798252,
-      "gen0Best": 0.08564516606774315,
+      "finalBest": 0.12695314254760742,
+      "gen0Best": 0.10188218917846678,
       "evaluations": 320,
-      "wallMs": 14190
+      "wallMs": 19477
     },
     {
       "key": "energy-regenerative|es|4|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "es",
       "seed": 4,
-      "finalBest": 0.8626296652449522,
-      "gen0Best": 0.08488410885938948,
+      "finalBest": 0.8916221550589902,
+      "gen0Best": 0.10975881884836672,
       "evaluations": 320,
-      "wallMs": 11817
+      "wallMs": 23569
     },
     {
       "key": "energy-regenerative|random|4|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "random",
       "seed": 4,
-      "finalBest": 0.11499200032552084,
-      "gen0Best": 0.08488410885938948,
+      "finalBest": 0.1149189011891683,
+      "gen0Best": 0.10975881884836672,
       "evaluations": 320,
-      "wallMs": 12136
+      "wallMs": 18079
     },
     {
       "key": "energy-regenerative|map-elites|5|pop32|b320",
       "challenge": "energy-regenerative",
       "algorithm": "map-elites",
       "seed": 5,
-      "finalBest": 0.11921307898785927,
-      "gen0Best": 0.08495783707594254,
+      "finalBest": 0.11369825041023321,
+      "gen0Best": 0.08571714875530455,
       "evaluations": 320,
-      "wallMs": 16593
+      "wallMs": 24804
     }
   ]
 }

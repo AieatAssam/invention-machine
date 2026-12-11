@@ -258,8 +258,12 @@ async function main(): Promise<void> {
   if (!a.has('analyze-only')) {
     const done = new Set(readRuns(jsonl).map((r) => r.key));
     const pending: { challenge: string; algorithm: AlgorithmId; seed: number }[] = [];
+    const shard = a.get('shard', '0/1') as string; // k/n: run every n-th pending cell (parallel processes append to one JSONL)
+    const [sk, sn] = shard.split('/').map(Number);
+    let idx = 0;
     for (const challenge of challenges) for (const seed of seeds) for (const algorithm of ['ga', 'random'] as const) {
-      if (!done.has(runKey({ challenge, algorithm, seed, pop, budget }))) pending.push({ challenge, algorithm, seed });
+      const mine = idx++ % sn === sk;
+      if (mine && !done.has(runKey({ challenge, algorithm, seed, pop, budget }))) pending.push({ challenge, algorithm, seed });
     }
     console.log(`${pending.length} runs pending for ${challenges.join(',')} (budget ${budget}, pop ${pop}) → ${jsonl}`);
     let i = 0;
