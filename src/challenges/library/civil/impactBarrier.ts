@@ -108,6 +108,6 @@ export const civilImpactBarrier = define({
     baselineFitness: 0.281,
     targetFitness: 0.87,
     notes:
-      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10), with the peak-impact-force term: 0.281 -> 0.786 (vase and instruments survive, barrier anchored, boulder stopped at x = 0.95 m; 24.7 kg, so the 15 kg success limit is not met). Hand-built reference (references.test.ts): a 1.0 m post and 1.2 m rail welded together on anchor C, with a 0.4 x 0.4 m ram (7.2 kg, face friction 0.05) sliding on a prismatic joint (k = 200 N/m, c = 900 N s/m, 0.9 m stroke). The boulder stops at x = -0.2 to -0.3 m on all 5 variations (fitness 0.92-0.97, barrier 7.15 kg, shift 0.05 m). The rail starts behind the ram face: a rail reaching the boulder side is a rigid stop that breaks the instruments.'
+      'challenge-lab 20 gens x 32 (seed 1, 2026-12-10), with the peak-impact-force term: 0.281 -> 0.786 (vase and instruments survive, barrier anchored, boulder stopped at x = 0.95 m; 24.7 kg, so the 15 kg success limit is not met). Hand-built reference (references.test.ts): a 1.0 m post and 1.2 m rail welded together on anchor C, with a 0.7 x 0.3 m ram (0.4 x 0.4 m until the 2026-12-11 contact tightening, when the boulder began striking the rail end; face friction 0.05) sliding on a prismatic joint (k = 200 N/m, c = 900 N s/m, 0.9 m stroke). The boulder stops at about x = -0.3 m on all 5 variations (fitness >= 0.96, shift 0.08 m). The rail starts behind the ram face: a rail reaching the boulder side is a rigid stop that breaks the instruments.'
   },
 });

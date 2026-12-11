@@ -53,8 +53,12 @@ function run(spec: ChallengeSpec, g: Genome) {
  * Two-pin escapement. A portal frame (beam welded to the overhead mount, strut welded to the lower gate mount) carries
  * two vertical pins on position-servo sliders above the track: B at x = 3.34 m (the stop) and A one ball diameter
  * upstream. B down / A up lets the next ball roll against B; A down (into the gap behind it) / B up releases exactly
- * that ball. The open-loop schedule lets ball 1 run straight through, holds the bunch behind it and releases one ball
- * per 1.5 s beat so each reaches the pit on its takt (the run-down from B takes ≈ 1.3 s).
+ * that ball (A may also simply come down on top of the next ball and pin it). The open-loop schedule holds B closed from
+ * the start, catches the first bunch, and releases one ball per 1.5 s beat so each reaches the pit on its takt (the
+ * run-down from rest at B takes ≈ 1.4 s). Re-timed for the stiffer contact model (PHYSICS.md §9), where the balls
+ * roll down faster and the old schedule let ball 1 in 0.6 s early; the edge times came from a seeded local search on
+ * the nominal run. Open-loop and sensitive: in the final search round (300 ±0.02 s jitters) 80 stayed solved and 41 kept
+ * fitness > 0.8, and the timing variations are not solved.
  */
 function spacingRef(): Genome {
   const XB = 3.34, PW = 0.04, XA = XB - PW - 0.165;
@@ -78,8 +82,10 @@ function spacingRef(): Genome {
     slider('sB', 'pinB', XB, 'cB'),
   ], [
     // −1 = pin up (open), +1 = pin down (closed)
-    { id: 'cB', kind: 'sequence', loop: false, steps: flips([3.22, 4.25, 5.0, 5.75, 6.5, 7.5, 8.25, 8.65, 9.4, 10.5], -1) },
-    { id: 'cA', kind: 'sequence', loop: false, steps: flips([4.15, 5.0, 5.7, 6.5, 7.45, 8.25], -1) },
+    // B: closed from the start; opens briefly for each release and stays open after the sixth.
+    { id: 'cB', kind: 'sequence', loop: false, steps: flips([3.179, 3.449, 3.887, 4.456, 5.664, 6.564, 7.42, 8.019, 8.615, 9.279, 9.884], 1) },
+    // A: drops onto the second ball of the first bunch, then opens each time B has closed to load the next ball.
+    { id: 'cA', kind: 'sequence', loop: false, steps: flips([2.966, 3.449, 4.254, 4.456, 5.409, 6.564, 7.359, 8.019, 8.71, 9.279], -1) },
   ]);
 }
 
@@ -95,19 +101,25 @@ function polygon(id: string, pts: { x: number; y: number }[], extra: Partial<Par
 }
 
 /**
- * Slide and pusher. A triangular wedge (a 45° slide from ledge height down to the floor) is built 1.5 m above its
- * final place and simply drops beside the ledge (a slack rope to a post on the tower keeps the machine connected; it
- * is not tied to a ground mount directly, because a part jointed to a ground mount does not collide with terrain).
- * A run-out flap hinged on the slide face falls outward onto the floor, turning the 45° slide into a 24° run-out.
- * A slider on the gantry carries a gravity-hinged leg that drops behind the parcel and pushes it slowly over the
- * edge; the parcel slides down, off the flap onto the pad and stops intact. (Sensitive: the 6 N·s crack limit leaves
- * little margin; nearby frictions / hinge heights tumble the parcel and crack it.)
+ * Slide and pusher. A wedge (a 45° slide from ledge height down to a knee 0.4 m above the floor, then a steeper back
+ * face to the floor) is built 1.5 m above its final place and simply drops beside the ledge (a slack rope to a post on
+ * the tower keeps the machine connected; it is not tied to a ground mount directly, because a part jointed to a ground
+ * mount does not collide with terrain). A run-out flap hinged at the knee falls outward onto the floor and continues
+ * the slide as a gentler run-out. A slider on the gantry carries a gravity-hinged leg that drops behind the parcel and
+ * pushes it slowly over the edge; the parcel slides down, off the flap onto the pad and stops intact.
+ * Reworked for the stiffer contact model (PHYSICS.md §9): the flap's top face used to stand 16 mm proud of the slide
+ * (hinge 4 mm under the face, 40 mm plate), a lip the sliding parcel squashed through under the old contacts and now
+ * strikes (a 6 N·s crack), and with the old wedge friction 1.2 the parcel tended to stick and tumble down the slope.
+ * The flap hinge now sits 30 mm under the face so the flap lies flush, and the wedge friction is 0.8. Measured: all
+ * five runs (nominal + 4 variations) solved. Still sensitive: of 48 nearby settings tried (slide 41–45°, wedge
+ * friction 0.7–1.0, flap friction 0.5–0.7, hinge 24–30 mm under the face) 3 solve all five runs, 23 solve four.
  */
 function cornerRef(): Genome {
-  const DY = 1.5, WL = 2.03, WX = 3.2, WH = 1.18, slope = WH / (WX - WL), HH = 0.4, LF = 0.8, FT = 0.04, LL = 0.25;
-  const wedge = polygon('wedge', [{ x: WL, y: DY }, { x: WX, y: DY }, { x: WL, y: DY + WH }], { friction: 1.2, restitution: 0 });
-  const n = { x: Math.sin(Math.atan(slope)), y: Math.cos(Math.atan(slope)) };
-  const hinge = { x: WL + (WH - HH) / slope - 0.004 * n.x, y: DY + HH - 0.004 * n.y };
+  const DY = 1.5, WL = 2.03, WX = 3.2, WH = 1.18, PHI = 0.78, HH = 0.4, HO = 0.03, LF = 0.8, FT = 0.04, LL = 0.25;
+  const knee = { x: WL + (WH - HH) / Math.tan(PHI), y: DY + HH };
+  const wedge = polygon('wedge', [{ x: WL, y: DY }, { x: WX, y: DY }, knee, { x: WL, y: DY + WH }], { friction: 0.8, restitution: 0 });
+  const n = { x: Math.sin(PHI), y: Math.cos(PHI) };
+  const hinge = { x: knee.x - HO * n.x, y: knee.y - HO * n.y };
   const fa = Math.PI / 2 - 0.15;
   const ropeEnd = { x: WL + 0.06, y: DY + 1.05 };
   return machine(corner, 'corner-ref', [
@@ -173,23 +185,29 @@ function elevatorRef(driven = true): Genome {
 
 /**
  * Reciprocating pusher. A low plate on a position-servo slider on the mount passes under the magazine's left wall;
- * retracted, its face is clear of the stack (x 0.85 m), extended 0.4 m it shoves the bottom part out through the
- * slot and off the table edge. A looping 0.8 s retract / 0.7 s extend schedule feeds one part per 1.5 s takt.
+ * retracted, its face is clear of the stack (x 0.85 m), extended 0.384 m it shoves the bottom part out through the
+ * slot and off the table edge. A looping 0.852 s retract / 0.648 s extend schedule feeds one part per 1.5 s takt.
+ * Re-tuned 2026-12-11 after the contact tightening (before: 0.28 x 0.12 m plate, friction 0.3, 0.4 m stroke at 1 m/s,
+ * 0.8 / 0.7 s): with stiffer contacts the next part, landing on the extended pusher, was dragged back under the
+ * left wall's lower edge and hung there (nominal 5 fed / 3 on takt, variation 3 only 1 fed, measured). The new plate,
+ * stroke and timing come from a seeded random search over plate size, friction, stroke, speed and timing that
+ * required all five runs (nominal + 4 variations) to succeed. The stack dynamics stay sensitive: of 12 random ±4 %
+ * perturbations of those six numbers, 8 still solve all five runs and the rest solve 3-4 of 5 (measured).
  */
 function feederRef(driven = true): Genome {
-  const W = 0.28, H = 0.12, px = 0.85 - W / 2, py = 0.01 + H / 2;
+  const W = 0.282, H = 0.101, px = 0.85 - W / 2, py = 0.01 + H / 2;
   return machine(feeder, driven ? 'feeder-ref' : 'feeder-naive', [
-    { id: 'pusher', kind: 'plate', ...MAT, friction: 0.3, restitution: 0, x: px, y: py, angle: 0, width: W, height: H },
+    { id: 'pusher', kind: 'plate', ...MAT, friction: 0.368, restitution: 0, x: px, y: py, angle: 0, width: W, height: H },
   ], [
     { id: 'slide', kind: 'prismatic', a: { mount: 'pusher' }, b: { part: 'pusher' }, anchorA: { x: 0, y: 0 }, anchorB: { x: 0.75 - px, y: 0.07 - py },
-      axis: { x: 1, y: 0 }, limits: [0, 0.4], ...(driven ? { motor: { mode: 'position' as const, maxTorque: 150, maxSpeed: 1, controller: 'stroke' } } : {}) },
-  ], driven ? [{ id: 'stroke', kind: 'sequence', loop: true, steps: [{ duration: 0.8, value: -1 }, { duration: 0.7, value: 1 }] }] : []);
+      axis: { x: 1, y: 0 }, limits: [0, 0.384], ...(driven ? { motor: { mode: 'position' as const, maxTorque: 150, maxSpeed: 0.944, controller: 'stroke' } } : {}) },
+  ], driven ? [{ id: 'stroke', kind: 'sequence', loop: true, steps: [{ duration: 0.852, value: -1 }, { duration: 0.648, value: 1 }] }] : []);
 }
 
 /** One long push: the stroke is right but there is no rhythm, so parts after the first are not fed on takt. */
 function feederOneShot(): Genome {
   const g = feederRef();
-  return { ...g, id: 'feeder-one-shot', controllers: [{ id: 'stroke', kind: 'sequence', loop: false, steps: [{ duration: 0.8, value: -1 }, { duration: 30, value: 1 }] }] };
+  return { ...g, id: 'feeder-one-shot', controllers: [{ id: 'stroke', kind: 'sequence', loop: false, steps: [{ duration: 0.852, value: -1 }, { duration: 30, value: 1 }] }] };
 }
 
 type V = { x: number; y: number };
@@ -218,13 +236,18 @@ function counterRef(level = true): Genome {
 }
 
 /**
- * Pusher and stop. A 0.45 m tall plate on a slow (0.2 m/s) position-servo slider from the bench mount pushes the peg
- * upright along the bench; a stop wall hung from the overhead pivot stands just past the socket (left face at
- * x 3.12 m). When the peg's foot trips on the chamfer it leans on the stop instead of falling across the hole, and
- * drops in shank first. With `stop = false` the peg falls over at the hole.
+ * Pusher and stop. A low (0.1 m tall) plate on a slow (0.5 m/s) position-servo slider from the bench mount pushes the
+ * peg upright along the bench by its foot; a stop wall hung from the overhead pivot stands just past the socket (left
+ * face at x 3.12 m). When the peg's foot trips on the chamfer it leans on the stop instead of falling across the hole,
+ * and drops in shank first. With `stop = false` the peg falls over at the hole.
+ * Reworked for the stiffer contact model (PHYSICS.md §9): the old 0.45 m pusher at 0.2 m/s pushed high, tipping the
+ * peg onto its leading foot corner, which then caught on the flush bench / socket-fixture seam at x 2.5 m and stopped
+ * dead (the softer contacts let the corner sink and slide through). Pushing at the foot keeps the peg flat on its base
+ * across the seam. Measured: pusher heights 0.05–0.2 m at 0.5 m/s, and 0.05–0.1 m at 0.2 m/s, seat the peg in all
+ * five runs; 0.45 m fails at every speed tried.
  */
 function assembleRef(stop = true): Genome {
-  const W = 0.24, H = 0.45, px = 1.7 - W / 2, py = 0.015 + H / 2, SX = 3.14, SB = 0.1;
+  const W = 0.24, H = 0.1, px = 1.7 - W / 2, py = 0.015 + H / 2, SX = 3.14, SB = 0.1;
   const arm = beam('arm', { x: 2.28, y: 1.1 }, { x: SX + 0.02, y: 1.1 });
   const wall: PartGene = { id: 'stop', kind: 'plate', ...MAT, friction: 0.2, restitution: 0, x: SX, y: (SB + 1.12) / 2, angle: 0, width: 0.04, height: 1.12 - SB };
   return machine(assemble, stop ? 'peg-ref' : 'peg-no-stop', [
@@ -232,7 +255,7 @@ function assembleRef(stop = true): Genome {
     ...(stop ? [arm, wall] : []),
   ], [
     { id: 'slide', kind: 'prismatic', a: { mount: 'pusher' }, b: { part: 'pusher' }, anchorA: { x: 0, y: 0 }, anchorB: { x: 1.62 - px, y: 0.06 - py },
-      axis: { x: 1, y: 0 }, limits: [0, 1.28], motor: { mode: 'position', maxTorque: 80, maxSpeed: 0.2, controller: 'push' } },
+      axis: { x: 1, y: 0 }, limits: [0, 1.28], motor: { mode: 'position', maxTorque: 80, maxSpeed: 0.5, controller: 'push' } },
     ...(stop ? [weldToMount('fix-arm', 'overhead', { x: 2.3, y: 1.1 }, arm), weldAt('fix-stop', arm, wall, { x: SX, y: 1.1 })] : []),
   ], [{ id: 'push', kind: 'sequence', loop: false, steps: [{ duration: 0.2, value: -1 }, { duration: 30, value: 1 }] }]);
 }

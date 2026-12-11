@@ -108,6 +108,6 @@ export const corner: ChallengeSpec = {
     targetFitness: 0.124,
     notes:
       'Lab (nominal, 10 gens x 24): delivery is zeroed if the parcel cracks, so champions are slow pushers/levers that nudge the parcel off the ledge rather than flinging it; resting on the pad was not reached in short runs. ' +
-      'Hand-built reference (automation/reference.test.ts, fitness 0.99): a 45° wedge slide dropped beside the ledge with a hinged run-out flap, plus a slow gantry pusher. The 6 N·s limit leaves little margin: neighbouring frictions / hinge heights make the parcel tumble and crack.',
+      'Hand-built reference (automation/reference.test.ts, fitness 0.99): a 45° wedge slide dropped beside the ledge with a hinged run-out flap, plus a slow gantry pusher. The 6 N·s limit leaves little margin: neighbouring frictions / hinge heights make the parcel tumble and crack. Reworked after the contact tightening (PHYSICS.md §9): the flap now lies flush with the slide (it used to stand 16 mm proud, a lip the parcel squashed through under the old softer contacts) and the wedge friction is 0.8; all five variations solved (0.94-1.0).',
   },
 };

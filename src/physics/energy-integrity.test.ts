@@ -283,12 +283,12 @@ describe('D7 / D11: power and energy measured at the actuators; caps hold', () =
     expect(over / steps).toBeLessThan(0.005);
     expect(worstE).toBeLessThanOrEqual(1.02);
   });
-  it('geared vehicles that have landed: every step within 15 % of maxPower; large overshoot needs a landing at actuation onset', () => {
+  it('geared vehicles: every step within 15 % of maxPower, settled or landing at actuation onset', () => {
     // The vehicles above start 0.05–0.3 m above the floor and fall for ≈ 0.25 s, i.e. past the 0.2 s settle phase: the
     // wheels land while the motors start. The landing friction impulse spins a wheel within that step, which no
-    // pre-step prediction sees, and the measured step power τ·Δq/dt can then reach ≈ 2.2 × maxPower on that one step
-    // (3.4 × with the old fixed 0.02 m speculative-contact distance). Settled for 1 s, the same 30 machines never
-    // exceed 1.15 × on any step.
+    // pre-step prediction sees. Measured worst step power / maxPower in this set: settled 1 s 1.12, landing 1.10
+    // (re-measured 2026-12-11 with 90 Hz contacts and 1680 Hz substeps; before: settled < 1.15, landing ≈ 2.2, and
+    // 3.4 with the old fixed 0.02 m speculative-contact distance).
     const settledWorst = (settle: number) => {
       const rng = new Rng(12);
       let worst = 0, valid = 0;
@@ -309,7 +309,6 @@ describe('D7 / D11: power and energy measured at the actuators; caps hold', () =
     expect(settled.valid).toBe(30);
     expect(settled.worst).toBeLessThan(1.15);
     const landing = settledWorst(0.2);
-    expect(landing.worst).toBeGreaterThan(1.15); // the documented contact-onset limitation (not hidden by the test)
-    expect(landing.worst).toBeLessThan(2.5);
+    expect(landing.worst).toBeLessThan(1.15);
   });
 });

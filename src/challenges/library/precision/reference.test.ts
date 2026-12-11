@@ -57,9 +57,15 @@ const stageRef = machine(stage, 'stage-ref', [
     axis: { x: 0, y: -1 }, limits: [0, 0.858], motor: { mode: 'position', maxTorque: 120, maxSpeed: 0.5, controller: 'go' } },
 ], [{ id: 'go', kind: 'constant', value: 1 }]);
 
-/** Gravity-loaded idler: one free 0.52 m wheel dropped into the valley between the rims (the settle phase is not scored). */
+/**
+ * Gravity-loaded idler: one free 0.52 m wheel dropped into the valley between the rims (the settle phase is not scored).
+ * It is built 5 cm right of the centre line so it meets rim B a moment before rim A and rolls into the valley. Dropped
+ * dead centre (the pre-2026-12-11 reference) it lands on both rims at once and, with the tightened contacts, rebounds
+ * about 2 cm and is still airborne when scoring starts: the landing kicks A and B in opposite directions and leaves a
+ * 0.2 rad phase offset (RMS 0.18, measured). Offsets of ±0.03-0.1 m all solve it (RMS ≤ 0.035 over the variations).
+ */
 const syncRef = machine(sync, 'sync-ref', [
-  { id: 'idler', kind: 'wheel', density: 20, friction: 1, restitution: 0.02, layer: 0, x: 0.8, y: 1.76, angle: 0, radius: 0.52 },
+  { id: 'idler', kind: 'wheel', density: 20, friction: 1, restitution: 0.02, layer: 0, x: 0.85, y: 1.76, angle: 0, radius: 0.52 },
 ], [], []);
 
 /** Position-servo lever (1 m) under the vane; a three-step sequence sets the lever angle for each setpoint (calibrated). */

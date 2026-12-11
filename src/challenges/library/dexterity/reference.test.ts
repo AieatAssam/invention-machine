@@ -88,12 +88,14 @@ function latchPusher(): Genome {
 }
 
 /**
- * Friction-drive crank turner for dexterity-turn-handle: a motor-driven wheel (radius 0.308 m, 8 mm overlap) pinned to
+ * Friction-drive crank turner for dexterity-turn-handle: a motor-driven wheel (radius 0.304 m, built with 4 mm of
+ * interference: the press fit that gives the drive its normal force; 8 mm before parts were limited to 5 mm of build
+ * overlap on 2026-12-11) pinned to
  * the wall mount 0.8 m left of the drum axle rolls on the 0.5 m drum. Build frame = world − spawn (-0.1, 0.8); the
  * wheel is at world (0.05, 0.66) → build (0.15, -0.14).
  */
 function crankWheel(speed: number): Genome {
-  const wheel: PartGene = { id: 'wheel', kind: 'wheel', x: 0.15, y: -0.14, angle: 0, radius: 0.308, density: 40, friction: 0.9, restitution: 0, layer: 0 } as PartGene;
+  const wheel: PartGene = { id: 'wheel', kind: 'wheel', x: 0.15, y: -0.14, angle: 0, radius: 0.304, density: 40, friction: 0.9, restitution: 0, layer: 0 } as PartGene;
   const drive = {
     id: 'drive', kind: 'revolute', a: { mount: 'base' }, b: { part: 'wheel' }, anchorA: { x: 0, y: 0 }, anchorB: { x: 0, y: 0 },
     motor: { mode: 'velocity', maxTorque: 150, maxSpeed: 6, controller: 'c' },

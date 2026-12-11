@@ -1,6 +1,6 @@
 /**
  * Reference solutions for the seed challenges, proving each brief is solvable under the real physics stack:
- *  - gap-bridge: a hand-built pinned king-post truss (including the 30 kg weight target); a heavier copy misses it;
+ *  - gap-bridge: a hand-built pinned king-post truss with diagonals (inside the 30 kg weight target); a heavier copy misses it;
  *  - crate-lift: a counterbalanced jib on the crane-mast pivot slung from the crate's lifting eye; the same jib without
  *    its counterweight stalls (the default level's 200 N·m motor limit is below the bare arm's ≈ 210 N·m need).
  */
@@ -12,14 +12,23 @@ import { realRuntimeDeps } from '../../runtime/deps.real';
 import { beam, genome, pin, plate, weld } from '../library/transmission/refkit';
 import { bridge, crateLift } from './index';
 
-/** Two 3.48 m deck plates pinned at the deck anchors and to each other, each propped by a strut from a low anchor. */
+/**
+ * Two 3.48 m deck plates pinned at the deck anchors and to each other, each propped by a 6 cm strut from a low anchor to
+ * mid-span and by a 4 cm diagonal from the same anchor to the outer third of its plate (x = 1.2 / 5.8 m).
+ * Reworked 2026-12-11 after the contact tightening: the earlier truss had no diagonals and 8 cm struts (same 26 kg). It
+ * took the 150 kg block's landing at up to 21.0 kN in one pin (variation 2), over the 20 kN limit, because the block no
+ * longer sinks ~1.5 cm into the deck and the impact arrives in a single step. The diagonals give the landing load a
+ * second path to the ground: 9.5-15.6 kN over the five runs (nominal + 4 variations), measured.
+ */
 function kingPost(density: number): Genome {
   const x = (wx: number) => wx - 3.5; // spawn (3.5, 0)
   const L = Math.hypot(3.25, 1.9), ang = Math.atan2(1.9, 3.25);
+  const dX = 1.2 - 0.15, dL = Math.hypot(dX, 1.9), dAng = Math.atan2(1.9, dX); // diagonal from a low anchor to x = 1.2 (5.8)
   const m = { density, friction: 0.8, restitution: 0 };
   return genome([
     plate('A', x(1.76), -0.05, 3.48, 0.1, m), plate('B', x(5.24), -0.05, 3.48, 0.1, { ...m, layer: 1 }),
-    beam('sL', x(1.775), -1.05, L, 0.08, { ...m, angle: ang, layer: 2 }), beam('sR', x(5.225), -1.05, L, 0.08, { ...m, angle: Math.PI - ang, layer: 3 }),
+    beam('sL', x(1.775), -1.05, L, 0.06, { ...m, angle: ang, layer: 2 }), beam('sR', x(5.225), -1.05, L, 0.06, { ...m, angle: Math.PI - ang, layer: 3 }),
+    beam('dL', x((0.15 + 1.2) / 2), -1.05, dL, 0.04, { ...m, angle: dAng, layer: 3 }), beam('dR', x((6.85 + 5.8) / 2), -1.05, dL, 0.04, { ...m, angle: Math.PI - dAng, layer: 2 }),
   ], [
     pin('jA', 'mount:left-top', 'A', { x: 0, y: 0 }, { x: -1.74, y: 0.05 }),
     pin('jB', 'mount:right-top', 'B', { x: 0, y: 0 }, { x: 1.74, y: 0.05 }),
@@ -28,6 +37,10 @@ function kingPost(density: number): Genome {
     pin('jsLA', 'sL', 'A', { x: L / 2, y: 0 }, { x: 1.64, y: -0.05 }),
     pin('jsR', 'mount:right-low', 'sR', { x: 0, y: 0 }, { x: -L / 2, y: 0 }),
     pin('jsRB', 'sR', 'B', { x: L / 2, y: 0 }, { x: -1.64, y: -0.05 }),
+    pin('jdL', 'mount:left-low', 'dL', { x: 0, y: 0 }, { x: -dL / 2, y: 0 }),
+    pin('jdLA', 'dL', 'A', { x: dL / 2, y: 0 }, { x: 1.2 - 1.76, y: -0.05 }),
+    pin('jdR', 'mount:right-low', 'dR', { x: 0, y: 0 }, { x: -dL / 2, y: 0 }),
+    pin('jdRB', 'dR', 'B', { x: dL / 2, y: 0 }, { x: 5.8 - 5.24, y: -0.05 }),
   ]);
 }
 

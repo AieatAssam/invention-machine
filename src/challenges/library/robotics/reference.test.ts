@@ -124,17 +124,23 @@ const HOPPER_PARAMS: PumpHopperParams = {
   mt: 146.474, ms: 5.827, wave: 'sine', f: 2.327, ph: 0, off: 0, amp: 1, th: -0.781,
 };
 
-/** Parameters of the walking biped (hand-tuned by a gait search on the real simulation; see the walker test). */
+/**
+ * Parameters of the walking biped (hand-tuned by a gait search on the real simulation; see the walker test). Re-tuned
+ * 2026-12-11 after the contact tightening, when the previous gait managed only 4.5 m: a seeded random search (±20 %
+ * steps on hipX, the hip amplitude, frequency, knee phase, joint limits and foot width) from the old parameters. This
+ * gait walks 13.9 m nominal and meets the tall level, measured. Like any open-loop gait it is sensitive: 9 of 16 random
+ * ±3 % perturbations of those parameters still pass both checks (measured).
+ */
 const WALKER_PARAMS = {
-  lu: 0.5, ll: 0.25, hipY: 0.86, bodyW: 1, bodyH: 0.1, bodyY: 0.91, hipX: 0.40763575926717865,
-  hipAmp: 0.997567953226959, kneeAmp: 1, f: 1.2010812067661942, kneePhase: -1.7639698224508675,
-  hipLo: -0.5268768722843654, hipHi: 0.1570801353431588, kneeLo: -0.28403814706835534, kneeHi: 0.41217533580188936,
-  footW: 0.6683457664338988, hipT: 80, kneeT: 60, dens: 60, lensDens: 40,
+  lu: 0.5, ll: 0.25, hipY: 0.86, bodyW: 1, bodyH: 0.1, bodyY: 0.91, hipX: 0.42189033729137765,
+  hipAmp: 1, kneeAmp: 1, f: 1.2390432112929406, kneePhase: -1.6809729485557403,
+  hipLo: -0.5277647992328869, hipHi: 0.14676065972718472, kneeLo: -0.23886310254777227, kneeHi: 0.4174289824046344,
+  footW: 0.6957849223547985, hipT: 80, kneeT: 60, dens: 60, lensDens: 40,
 };
 
 /**
- * Planar biped: a 1 m, 10 cm torso (heaviest body) carrying two identical legs at x = ±0.41 m. Each leg is a 50 cm thigh and
- * a 25 cm shin with a 67 cm foot plate. Each leg has a hip and a knee servo (position mode, sine oscillators at the same
+ * Planar biped: a 1 m, 10 cm torso (heaviest body) carrying two identical legs at x = ±0.42 m. Each leg is a 50 cm thigh and
+ * a 25 cm shin with a 70 cm foot plate. Each leg has a hip and a knee servo (position mode, sine oscillators at the same
  * frequency, the left leg half a cycle ahead). Legs sit on different collision layers, so they pass through each other and the torso.
  */
 function walkerBiped(p: typeof WALKER_PARAMS): Genome {

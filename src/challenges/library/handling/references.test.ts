@@ -40,8 +40,12 @@ function swingArm(spec: ChallengeSpec, mount: string, P: Pt, T: Pt, rope: number
 /** Pedestal arm on the box's lifting eye: swings the box over the pedestal and lowers it into the tray. */
 const pickPlaceArm = (): Genome => swingArm(pickPlace, 'base', { x: 0, y: 0.63 }, { x: 1.15, y: 1.1 }, 0.34, -1.15, 300);
 
-/** Pillar arm on block 2's eye: swings it over the pillar onto block 1. */
-const stackArm = (): Genome => swingArm(stack, 'pillar-top', { x: 0, y: 0.83 }, { x: 0.9, y: 0.8 }, 0.52, -0.85, 250);
+/**
+ * Pillar arm on block 2's eye: swings it over the pillar onto block 1. The arm starts level (tip at y 0.83, rope 0.55 m),
+ * resting flush on the pillar top. (Until 2026-12-11 the tip was at y 0.8 with a 0.52 m rope, which tilted the arm 5 mm
+ * into the pillar's top edge; the build-overlap rule now rejects anything 5 mm or more inside the scenery.)
+ */
+const stackArm = (): Genome => swingArm(stack, 'pillar-top', { x: 0, y: 0.83 }, { x: 0.9, y: 0.83 }, 0.55, -0.85, 250);
 
 /**
  * Vertical hoist: a carriage on a prismatic slider on the pillar mount carries a boom pinned to BOTH lifting lugs, so
@@ -73,14 +77,16 @@ function puller(): Genome {
  * Passive weigh gate: a light plate pivoted at the chute end, continuing the chute across the gap. A torsional spring
  * (k = 10 N·m/rad) pre-loaded 1.3 rad past its stop (limit 0) holds it shut with about 13 N·m, minus the plate's own
  * weight: a light parcel never opens it, a heavy one does once it is ~0.3 m out. With `rigid`, the same plate is
- * welded shut instead (a mass-blind bridge).
+ * welded shut instead (a mass-blind bridge). Hinge damping is 2 N·m·s/rad (1 until 2026-12-11: with the tightened
+ * contacts the faster-snapping gate flung a heavy parcel onto the top of the heavy bin's far wall in variation 3,
+ * measured; damping 1.5-2.5, k 9-11 and pre-load 1.2-1.4 all sort every variation).
  */
 function weighGate(rigid = false): Genome {
   const ang = (-20 * Math.PI) / 180, L = 0.97, P = { x: 0, y: 1.475 };
   const c = local(sortMass, { x: P.x + (Math.cos(ang) * L) / 2, y: P.y + (Math.sin(ang) * L) / 2 });
   const hinge: JointGene = rigid
     ? weld('hinge', 'mount:chute-end', 'gate', { x: 0, y: 0 }, { x: -L / 2, y: 0 })
-    : pin('hinge', 'mount:chute-end', 'gate', { x: 0, y: 0 }, { x: -L / 2, y: 0 }, { limits: [-1.3, 0], stiffness: 10, damping: 1, restAngle: 1.3 });
+    : pin('hinge', 'mount:chute-end', 'gate', { x: 0, y: 0 }, { x: -L / 2, y: 0 }, { limits: [-1.3, 0], stiffness: 10, damping: 2, restAngle: 1.3 });
   return genome([beam('gate', c.x, c.y, L, 0.04, { angle: ang, density: 20, friction: 0.3 })], [hinge]);
 }
 
@@ -111,21 +117,29 @@ function bridgeAndRam(withBridge = true): Genome {
 }
 
 /**
- * Pusher cart: a 1 m chassis on two driven 0.18 m wheels with a tall front bumper. It drives down the near ramp,
- * shoves the sack across the pit floor and up the far ramp onto the rim for 7 s, then backs off for 1.5 s.
+ * Pusher cart: a 1 m chassis on two driven 0.18 m wheels with a 0.36 m front bumper raked forward 0.2 rad (its foot
+ * trails, its top leads). It drives down the near ramp, shoves the sack across the pit floor and up the far ramp onto
+ * the rim for 7 s, then backs off for 1.5 s. (Until 2026-12-11 the bumper was 0.44 m tall and upright: the nose-down
+ * cart then pushed the sack's front corner into the foot of the far ramp, where, with the tightened contacts, it jams
+ * at x = 0.77 on the nominal run, measured. Rakes of -0.1 to -0.35 rad with this bumper solve every variation.)
  */
 function pusherCart(seconds = 7): Genome {
   const R = 0.18, W = 1.0, cx = -2.2;
-  const ch = local(pitExtract, { x: cx, y: R + 0.12 }), bump = local(pitExtract, { x: cx + W / 2 + 0.03, y: 0.28 });
+  const rake = -0.2, bH = 0.36, bA = { x: -0.03, y: 0.06 }; // bumper anchor (its own frame) welded to the chassis nose
+  const nose = { x: cx + W / 2, y: R + 0.12 };
+  const ch = local(pitExtract, { x: cx, y: R + 0.12 });
+  const bump = local(pitExtract, {
+    x: nose.x - (Math.cos(rake) * bA.x - Math.sin(rake) * bA.y), y: nose.y - (Math.sin(rake) * bA.x + Math.cos(rake) * bA.y),
+  });
   const wl = local(pitExtract, { x: cx - W / 2 + R, y: R + 0.005 }), wr = local(pitExtract, { x: cx + W / 2 - R, y: R + 0.005 });
   const drive = { motor: { mode: 'velocity', maxTorque: 250, maxSpeed: 8, controller: 'drive' } };
   return genome([
     plate('chassis', ch.x, ch.y, W, 0.2, { density: 120, layer: 1 }),
-    plate('bumper', bump.x, bump.y, 0.06, 0.44, { density: 60, friction: 0.3, layer: 1 }),
+    plate('bumper', bump.x, bump.y, 0.06, bH, { angle: rake, density: 60, friction: 0.3, layer: 1 }),
     wheel('wl', wl.x, wl.y, R, { density: 100, friction: 2 }),
     wheel('wr', wr.x, wr.y, R, { density: 100, friction: 2 }),
   ], [
-    weld('chassis-bumper', 'chassis', 'bumper', { x: W / 2, y: 0 }, { x: -0.03, y: 0.02 }),
+    weld('chassis-bumper', 'chassis', 'bumper', { x: W / 2, y: 0 }, bA),
     pin('axle-l', 'chassis', 'wl', { x: -W / 2 + R, y: -0.115 }, { x: 0, y: 0 }, drive),
     pin('axle-r', 'chassis', 'wr', { x: W / 2 - R, y: -0.115 }, { x: 0, y: 0 }, drive),
   ], { controllers: [{ id: 'drive', kind: 'sequence', loop: false, steps: [{ duration: seconds, value: -0.5 }, { duration: 1.5, value: 0.4 }, { duration: 30, value: 0 }] }] });

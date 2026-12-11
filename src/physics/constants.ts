@@ -1,14 +1,25 @@
 /** Tunables of the physics module. Documented in PHYSICS_INFO (info.ts). */
 
-/** Rapier solver iterations per step (Rapier default is 4). */
+/**
+ * Rapier solver iterations per step: max(SOLVER_ITERATIONS, ⌈SOLVER_SUBSTEP_RATE·dt⌉) — 28 at 1/60 s, 14 at 1/120 s,
+ * 7 at 1/240 s. Rapier's iterations are substeps of its soft-constraint solver; contacts stiffer than about
+ * 0.055 × the substep rate make jointed structures resting on a contact chatter (docs/PHYSICS.md §9), so the rate is
+ * fixed in physical units together with CONTACT_FREQUENCY. (Before 2026-12-11: always 6, Rapier's default is 4.)
+ */
 export const SOLVER_ITERATIONS = 6;
+export const SOLVER_SUBSTEP_RATE = 1680; // Hz
+/**
+ * Contact natural frequency (Hz; Rapier's default 30). A contact is a spring-damper: a load F on effective mass m
+ * sinks in by ≈ F / (m·(2π·f)²)-ish, so 90 Hz instead of 30 cuts sustained penetration under load ≈ 9×. Applies to
+ * contacts with dynamic AND kinematic bodies; static scenery is therefore built as kinematic (see simulation.ts).
+ */
+export const CONTACT_FREQUENCY = 90;
 /** Speculative-contact (prediction) distance per step: SAFETY × the two largest body surface sweeps
  *  (|v| + |ω|·r)·dt, clamped to [MIN, MAX] m (Rapier's default is a fixed 0.02 m). */
 export const PREDICTION_SAFETY = 1.25;
 export const PREDICTION_MIN = 0.02;
 export const PREDICTION_MAX = 0.5;
-/** Bodies with a smallest dimension below this (m) get continuous collision detection. */
-export const CCD_MIN_DIM = 0.25;
+/** Every dynamic body has continuous collision detection (before 2026-12-11: only those thinner than 0.25 m). */
 
 /** Collision-group bits. */
 export const ENV_BIT = 0x0001;
@@ -76,9 +87,12 @@ export const ENERGY_WINDOW = 0.5;          // s
 /** …where the baseline is the running max over this time, so a dip shorter than that (a hard impact that
  *  kills velocities for a few steps before the contact solver hands part of it back) is not credit. */
 export const ENERGY_DIP_TIME = 0.1;        // s (≥ 2 steps)
-/** Initial overlap deeper than max(INITIAL_OVERLAP_MIN, INITIAL_OVERLAP_FRAC·minDim) with terrain/objects → invalid-genome. */
-export const INITIAL_OVERLAP_MIN = 0.01;
-export const INITIAL_OVERLAP_FRAC = 0.2;
+/**
+ * A machine part starting deeper than this (m) inside terrain or a solid object → invalid-genome. A part held there
+ * by a joint or motor stays that deep for the whole run, so this is also the largest sustained penetration a design
+ * can build in (before 2026-12-11: max(0.01 m, 0.2 × the part's smallest dimension), i.e. up to 5 cm).
+ */
+export const INITIAL_OVERLAP_MAX = 0.005;
 /** Same-layer parts of directly jointed rigid bodies (one a weld cluster) overlapping deeper than this (m) at build never collide. */
 export const BUILT_OVERLAP_TOL = 1e-3;
 /** Tolerance (m) on the build envelope. */

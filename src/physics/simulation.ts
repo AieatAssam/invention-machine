@@ -29,6 +29,8 @@ const DEFAULT_MATERIAL: MaterialSpec = { friction: 0.6, restitution: 0.1, densit
 const TERRAIN = -1;   // contact owner code for terrain colliders
 const ANCHOR = -2;    // the collider-less fixed body used for ground joints / ground mounts
 const num = (v: unknown, d = 0): number => (finite(v) ? v : d);
+/** Rapier solver iterations (= substeps) for a timestep: at least SOLVER_ITERATIONS, else SOLVER_SUBSTEP_RATE·dt. */
+export const solverIterations = (dt: number): number => Math.max(K.SOLVER_ITERATIONS, Math.ceil(K.SOLVER_SUBSTEP_RATE * dt - 1e-9));
 /** Key of an unordered pair of contact owners (body index ≥ 0, or TERRAIN). */
 const pairKey = (a: number, b: number): number => (a < b ? (a + 2) * 65536 + (b + 2) : (b + 2) * 65536 + (a + 2));
 
@@ -274,6 +276,8 @@ export class PhysicsSimulation implements Simulation {
   // measures
   private energyUsed = 0; private workDone = 0; private power = 0; private peakPower = 0;
   private maxSpeed = 0; private maxAccel = 0; private peakJointForce = 0; private maxPenetration = 0;
+  /** Deepest machine-part contact penetration of the current step (m); internal, for tests and measurements. */
+  stepPenetration = 0;
   private driveWork = 0; private drivePower = 0;
   private groundContacts = 0;
   private comX = 0; private comY = 0; private comVx = 0; private comVy = 0;
@@ -307,7 +311,7 @@ export class PhysicsSimulation implements Simulation {
   private refCache = new Map<string, ResolvedRef>();
   private sceneBodyCount = 0;
   private terrainPoses: Pose[] = [];
-  private cb = { fx: 0, fy: 0, imp: 0, minDist: Infinity, active: false };
+  private cb = { fx: 0, fy: 0, imp: 0, minDist: Infinity, active: false, solver: false };
   private readonly manifoldCb: (m: RAPIER_NS.TempContactManifold, flipped: boolean) => void;
   private readonly pushOther: (h: number) => void;
 
@@ -343,10 +347,17 @@ export class PhysicsSimulation implements Simulation {
 
     this.world = new R.World({ x: this.gx, y: this.gy });
     this.world.timestep = this.dt;
-    this.world.numSolverIterations = K.SOLVER_ITERATIONS;
+    // Contact stiffness (docs/PHYSICS.md §2, §9): stiffer contacts need proportionally more solver substeps
+    // (Rapier's iterations are substeps), so both are fixed in physical units, independent of the timestep.
+    this.world.numSolverIterations = solverIterations(this.dt);
+    this.world.integrationParameters.contact_natural_frequency = K.CONTACT_FREQUENCY;
     this.xSinglePlane = K.EXPERIMENTAL_SELF_COLLISION.singlePlane === true;
     this.xAnchorR = Math.max(0, num(K.EXPERIMENTAL_SELF_COLLISION.jointedAnchorRadius, 0));
-    this.anchorBody = this.world.createRigidBody(R.RigidBodyDesc.fixed());
+    // Static scenery (the anchor body carrying the terrain and the ground mounts, static objects) is a zero-velocity
+    // kinematic body: this Rapier build solves contacts against FIXED bodies with a built-in stiffness that ignores
+    // contact_natural_frequency (a 10 kg box pushed down with 10 kN sinks 12 mm into a fixed floor whatever the
+    // settings), against kinematic bodies with the configured one. Kinematic bodies never move unless driven.
+    this.anchorBody = this.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());
 
     try {
       this.build(spec, genome);
@@ -664,12 +675,12 @@ export class PhysicsSimulation implements Simulation {
         motion = this.makeMotion(o.motion, pose, 0);
         p0 = this.motionPose(motion, 0);
       }
-      const desc = type === 'dynamic' ? R.RigidBodyDesc.dynamic() : type === 'kinematic' ? R.RigidBodyDesc.kinematicPositionBased() : R.RigidBodyDesc.fixed();
+      const desc = type === 'dynamic' ? R.RigidBodyDesc.dynamic() : R.RigidBodyDesc.kinematicPositionBased(); // static too: see anchorBody
       desc.setTranslation(p0.x, p0.y).setRotation(p0.angle).setCanSleep(false);
       const outline = shapeOutline(shapes);
       if (type === 'dynamic') {
         if (o.velocity) desc.setLinvel(num(o.velocity.x), num(o.velocity.y)).setAngvel(num(o.velocity.angular));
-        if (outline.minDim < K.CCD_MIN_DIM) desc.setCcdEnabled(true);
+        desc.setCcdEnabled(true); // CCD on every dynamic body (kinematic scenery: see anchorBody)
       }
       const rb = this.world.createRigidBody(desc);
       const sensor = !!o.sensor;
@@ -1296,7 +1307,7 @@ export class PhysicsSimulation implements Simulation {
     const spawn: Pose = { x: num(this.spec.build?.spawn?.x), y: num(this.spec.build?.spawn?.y), angle: num(this.spec.build?.spawn?.angle) };
     const wp = composePose(spawn, { x: p.x, y: p.y, angle: p.angle });
     const desc = R.RigidBodyDesc.dynamic().setTranslation(wp.x, wp.y).setRotation(wp.angle).setCanSleep(false);
-    if (geo.minDim < K.CCD_MIN_DIM) desc.setCcdEnabled(true);
+    desc.setCcdEnabled(true);
     const rb = this.world.createRigidBody(desc);
     const rec: BodyRec = {
       id: p.id, source: 'machine', rb, colliders: [], type: 'dynamic', alive: true,
@@ -1402,10 +1413,8 @@ export class PhysicsSimulation implements Simulation {
    */
   private createCarrierBody(mem: number[], P: Pose, vel: { vx: number; vy: number; w: number; cx: number; cy: number } | null): void {
     const R = this.R, r = mem[0], single = mem.length === 1;
-    let minDim = Infinity;
-    for (const i of mem) minDim = Math.min(minDim, this.bodies[i].minDim);
     const desc = R.RigidBodyDesc.dynamic().setTranslation(P.x, P.y).setRotation(P.angle).setCanSleep(false);
-    if (minDim < K.CCD_MIN_DIM) desc.setCcdEnabled(true);
+    desc.setCcdEnabled(true);
     const rb = this.world.createRigidBody(desc);
     if (single) { this.lpx[r] = 0; this.lpy[r] = 0; this.lpa[r] = 0; }
     for (const i of mem) {
@@ -1636,7 +1645,7 @@ export class PhysicsSimulation implements Simulation {
         box[2] > num(env.max?.x, Infinity) + K.ENVELOPE_TOL || box[3] > num(env.max?.y, Infinity) + K.ENVELOPE_TOL)) {
         return `part ${r.id} starts outside the build envelope`;
       }
-      const limit = Math.max(K.INITIAL_OVERLAP_MIN, K.INITIAL_OVERLAP_FRAC * r.minDim);
+      const limit = K.INITIAL_OVERLAP_MAX;
       const check = (h: number, ob: number[]): string | null => {
         if (box[2] < ob[0] || box[0] > ob[2] || box[3] < ob[1] || box[1] > ob[3]) return null;
         const other = this.world.getCollider(h);
@@ -2522,6 +2531,7 @@ export class PhysicsSimulation implements Simulation {
     const nn = mf.normal(this.normalTmp);
     const nx = nn.x, ny = nn.y;
     let fx = 0, fy = 0, imp = 0, md = Infinity, active = false;
+    if (mf.numSolverContacts() > 0) this.cb.solver = true;
     for (let k = 0; k < n; k++) {
       const ci = mf.contactImpulse(k), ti = mf.contactTangentImpulse(k), d = mf.contactDist(k);
       imp += ci; fx += ci * nx - ti * ny; fy += ci * ny + ti * nx;
@@ -2550,6 +2560,7 @@ export class PhysicsSimulation implements Simulation {
     this.pairMemo.clear();
     let ground = 0;
     let kinWork = 0;
+    let stepPen = 0;
     for (let b = 0; b < this.bodies.length; b++) {
       const r = this.bodies[b];
       if (!r.tracked || !r.alive) continue;
@@ -2563,7 +2574,7 @@ export class PhysicsSimulation implements Simulation {
           if (o === undefined) continue;
           if (o === b) continue;
           if (o >= 0 && this.bodies[o].tracked && o < b) continue; // pair handled from the other side
-          const cb = this.cb; cb.fx = 0; cb.fy = 0; cb.imp = 0; cb.minDist = Infinity; cb.active = false;
+          const cb = this.cb; cb.fx = 0; cb.fy = 0; cb.imp = 0; cb.minDist = Infinity; cb.active = false; cb.solver = false;
           np.contactPair(h, h2, bodiesSet, this.manifoldCb);
           if (!cb.active) continue;
           const fx = cb.fx / dt, fy = cb.fy / dt, fn = cb.imp / dt;
@@ -2575,11 +2586,12 @@ export class PhysicsSimulation implements Simulation {
             if (ro.type === 'kinematic') kinWork += Math.hypot(fx, fy) * this.bodySpeedBound(o) * dt * 2;
           }
           if (r.type === 'kinematic') kinWork += Math.hypot(fx, fy) * this.bodySpeedBound(b) * dt * 2;
-          if (cb.minDist < 0 && -cb.minDist > deepest) deepest = -cb.minDist;
+          if (cb.solver) { const pen = this.pairPenetration(h, h2); if (pen > deepest) deepest = pen; }
         }
       }
       if (b < this.nParts) {
         if (deepest > this.maxPenetration) this.maxPenetration = deepest;
+        if (deepest > stepPen) stepPen = deepest;
         let t = false; for (const o of r.touchOthers) if (o === TERRAIN) { t = true; break; }
         if (t) ground++;
       }
@@ -2587,7 +2599,23 @@ export class PhysicsSimulation implements Simulation {
       if (deepest > thr) this.penSteps[b]++; else this.penSteps[b] = 0;
     }
     this.groundContacts = ground;
+    this.stepPenetration = stepPen;
     this.eInputs += kinWork;
+  }
+
+  private penScratch = new Float32Array(9);
+  /**
+   * Current penetration depth (m, ≥ 0) of two colliders from their poses after the step. The manifold distances
+   * that Rapier reports (contactDist / solverContactDist) are those of the contact's creation in this Rapier build
+   * and do not follow the bodies while the contact persists (a crate sinking 15 mm into a deck still reads 0), so
+   * they cannot measure sustained penetration.
+   */
+  private pairPenetration(h1: number, h2: number): number {
+    const c = (this.world.colliders as unknown as { raw: { coContactCollider(a: number, b: number, p: number): { getComponents(s: Float32Array): void; free(): void } | undefined } }).raw.coContactCollider(h1, h2, 0);
+    if (!c) return 0;
+    c.getComponents(this.penScratch); c.free();
+    const d = this.penScratch[0];
+    return d < 0 && Number.isFinite(d) ? -d : 0;
   }
 
   private bodySpeedBound(b: number): number { return Math.hypot(this.vx[b], this.vy[b]) + Math.abs(this.w[b]) * this.bodies[b].br; }

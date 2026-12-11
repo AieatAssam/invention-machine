@@ -102,9 +102,14 @@ function quarteredArches(): Genome {
 /**
  * Anti-phase rocker for the twin pistons: a crank welded to the input hub (radius 0.15, starting at -45°) drives a rigid
  * lever pivoted on the central frame mount through a coupler. The lever's two ends (±0.48 m) hang on fixed-length rods
- * to the piston pins, so one piston rises exactly while the other falls and the phase error stays near zero.
+ * to the piston pins, so one piston rises exactly while the other falls and the phase error stays near zero. The
+ * coupler meets the lever 0.45 m from the pivot, so the lever swings about ±0.33 rad and the pistons about ±0.16 m,
+ * inside their ±0.2 m slides. (Until 2026-12-11 it met the lever at 0.25 m: that demands a ±0.6 rad swing, which drove
+ * piston A onto its lower stop and jammed the crank for seconds at a time; with the stiffer solver of the 2026-12-11
+ * contact tightening (more solver iterations, so firmer joint limits) the input then managed only 4-6 strokes per variation,
+ * measured.)
  */
-function antiPhaseRocker(phi0 = -Math.PI / 4, pd = 0.25): Genome {
+function antiPhaseRocker(phi0 = -Math.PI / 4, pd = 0.45): Genome {
   const r = 0.15, hub = { x: 0, y: 0.7 }, sp = { x: 0, y: 1 }, e = 0.48;
   const C = { x: hub.x + r * Math.cos(phi0), y: hub.y + r * Math.sin(phi0) };
   const Lc = Math.hypot(pd - C.x, 1.2 - C.y);

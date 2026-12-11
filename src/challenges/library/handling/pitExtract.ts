@@ -118,7 +118,7 @@ export const pitExtract: ChallengeSpec = {
     baselineFitness: 0.017,
     targetFitness: 0.994,
     notes:
-      'Redesigned 2026-12-10: the pit has sloped sides (27-degree ramp in, 23-degree ramp out) built from convex pieces (a single polyline snagged the sliding sack on its crest vertex), the gap objective is the plain final distance to the rim zone. Reference (references.test.ts): a 1 m pusher cart with a tall bumper drives in, shoves the sack up the far ramp for 7 s and backs off: fitness 0.994 on all 4 variations and on slippery; doing nothing 0.017, a cart that stops after 3 s 0.051. challenge-lab 20 gens x 32 seed 1: 0.054 -> 0.751, first success in gen 20.',
+      'Redesigned 2026-12-10: the pit has sloped sides (27-degree ramp in, 23-degree ramp out) built from convex pieces (a single polyline snagged the sliding sack on its crest vertex), the gap objective is the plain final distance to the rim zone. Reference (references.test.ts): a 1 m pusher cart with a forward-raked bumper (upright and taller until the 2026-12-11 contact tightening) drives in, shoves the sack up the far ramp for 7 s and backs off: fitness 0.994 on all 4 variations and on slippery; doing nothing 0.017, a cart that stops after 3 s 0.051. challenge-lab 20 gens x 32 seed 1: 0.054 -> 0.751, first success in gen 20.',
   },
 };
 

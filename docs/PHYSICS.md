@@ -43,9 +43,10 @@ viewer shows where parts legitimately pass through each other, and how often.
 | setting | value |
 |---|---|
 | timestep | fixed, exactly the challenge's `simulation.timestep` (1/60, 1/120 or 1/240 s); one Rapier step per simulation step |
-| solver iterations | 6 per step (Rapier default is 4) |
+| solver iterations | max(6, ⌈1680 Hz · dt⌉) per step: 28 at 1/60 s, 14 at 1/120 s, 7 at 1/240 s (Rapier default is 4; before 2026-12-11 always 6). Rapier's iterations are substeps, so this fixes the substep rate at ≈ 1680 Hz of simulated time |
+| contact stiffness | contact natural frequency 90 Hz (Rapier default 30 Hz; before 2026-12-11 the default). Static scenery (terrain, static objects, the ground-mount anchor) is a zero-velocity *kinematic* Rapier body, because this Rapier build solves contacts against *fixed* bodies with a built-in stiffness that ignores the configured frequency. See §9 "Contact stiffness under load" |
 | sleeping | disabled — every body is simulated every step |
-| CCD | continuous collision detection on dynamic bodies with smallest dimension < 0.25 m |
+| CCD | continuous collision detection on every dynamic body (machine parts and dynamic objects; before 2026-12-11 only those with smallest dimension < 0.25 m) |
 | speculative contacts | contacts are predicted between colliders closer than a per-step distance = 1.25 × (the two largest body surface sweeps (\|v\| + \|ω\|·bounding radius)·dt this step, pending impulses and gravity included), clamped to [0.02 m, 0.5 m] (Rapier's default is a fixed 0.02 m) |
 | settle phase | `settleTime` seconds before scoring: motors, controllers, drives, events and kinematic motions are inactive; `probe.time` is negative |
 
@@ -152,7 +153,7 @@ the applied torque is known exactly every step:
   (unconditionally stable; the integral term removes steady-state droop under load).
 - position mode: an outer loop ω* = clamp(15 s⁻¹·(q* − q), ±maxSpeed) on top.
 - maxTorque / maxSpeed are the minimum of the gene, the challenge limit and the global genome limit.
-- **Power cap** (`maxPower`): all motor torques are scaled each step so the predicted Σ|τ·ω| ≤ maxPower (gear-transmitted torque included), divided by a trust factor ≥ 1 that jumps to the last measured/predicted ratio and relaxes back, with a measured-power feedback backstop. The torque is fixed at the start of a step, so the cap is **predictive, not a hard per-step bound**: when a contact changes a motor joint's speed within the step (a wheel landing or slipping, an impact), the measured step power τ·Δq/dt can exceed maxPower on that step. Measured (deterministic test sets): random Sprint machines ≤ 1.06 × (200 genomes, settled 1 s); three-motor geared vehicles settled before actuation ≤ 1.13 × on every step; the same vehicles when the motors start *while the wheels are landing* up to ≈ 2.2 × on a single step (a step > 1.05 × occurs on < 0.5 % of steps, never more than 2 consecutive steps; the 0.1 s moving average stayed ≤ 1.0 × maxPower in these sets). There is no systematic overshoot, and energyBudget accounting is exact.
+- **Power cap** (`maxPower`): all motor torques are scaled each step so the predicted Σ|τ·ω| ≤ maxPower (gear-transmitted torque included), divided by a trust factor ≥ 1 that jumps to the last measured/predicted ratio and relaxes back, with a measured-power feedback backstop. The torque is fixed at the start of a step, so the cap is **predictive, not a hard per-step bound**: when a contact changes a motor joint's speed within the step (a wheel landing or slipping, an impact), the measured step power τ·Δq/dt can exceed maxPower on that step. Measured (deterministic test sets, re-measured 2026-12-11 with the stiffer contacts of §9): three-motor geared vehicles settled before actuation ≤ 1.12 × on every step; the same vehicles when the motors start *while the wheels are landing* ≤ 1.10 × (before the contact change: ≤ 1.13 × and up to ≈ 2.2 × on a single step); a step > 1.05 × occurs on < 0.5 % of steps. Measured before the contact change and not re-measured: random Sprint machines ≤ 1.06 × (200 genomes, settled 1 s); never more than 2 consecutive steps > 1.05 ×; the 0.1 s moving average stayed ≤ 1.0 × maxPower. There is no systematic overshoot, and energyBudget accounting is exact.
 - **Energy budget** (`energyBudget`): motors are throttled to the remaining budget and cut out permanently when it is spent (allowed spring pre-load energy counts against it).
 - Servos have finite bandwidth: driving very large reflected inertias they converge over several steps.
 
@@ -222,7 +223,7 @@ integrity monitor; a tripped flag makes the candidate **invalid**
 | `joint-violation` | joint anchor separation (or distance-joint length error) > 0.1 m (+10 % of length) for 4 steps |
 | `out-of-bounds` | machine COM outside the world bounds by more than max(2 m, 10 % of the larger extent) |
 | `energy-gain` | total mechanical + spring energy of ALL dynamic bodies exceeds E₀ + actuator energy + external inputs (drives, impulses, wind work, an upper bound of work by moving kinematic bodies) + tolerance 0.15·(\|E₀\| + Σm\|g\|·0.5 m + inputs) + 2 J, for 10 consecutive steps (or immediately above 5× the tolerance). Re-baselined on gravity changes, removals, releases and joint breaks |
-| `invalid-genome` | structural problems, challenge build-rule violations (counts, mass > 1.01 × max, disallowed kinds, mount capacity), parts outside the build envelope (±1 mm), or initial overlap with terrain/objects deeper than max(0.01 m, 0.2 × smallest dimension) |
+| `invalid-genome` | structural problems, challenge build-rule violations (counts, mass > 1.01 × max, disallowed kinds, mount capacity), parts outside the build envelope (±1 mm), or initial overlap with terrain/objects deeper than 5 mm (before 2026-12-11: max(0.01 m, 0.2 × smallest dimension), see §9) |
 | `timeout` | the evaluation exceeded its wall-time allowance |
 
 The energy-gain check is what catches the classic "free energy from solver
@@ -246,7 +247,8 @@ starved-sprint machines had an unflagged single step gaining > 20 J; with them,
 treats such a dip-and-partial-rebound within 0.1 s as legitimate; gains above
 the recent level are flagged. More solver iterations reduce the rebound (12
 iterations halve it) but make same-layer parts held overlapping by joints pump
-more energy, so the default stays 6. A cleverly slow exploit that stays
+more energy; since 2026-12-11 the iteration count follows the timestep (§2),
+which the stiffer contacts of §9 need. A cleverly slow exploit that stays
 within the 15 % energy tolerance would not be flagged; joint reaction forces are
 reconstructed, so `breakForce` and `peakJointForce` are approximate in closed
 kinematic loops.
@@ -340,8 +342,74 @@ Neither rule removes much visible overlap (most of it is built in and would
 have to be exempted anyway), and both break reference machines, cost
 throughput and invalidate more designs, so the defaults are unchanged.
 
-Known gap: a machine part may start up to max(0.01 m, 0.2 × its smallest
-dimension) inside scenery (§5). Held there by a ground pin or a motor it can stay
-1–6 cm inside an object for the whole run (measured on *gap-bridge* and
-*handling-stack* random machines); the penetration monitor allows up to
-0.5 × the smallest dimension.
+### Contact stiffness under load (changed 2026-12-11)
+
+Previously recorded gap: a machine part could start up to max(0.01 m, 0.2 × its
+smallest dimension) inside scenery (§5) and, held there by a ground pin or a
+motor, stay 1–6 cm inside an object for the whole run (measured on *gap-bridge*
+and *handling-stack* random machines). Rapier contacts are soft spring-dampers,
+so anything pressed against something sinks in until the contact spring carries
+the load (depth ≈ load / (effective mass · ω²)).
+
+What changed (all in `src/physics`, constants in `constants.ts`):
+
+- contact natural frequency 30 → 90 Hz;
+- solver iterations max(6, ⌈1680 Hz · dt⌉) instead of a fixed 6 (§2). Contacts
+  stiffer than ≈ 0.055 × the substep rate make jointed structures resting on a
+  contact chatter (a disc on a bracket welded to a mount, resting on the floor:
+  RMS vertical speed 35.8 mm/s at 1/60 s even with the old settings, whose fixed
+  contacts have a hard-wired stiffness; now 0.15 / 0.05 / 0.05 mm/s at 1/60 /
+  1/120 / 1/240 s);
+- static scenery is a zero-velocity kinematic body (this Rapier build ignores the
+  configured frequency for contacts with *fixed* bodies: a 10 kg box pushed down
+  with 10 kN sank 12 mm into a fixed floor whatever the settings);
+- CCD on every dynamic body (with kinematic scenery and CCD only on small
+  bodies, a 0.3 m plate hitting at −100 g tunnelled through 2 cm terrain);
+- initial overlap with terrain / objects limited to a flat 5 mm (§5);
+- penetration is measured geometrically from the bodies' poses after the step
+  (`stepPenetration`, `maxPenetration`). The manifold distances Rapier reports
+  (`contactDist` / `solverContactDist`) are those of the contact's creation in
+  this build and do not follow the bodies while the contact persists (a crate
+  sinking 15 mm into a deck still reads 0), so the old monitor under-reported
+  sustained penetration.
+
+Sustained penetration (deepest over the last second, mm, 1/120 s; reproductions
+in `src/physics/test-fixtures.ts`, asserted in `src/physics/penetration.test.ts`):
+
+| case | before | after |
+|---|---|---|
+| arm pressing on a static block, 300 N·m | 0.8 | 0.4 |
+| arm pressing on a static block, 3000 N·m | 7.4 | 3.3 |
+| 500 kg crate on an 8 kg deck | 15.6 | 1.7 |
+| 2000 kg crate on an 8 kg deck | 47–55 (flagged `penetration`) | 6.8 |
+| two jaws squeezing a 60 kg crate, 1000 N | 26.9 | 3.0 |
+| the same, 4000 N | 42.0 | 4.8 |
+| jack pressing into terrain, 500 N·m | 3.6 | 1.6 |
+| the same, 4000 N·m | 4.8 | 2.1 |
+| part welded 15 mm inside scenery at build | stayed 15 mm inside | rejected (`invalid-genome`) |
+| 60 random machines (6 challenges), sustained depth p90 / max | 4.9 / 21.8 | 1.9 / 4.3 |
+
+The ≤ 5 mm bound also holds at 1/60 s and 1/240 s (tested). Determinism is
+unchanged (bit-identical frames, tested).
+
+Side effects. Impacts are sharper (the contact stops a body within fewer steps),
+so peak accelerations, impact impulses and peak joint forces in a collision are
+higher; pushed-out bodies rebound more; joint limits are firmer; and parts no
+longer squeeze through corners, flush seams between terrain pieces or lips a
+few mm high. The hand-built reference machines that relied on these were reworked
+(their test files say how and why). Example: a box sliding across
+the flush joint of two terrain colliders snags on the second collider's corner
+if it is pushed high enough to tip it onto its leading edge (*auto-peg-in-hole*);
+pushing it low avoids it. Power-capped motors: worst single-step overshoot on
+geared vehicles fell from ≈ 2.2 × to ≈ 1.1 × maxPower (§3).
+
+Cost (steps per second, 60 random machines, 4 s each, same machine and runtime):
+1/60 s ≈ 13 400 → 7 800 (−42 %, 28 iterations instead of 6), 1/120 s ≈ 18 100 →
+13 400 (−26 %), 1/240 s ≈ 16 800 → 16 900 (unchanged, 7 iterations). The
+"before" column re-applies only the old iteration count and frequency to the new
+build (CCD on all bodies and kinematic scenery kept). Most built-in challenges run at
+1/120 s; four (including *sprint* and *crate-lift*) run at 1/60 s, two at 1/240 s.
+
+Not changed: a power-limited motor holding a load can still drop it after a
+shove (no fix fell out of this change, so it was left alone); touch detection (positive impulse or creation-time separation < 5 mm,
+§6) still uses Rapier's manifold distances.

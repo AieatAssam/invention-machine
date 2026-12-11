@@ -69,6 +69,6 @@ export const locoDescent = spec({
   reference: {
     baselineFitness: 0.102,
     targetFitness: 0.861,
-    notes: "Redesigned 2026-12-10. Peak-limit 60 → 180 m/s² (ledges unchanged, 0.7 m). Measured: 20-gen GA (pop 32, seed 1) 0.102 → 0.490, not solved. Hand reference: sprung cart (1.1 m chassis, 23.5 kg wheels, 0.54 m prismatic suspension at 1112 N/m, 42 N·s/m, 21.6 N·m drive), fitness 0.861, peak 116 m/s², success in all five variations (peak 144 worst) and with parameters rounded to 3 dp. Rigid cart of the same class: 271 m/s², fails. The earlier big-drops (1 m) level was removed: no cart tested reached the valley on 0.8–1.0 m ledges.",
+    notes: "Redesigned 2026-12-10. Peak-limit 60 → 180 m/s² (ledges unchanged, 0.7 m). Measured: 20-gen GA (pop 32, seed 1) 0.102 → 0.490, not solved. Hand reference (re-tuned 2026-12-11 after the contact tightening, when the old one peaked at 207 m/s²): sprung cart (1.1 m chassis, 0.337 m wheels, 0.56 m prismatic suspension at 3315 N/m, 208 N·s/m, 29.9 N·m drive), fitness 0.835, peak 126 m/s² nominal, success in all five variations (peak 142 worst). Rigid cart of the same class: 271 m/s², fails. The earlier big-drops (1 m) level was removed: no cart tested reached the valley on 0.8–1.0 m ledges.",
   },
 });

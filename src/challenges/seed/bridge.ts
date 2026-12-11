@@ -24,8 +24,10 @@ import type { ChallengeSpec, Expr } from '../../core';
  *
  * Verified (scripts/challenge-lab.ts): the empty machine is invalid, a 13 kg
  * propped 6 m slab scores ≈ 0.3, a post blocking the wheel ≈ −0.21, a 26 kg
- * pinned king-post truss solves it (≈ 0.96 over all variations, see
- * seed/references.test.ts; the same truss at 39 kg misses the 30 kg target).
+ * pinned king-post truss with diagonals solves it (≈ 0.96 over all variations, see
+ * seed/references.test.ts; the same truss at 40 kg misses the 30 kg target).
+ * (Since the 2026-12-11 contact tightening the block's landing is a one-step
+ * impact; the plain king-post without diagonals then exceeds 20 kN.)
  * Since genome generation became mount-aware, random generation-0 trusses of
  * ~40-45 kg carry both loads (fitness ≈ 0.94), so success also requires the
  * 30 kg weight target: evolution has to lighten a working truss.

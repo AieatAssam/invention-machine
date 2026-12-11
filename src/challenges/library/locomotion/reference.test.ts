@@ -131,14 +131,18 @@ function sprungCart(id: string, o: SprungCartOptions): Genome {
 }
 
 /**
- * Sprung descent cart: a 1.1 m chassis on two 0.23 m wheels, each on a 0.54 m prismatic suspension (k = 1112 N/m,
- * c = 42 N·s/m), 21.6 N·m velocity drive. Roll off each 70 cm ledge with the springs absorbing the landing.
- * Peak COM acceleration over the run is about 116 m/s² nominal and at most 144 m/s² over the five variations (limit 180).
- * All values are rounded to 3 decimals and the reference holds with the rounded values.
+ * Sprung descent cart: a 1.1 m chassis on two 0.337 m wheels, each on a 0.562 m prismatic suspension (k = 3315 N/m,
+ * c = 208 N·s/m), 29.9 N·m velocity drive. Roll off each 70 cm ledge with the springs absorbing the landing.
+ * Re-tuned 2026-12-11 after the contact tightening (stiffer contacts no longer smear the rigid wheel / ledge-edge
+ * impacts over several steps): the previous cart (0.232 m wheels, k = 1112, c = 42) peaked at 207 m/s² nominal,
+ * measured. This one was found by a seeded random search over the same sprungCart parameters (nominal + 4 variations),
+ * then checked on 12 random ±5 % perturbations of every parameter: all 13 succeed in every variation, worst peak
+ * 156 m/s², measured. Peak COM acceleration of this exact cart: at most 142 m/s² over the five variations (limit 180).
+ * All values are rounded to 3 decimals.
  */
 const DESCENT_OPTIONS: SprungCartOptions = {
-  spawn: { x: 1.4, y: 0.7 }, radius: 0.232, halfTrack: 0.437, chassisWidth: 1.097, chassisHeight: 0.12, chassisDensity: 99.748,
-  wheelDensity: 23.524, torque: 21.628, speed: 7.071, stiffness: 1112.047, damping: 41.872, travel: 0.537,
+  spawn: { x: 1.4, y: 0.7 }, radius: 0.337, halfTrack: 0.357, chassisWidth: 1.097, chassisHeight: 0.12, chassisDensity: 238.699,
+  wheelDensity: 24.44, torque: 29.944, speed: 8.747, stiffness: 3314.585, damping: 208.22, travel: 0.562,
 };
 const DESCENT_CART = sprungCart('ref-descent-cart', DESCENT_OPTIONS);
 

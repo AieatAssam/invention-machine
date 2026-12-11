@@ -77,12 +77,15 @@ function unevenBridge(): Genome {
 }
 
 /**
- * Crash cushion: a 0.9 m stroke ram (7 kg, polished face) slides on a short rail that is welded to a post on anchor C.
- * The rail starts behind the ram face, so the boulder meets only the ram. A damped slide (c = 900 N·s/m, k = 200 N/m)
- * takes the boulder's energy over the stroke, and the barrier stays anchored (the ram moves about 5 cm of COM shift).
+ * Crash cushion: a 0.9 m stroke ram (0.7 x 0.3 m, polished face) slides on a short rail that is welded to a post on
+ * anchor C. The rail starts 0.33 m behind the ram face, so the boulder meets only the ram. A damped slide
+ * (c = 900 N·s/m, k = 200 N/m) takes the boulder's energy over the stroke, and the barrier stays anchored (about 8 cm
+ * of COM shift). Until 2026-12-11 the ram was 0.4 x 0.4 m: the boulder then stopped only ~2 mm short of the rail's
+ * front end, and with the tightened contacts it struck it (321 m/s² spike, instruments broken on 3 of 4 variations,
+ * measured). The 0.7 m ram moves the rail end back 0.15 m.
  */
 function cushionBarrier(): Genome {
-  const spawn = { x: 0.5, y: 0.7 }, D = 20, RY = 0.12, RT = 0.08, RW = 0.4, RH = 0.4, RAMX = -0.2, PX = 1.2, STROKE = 0.9;
+  const spawn = { x: 0.5, y: 0.7 }, D = 20, RY = 0.12, RT = 0.08, RW = 0.7, RH = 0.3, RAMX = -0.2, PX = 1.2, STROKE = 0.9;
   const b = (x: number, y: number) => ({ x: x - spawn.x, y: y - spawn.y });
   const rearX = RAMX + RW / 2 - 0.02, railLen = PX - rearX, railCX = (PX + rearX) / 2;
   const post = beam('post', b(PX, 0.62).x, b(PX, 0.62).y, 1.0, 0.1, { angle: Math.PI / 2, density: D });

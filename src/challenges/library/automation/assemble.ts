@@ -14,7 +14,7 @@ const POS_ERR = dist(PEG, 'region:seat');
 const seated: Expr = and(inRegion(PEG, 'seat'), lt(TILT, 0.2), lt(speed(PEG), 0.1));
 /**
  * Rough handling: the peg has at some point moved faster than 3 m/s or tipped more than 0.5 rad (29°) from head-up.
- * A deliberate insertion stays well inside both (the reference peaks at about 2.2 m/s and 0.25 rad, dropping into the
+ * A deliberate insertion stays well inside both (the reference peaks at about 1.4 m/s and 0.05 rad, dropping into the
  * hole); a peg flung or flipped into the socket does not. A rough run earns no position, tilt or seated credit, takes
  * a penalty and cannot succeed.
  */
@@ -144,6 +144,6 @@ export const assemble: ChallengeSpec = {
     baselineFitness: 0,
     targetFitness: 0.9,
     notes:
-      'Redesigned (v2): v1 laid the peg flat 1.3 m from a socket standing on the bench with the envelope (min y 0.45) above the peg, so it had to be picked up and stood upright first (GA 0.12-0.27, no reference). Now the peg stands upright (with a head, so it must go in shank first) and the socket is sunk into the bench: a guided slide-and-drop insertion. Hand-built reference (reference.test.ts): a 0.45 m tall pusher plate on a 0.2 m/s position-servo slider from the bench mount, plus a stop wall hung from the overhead pivot just past the socket; the peg trips on the chamfer, leans on the stop and drops in upright (all five variations seated). Without the stop it falls across the hole. A GA champion succeeded on the nominal variation only by flicking the peg end over end into the socket (fails the four variations); a rough-handling rule now closes that: a peg that ever exceeds 3 m/s or tips past 0.5 rad earns no credit and cannot succeed (the reference peaks at 2.2 m/s, 0.24 rad; the old flick at 2.6 m/s, 0.86 rad now scores -0.25). GA 20x32 after the rule, seeds 1/2/3: 0.003/0.004/0.008 -> 0.079/0.046/0.030, no success.',
+      'Redesigned (v2): v1 laid the peg flat 1.3 m from a socket standing on the bench with the envelope (min y 0.45) above the peg, so it had to be picked up and stood upright first (GA 0.12-0.27, no reference). Now the peg stands upright (with a head, so it must go in shank first) and the socket is sunk into the bench: a guided slide-and-drop insertion. Hand-built reference (reference.test.ts): a low (0.1 m) pusher plate on a 0.5 m/s position-servo slider from the bench mount, plus a stop wall hung from the overhead pivot just past the socket; the peg trips on the chamfer, leans on the stop and drops in upright (all five variations seated, fitness 0.991). After the contact tightening (PHYSICS.md §9) the original 0.45 m / 0.2 m/s pusher tipped the peg onto its leading foot corner, which caught on the flush bench / socket-fixture seam at x 2.5 m; pushing at the foot avoids that. Without the stop it falls across the hole. A GA champion succeeded on the nominal variation only by flicking the peg end over end into the socket (fails the four variations); a rough-handling rule now closes that: a peg that ever exceeds 3 m/s or tips past 0.5 rad earns no credit and cannot succeed (the reference peaked at 2.2 m/s, 0.24 rad at the time, 1.4 m/s, 0.05 rad after the rework; the old flick at 2.6 m/s, 0.86 rad now scores -0.25). GA 20x32 after the rule, seeds 1/2/3: 0.003/0.004/0.008 -> 0.079/0.046/0.030, no success.',
   },
 };

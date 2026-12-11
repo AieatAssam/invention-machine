@@ -81,14 +81,15 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000;
 /**
  * See-saw lever for energy-regenerative: one straight beam (0.06 m thick, density 20 kg/m²) pinned at its fulcrum
  * bracket, at angle `phi` (rad, negative = dropper side up), reaching `left` m to the dropper side and `right` m to the
- * riser side of the pin. Every genome number is rounded to 3 decimals.
+ * riser side of the pin. Every genome number is rounded to 3 decimals. `damping` (N·m·s/rad) puts a torsional damper on
+ * the pin (stiffness 0).
  */
-function seeSaw(mount: string, phi: number, left: number, right: number): Genome {
+function seeSaw(mount: string, phi: number, left: number, right: number, damping = 0): Genome {
   const P = { x: REGEN_FULCRA[mount], y: 1.0 }, SP = { x: 0.6, y: 1.0 };
   const off = (right - left) / 2; // beam centre, measured from the pin along the beam
   return genome([
     beam('lever', r3(P.x + off * Math.cos(phi) - SP.x), r3(P.y + off * Math.sin(phi) - SP.y), r3(left + right), 0.06, { angle: r3(phi), density: 20 }),
-  ], [pin('fulcrum', `mount:${mount}`, 'lever', { x: 0, y: 0 }, { x: r3(-off), y: 0 })]);
+  ], [pin('fulcrum', `mount:${mount}`, 'lever', { x: 0, y: 0 }, { x: r3(-off), y: 0 }, damping ? { stiffness: 0, damping } : {})]);
 }
 
 describe('energy reference solutions', () => {
@@ -118,7 +119,9 @@ describe('energy reference solutions', () => {
 
   it('energy-regenerative: a 2.5:1 see-saw on fulcrum B recovers > 70 % and holds the riser up on every variation', () => {
     // Under both roller feet at the start: 0.75 m arm to the dropper, 1.65 m beyond the pin to the riser (2.4 m beam).
-    const g = seeSaw('fulcrum-b', -0.395, 0.75, 1.65);
+    // A 20 N·m·s/rad damper on the pin lets the see-saw settle: the undamped lever (the pre-2026-12-11 reference) still
+    // rings with the riser at 0.18 m/s after 8 s under the tightened contacts (measured), failing the "riser at rest" test.
+    const g = seeSaw('fulcrum-b', -0.395, 0.75, 1.65, 20);
     const nominal = check(energyRegenerative, g, 0);
     expect(nominal.score.success).toBe(true);
     expect(nominal.score.metrics.recovered as number).toBeGreaterThan(0.75);

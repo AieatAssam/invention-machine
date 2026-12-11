@@ -121,8 +121,9 @@ export const energyRegenerative = define({
     targetFitness: 0.95,
     notes:
       'Redesigned 2026-12-10 (was: 1.2 m drop on a slide with pins only, unsolved). Reference (references.test.ts): a 2.4 m ' +
-      'beam pinned on fulcrum B under both roller feet (2.5:1) recovers 0.79–0.85 with the riser held 1.18 m up on every ' +
-      'variation, fitness ≥ 0.95. challenge-lab GA 20x32 seed 1: 0.086 -> 0.651 (rod linkage via the foot eyes, 51 % ' +
+      'beam pinned on fulcrum B under both roller feet (2.5:1), with a 20 N·m·s/rad torsional damper on the pin so it ' +
+      'settles (2026-12-11, after the contact tightening), recovers 0.83–0.84 with the riser held up on every variation, ' +
+      'fitness ≥ 0.98. challenge-lab GA 20x32 seed 1: 0.086 -> 0.651 (rod linkage via the foot eyes, 51 % ' +
       'recovered), not solved.',
   },
 });
