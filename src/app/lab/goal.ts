@@ -557,8 +557,16 @@ export interface LiveCondition {
   state: ConditionState;
 }
 
+/** The hold-for requirement of the test, as one line of its own. */
+export interface LiveHold {
+  text: string;
+  state: 'met' | 'unmet';
+}
+
 export interface LiveView {
   state: 'none' | 'invalid' | 'disqualified' | 'partial' | 'solved' | 'unsolved';
+  /** The hold-for requirement with its own status, when the success test has one and the evaluator reports it. */
+  hold: LiveHold | null;
   headline: string;
   detail: string | null;
   fitness: string | null;
@@ -598,13 +606,12 @@ function readingOf(t: Expr, value: number | undefined, ctx: Ctx): string | null 
   return out;
 }
 
-/** The measured reading of one success condition, with its hold-for progress when the test needs a continuous time. */
-function conditionReading(t: Expr, c: SuccessCondition, ctx: Ctx, holdSeconds: number | null): string | null {
+/** The measured reading of one success condition: its value now, and for a nested heldFor its own progress. */
+function conditionReading(t: Expr, c: SuccessCondition, ctx: Ctx): string | null {
   const parts: string[] = [];
   const reading = readingOf(t, c.value, ctx);
   if (reading) parts.push(reading);
-  const need = holdSeconds ?? (isNode(t) && t.op === 'heldFor' ? num(t.seconds) : null);
-  if (c.heldFor !== undefined && need !== null) parts.push(`held for ${fmtNum(c.heldFor)} s of the ${fmtNum(need)} s needed without a break`);
+  if (c.heldFor !== undefined && isNode(t) && t.op === 'heldFor') parts.push(`held for ${fmtNum(c.heldFor)} s of the ${fmtNum(num(t.seconds))} s needed without a break`);
   return parts.length ? parts.join(', ') : null;
 }
 
@@ -616,7 +623,7 @@ function conditionReading(t: Expr, c: SuccessCondition, ctx: Ctx, holdSeconds: n
  * 'unknown'. A candidate checked on the standard world only (robust staging) is 'partial' and never solved.
  */
 export function liveView(spec: ChallengeSpec, goal: GoalModel, result: EvalResult | null | undefined): LiveView {
-  const none: LiveView = { state: 'none', headline: 'No candidate yet', detail: 'Start an experiment to see how the best design measures up.', fitness: null, fitnessWorst: null, conditions: [], objectives: [], measures: [], legend: [] };
+  const none: LiveView = { state: 'none', headline: 'No candidate yet', detail: 'Start an experiment to see how the best design measures up.', fitness: null, fitnessWorst: null, conditions: [], objectives: [], measures: [], legend: [], hold: null };
   if (!result) return none;
   const s = result.score;
   const legend: string[] = [];
@@ -637,7 +644,7 @@ export function liveView(spec: ChallengeSpec, goal: GoalModel, result: EvalResul
     if (typeof v === 'number' && Number.isFinite(v)) measures.push({ label: str(m.label) || id, value: withUnit(fmtNum(v), str(m.unit)) });
   }
   measures.splice(8);
-  const base = { fitness: fmtFit(result.fitness), fitnessWorst: result.fitnessWorst !== result.fitness ? fmtFit(result.fitnessWorst) : null, objectives, measures, legend };
+  const base = { fitness: fmtFit(result.fitness), fitnessWorst: result.fitnessWorst !== result.fitness ? fmtFit(result.fitnessWorst) : null, objectives, measures, legend, hold: null as LiveHold | null };
   const items = goal.success.items;
   const unknownAll = (): LiveCondition[] => items.map((text) => ({ text, detail: null, state: 'unknown' as const }));
 
@@ -659,12 +666,16 @@ export function liveView(spec: ChallengeSpec, goal: GoalModel, result: EvalResul
   const split = splitSuccessTerms(spec.success as Expr | undefined);
   const data = list(s?.conditions);
   const hasData = items.length > 0 && data.length === items.length;
+  const hold: LiveHold | null = s?.hold ? {
+    text: `Held together without a break for ${fmtNum(s.hold.heldFor)} s of the ${fmtNum(s.hold.seconds)} s needed`,
+    state: s.hold.met ? 'met' : 'unmet',
+  } : null;
   let conditions: LiveCondition[];
   if (hasData) {
     conditions = items.map((text, i) => {
       const c = data[i];
       const t = split.terms[i];
-      return { text, detail: t === undefined ? null : conditionReading(t, c, { spec }, split.holdSeconds), state: c.met ? 'met' : 'unmet' };
+      return { text, detail: t === undefined ? null : conditionReading(t, c, { spec }), state: c.met ? 'met' : 'unmet' };
     });
   } else {
     conditions = items.map((text) => {
@@ -675,11 +686,18 @@ export function liveView(spec: ChallengeSpec, goal: GoalModel, result: EvalResul
     });
   }
   if (goal.success.constant !== null) legend.push(goal.success.constant ? 'This challenge has no success test.' : 'This challenge can never be solved.');
+  // Every condition is true at the end, but the hold has not been reached: say the hold is what is missing.
+  const allTrue = hasData && data.every((c) => c.met);
+  const holdMissing = hold !== null && hold.state === 'unmet' && allTrue;
+  const unsolvedDetail = holdMissing
+    ? `Every condition is true at the end of the run, but they have not yet been held together for ${fmtNum(s!.hold!.seconds)} s without a break, so the challenge is still unsolved.`
+    : 'Fitness still rewards partial progress towards the success test.';
   return {
     ...base,
+    hold,
     state: solved ? 'solved' : 'unsolved',
     headline: solved ? 'Solved' : 'Not solved yet',
-    detail: solved ? 'The success test is true at the end of the run.' : 'Fitness still rewards partial progress towards the success test.',
+    detail: solved ? 'The success test is true at the end of the run.' : unsolvedDetail,
     conditions,
   };
 }

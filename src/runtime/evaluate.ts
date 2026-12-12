@@ -11,7 +11,7 @@
 import {
   BEHAVIOR_DIMS, DISQUALIFIED_FITNESS,
   type ChallengeSpec, type EvalOptions, type EvalResult, type Genome, type IntegrityFlag,
-  type PhysicalSummary, type Replay, type ScoreBreakdown, type Simulation, type SuccessCondition,
+  type PhysicalSummary, type Replay, type ScoreBreakdown, type Simulation, type SuccessCondition, type SuccessHold,
 } from '../core';
 import { genomeContextFor } from './context';
 import type { EvalDeps, ResolveOptions } from './deps';
@@ -277,6 +277,7 @@ function* runVariation(c: VariationCtx, variationIndex: number, record: boolean)
         disqualified: raw.disqualified ? { id: String(raw.disqualified.id), label: String(raw.disqualified.label) } : null,
       };
       if (Array.isArray(raw.conditions)) score.conditions = cleanConditions(raw.conditions);
+      if (raw.hold) score.hold = cleanHold(raw.hold);
       if (!Number.isFinite(raw.fitness)) flags.add('nan');
     } catch (e) {
       score = {
@@ -371,24 +372,33 @@ function cleanConditions(cs: SuccessCondition[]): SuccessCondition[] {
     const out: SuccessCondition = { met: !!c.met };
     if (typeof c.value === 'number' && Number.isFinite(c.value)) out.value = c.value;
     if (typeof c.heldFor === 'number' && Number.isFinite(c.heldFor)) out.heldFor = c.heldFor;
+    if (typeof c.fraction === 'number' && Number.isFinite(c.fraction)) out.fraction = c.fraction;
     return out;
   });
 }
 
+function cleanHold(h: SuccessHold): SuccessHold {
+  return { seconds: Number.isFinite(h.seconds) ? h.seconds : 0, heldFor: Number.isFinite(h.heldFor) ? h.heldFor : 0, met: !!h.met };
+}
+
 /**
- * The per-condition status of a robust (all-variation) result: the worst variation's. Worst = a variation whose
- * success test failed (the one that decides an all-of test), then the one with the fewest conditions met; ties go
- * to the earliest variation. Undefined when no variation reports conditions.
+ * The per-condition status and hold of a robust (all-variation) result: the worst variation's, taken together.
+ * Worst = a variation whose success test failed (the one that decides an all-of test), then the one with the fewest
+ * conditions met; ties go to the earliest variation. Undefined when no variation reports either.
  */
-function worstConditions(results: EvalResult[]): SuccessCondition[] | undefined {
-  let best: { cs: SuccessCondition[]; key: [number, number] } | null = null;
+function worstStatus(results: EvalResult[]): Pick<ScoreBreakdown, 'conditions' | 'hold'> | undefined {
+  let best: { r: EvalResult; key: [number, number] } | null = null;
   for (const r of results) {
     const cs = r.score.conditions;
-    if (!cs) continue;
-    const key: [number, number] = [r.score.success ? 1 : 0, cs.filter((c) => c.met).length];
-    if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1])) best = { cs, key };
+    if (!cs && !r.score.hold) continue;
+    const key: [number, number] = [r.score.success ? 1 : 0, (cs ?? []).filter((c) => c.met).length];
+    if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1])) best = { r, key };
   }
-  return best?.cs;
+  if (!best) return undefined;
+  const out: Pick<ScoreBreakdown, 'conditions' | 'hold'> = {};
+  if (best.r.score.conditions) out.conditions = best.r.score.conditions;
+  if (best.r.score.hold) out.hold = best.r.score.hold;
+  return out;
 }
 
 export function aggregateResults(results: EvalResult[], indices: number[] = results.map((_, i) => i)): EvalResult {
@@ -447,8 +457,9 @@ export function aggregateResults(results: EvalResult[], indices: number[] = resu
     success: results.every((r) => !variationFailed(r) && r.score.success),
     disqualified: null,
   };
-  const worst = worstConditions(results);
-  if (worst) score.conditions = worst;
+  const worst = worstStatus(results);
+  if (worst?.conditions) score.conditions = worst.conditions;
+  if (worst?.hold) score.hold = worst.hold;
   const out: EvalResult = {
     genomeId: nominal.genomeId,
     challengeId: nominal.challengeId,

@@ -350,6 +350,7 @@
 .goal__check[data-state='met'] .goal__state { color: var(--green); }
 .goal__check[data-state='open'] .goal__state { color: var(--red); }
 .goal__check[data-state='unmet'] .goal__state { color: var(--red); }
+.goal__hold { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: start; margin: 6px 0 0; }
 .goal__reading { grid-column: 2; color: var(--ink-2); font-size: var(--fs-xs); }
 .goal__state svg { width: 14px; height: 14px; flex: none; }
 .goal__headline { margin: 0 0 6px; }

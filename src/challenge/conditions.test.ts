@@ -34,8 +34,8 @@ function run(spec: ChallengeSpec, steps: { comX: number; comVx: number }[]): Sco
 }
 
 /** Same as `run`, but without the per-condition field being read by anybody: the score minus `conditions`. */
-function withoutConditions(s: ScoreBreakdown): Omit<ScoreBreakdown, 'conditions'> {
-  const { conditions: _c, ...rest } = s;
+function withoutConditions(s: ScoreBreakdown): Omit<ScoreBreakdown, 'conditions' | 'hold'> {
+  const { conditions: _c, hold: _h, ...rest } = s;
   return rest;
 }
 
@@ -64,7 +64,7 @@ describe('ScoreBreakdown.conditions', () => {
     expect(validateChallenge(spec).ok).toBe(true);
     const s = run(spec, [{ comX: 1, comVx: 0.42 }, { comX: 3, comVx: 0.42 }]);
     expect(s.success).toBe(false);
-    expect(s.conditions).toEqual([
+    expect(s.conditions).toMatchObject([
       { met: true, value: 3 },
       { met: false, value: 0.42 },
       { met: true, value: 0.42 },
@@ -74,7 +74,7 @@ describe('ScoreBreakdown.conditions', () => {
     expect(solved.conditions?.every((c) => c.met)).toBe(true);
   });
 
-  it('reports the longest continuous hold of all terms for a hold-for test', () => {
+  it('reports the hold separately: the longest continuous time all terms held together', () => {
     // 10 steps (1/6 s) of 3, 3 steps of 0, then 40 steps (2/3 s) of 3: the longest run is 40 steps.
     const trace = [
       ...Array.from({ length: 10 }, () => ({ comX: 3, comVx: 0 })),
@@ -83,21 +83,35 @@ describe('ScoreBreakdown.conditions', () => {
     ];
     const met = run(specWith(heldFor(0.5, and(ge(m('comX'), 2), lt(m('comVx'), 1)))), trace);
     expect(met.success).toBe(true);
-    expect(met.conditions).toHaveLength(2);
-    expect(met.conditions!.every((c) => c.met)).toBe(true);
-    for (const c of met.conditions!) expect(c.heldFor).toBeCloseTo(40 / 60, 6);
+    expect(met.hold).toEqual({ seconds: 0.5, heldFor: expect.any(Number), met: true });
+    expect(met.hold!.heldFor).toBeCloseTo(40 / 60, 6);
+    // each term is judged on its own: both are true at the final step, and no term carries the hold
+    expect(met.conditions!.map((c) => c.met)).toEqual([true, true]);
+    expect(met.conditions!.every((c) => c.heldFor === undefined)).toBe(true);
 
     const notYet = run(specWith(heldFor(1, and(ge(m('comX'), 2), lt(m('comVx'), 1)))), trace);
     expect(notYet.success).toBe(false);
-    expect(notYet.conditions!.every((c) => !c.met)).toBe(true);
-    expect(notYet.conditions![0].heldFor).toBeCloseTo(40 / 60, 6);
+    expect(notYet.hold).toEqual({ seconds: 1, heldFor: expect.any(Number), met: false });
+    expect(notYet.hold!.heldFor).toBeCloseTo(40 / 60, 6);
+    // the terms are true at the end even though the hold is not reached
+    expect(notYet.conditions!.every((c) => c.met)).toBe(true);
+  });
+
+  it('reports a term that is true at the end but was not held as met, and its time fraction', () => {
+    // comX >= 2 is true for the last 2 of 3 steps; the term is judged at the end, the fraction is over the run.
+    const spec = specWith(ge(m('comX'), 2));
+    const s = run(spec, [{ comX: 0, comVx: 0 }, { comX: 3, comVx: 0 }, { comX: 3, comVx: 0 }]);
+    expect(s.conditions).toEqual([{ met: true, value: 3, fraction: 2 / 3 }]);
+    expect(s.hold).toBeUndefined();
+    const late = run(spec, [{ comX: 3, comVx: 0 }, { comX: 0, comVx: 0 }]);
+    expect(late.conditions).toEqual([{ met: false, value: 0, fraction: 0.5 }]);
   });
 
   it('judges an any-of test term by term; one satisfied term is enough', () => {
     const spec = specWith(or(ge(m('comX'), 10), lt(m('comVx'), 0.5)));
     const s = run(spec, [{ comX: 3, comVx: 0.2 }]);
     expect(s.success).toBe(true);
-    expect(s.conditions).toEqual([{ met: false, value: 3 }, { met: true, value: 0.2 }]);
+    expect(s.conditions).toMatchObject([{ met: false, value: 3 }, { met: true, value: 0.2 }]);
     const none = run(spec, [{ comX: 3, comVx: 0.9 }]);
     expect(none.success).toBe(false);
     expect(none.conditions!.map((c) => c.met)).toEqual([false, false]);
@@ -107,22 +121,21 @@ describe('ScoreBreakdown.conditions', () => {
     expect(run(specWith(true), [{ comX: 1, comVx: 0 }]).conditions).toBeUndefined();
   });
 
-  it('agrees with the success flag: all-of and hold-for need every term, any-of needs one', () => {
+  it('agrees with the success flag: all-of needs every term, any-of needs one, a hold needs the hold', () => {
     const traces = [
       [{ comX: 3, comVx: 0.2 }, { comX: 3, comVx: 0.2 }],
       [{ comX: 1, comVx: 0.2 }, { comX: 3, comVx: 2 }],
     ];
-    const cases: { success: Expr; all: boolean }[] = [
-      { success: and(ge(m('comX'), 2), lt(m('comVx'), 1)), all: true },
-      { success: heldFor(0.01, and(ge(m('comX'), 2), lt(m('comVx'), 1))), all: true },
-      { success: or(ge(m('comX'), 2), lt(m('comVx'), 1)), all: false },
+    const cases: { success: Expr; judge: (s: ReturnType<typeof run>) => boolean }[] = [
+      { success: and(ge(m('comX'), 2), lt(m('comVx'), 1)), judge: (s) => s.conditions!.every((c) => c.met) },
+      { success: or(ge(m('comX'), 2), lt(m('comVx'), 1)), judge: (s) => s.conditions!.some((c) => c.met) },
+      { success: heldFor(0.01, and(ge(m('comX'), 2), lt(m('comVx'), 1))), judge: (s) => s.hold!.met },
     ];
-    for (const { success, all } of cases) {
+    for (const { success, judge } of cases) {
       for (const trace of traces) {
         const s = run(specWith(success), trace);
-        const cs = s.conditions ?? [];
-        expect(cs.length).toBeGreaterThan(0);
-        expect(s.success).toBe(all ? cs.every((c) => c.met) : cs.some((c) => c.met));
+        expect(s.conditions!.length).toBeGreaterThan(0);
+        expect(s.success).toBe(judge(s));
       }
     }
   });

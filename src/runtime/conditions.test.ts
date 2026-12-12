@@ -24,6 +24,15 @@ describe('robust aggregation of per-condition status', () => {
     expect(out.score.conditions).toEqual(far.score.conditions);
   });
 
+  it('takes the hold of the same worst variation', () => {
+    const passing = variation(true, [{ met: true }]);
+    passing.score.hold = { seconds: 2, heldFor: 3, met: true };
+    const failing = variation(false, [{ met: true }]);
+    failing.score.hold = { seconds: 2, heldFor: 0.5, met: false };
+    const out = aggregateResults([passing, failing]);
+    expect(out.score.hold).toEqual({ seconds: 2, heldFor: 0.5, met: false });
+  });
+
   it('uses the earliest variation on a tie', () => {
     const a = variation(false, [{ met: false, value: 1 }]);
     const b = variation(false, [{ met: false, value: 2 }]);

@@ -104,16 +104,36 @@ export interface ScoreBreakdown {
    * disqualification never depend on it. Robust results carry the worst variation's conditions.
    */
   conditions?: SuccessCondition[];
+  /**
+   * (src/challenge, optional) The hold-for requirement of a success test wrapped in heldFor: the longest continuous
+   * time (s) all of its terms were true together, against the required time. Absent when the test has no hold.
+   */
+  hold?: SuccessHold;
 }
 
-/** Status of one top-level term of the success test (see ScoreBreakdown.conditions). */
+/**
+ * Status of one top-level term of the success test (see ScoreBreakdown.conditions). `met` is the term's OWN truth
+ * at the final step of the scored run (not the hold-for test, which is reported separately in ScoreBreakdown.hold).
+ */
 export interface SuccessCondition {
-  /** The term holds (for a hold-for test, all terms held together for the required time). */
+  /** The term is true at the final step of the scored run. */
   met: boolean;
-  /** Measured left-hand value of a comparison term (finite numbers only). */
+  /** Measured left-hand value of a comparison term at the final step (finite numbers only). */
   value?: number;
-  /** Longest continuous time (s) the term, or the whole hold-for test's terms together, was true. */
+  /** Fraction (0..1) of the scored steps in which the term was true. */
+  fraction?: number;
+  /** Only for a term that is itself a heldFor: the longest continuous time (s) its own argument was true. */
   heldFor?: number;
+}
+
+/** The hold-for requirement of a success test (see ScoreBreakdown.hold). */
+export interface SuccessHold {
+  /** Required continuous time (s). */
+  seconds: number;
+  /** Longest continuous time (s) all terms of the test were true together. */
+  heldFor: number;
+  /** heldFor reached seconds: the test's hold requirement is satisfied. */
+  met: boolean;
 }
 
 /** Why the physics integrity monitor rejected a candidate. */

@@ -11,7 +11,7 @@
  */
 import {
   DISQUALIFIED_FITNESS, type ChallengeSpec, type Expr, type ExprNode, type ObjectiveTracker, type ScoreBreakdown,
-  type SuccessCondition, type WorldProbe,
+  type SuccessCondition, type SuccessHold, type WorldProbe,
 } from '../core';
 import { buildExprEnv, compileNode, createScope, type BoolFn, type NumFn } from './expr/compile';
 import { splitSuccessTerms } from './successTerms';
@@ -93,17 +93,28 @@ export function createObjectiveTracker(spec: ChallengeSpec): ChallengeObjectiveT
     : null;
   const holdNeed = split.holdSeconds ?? 0;
   const holdEps = 1e-6 * Math.max(1, holdNeed);
-  const readConditions = (): SuccessCondition[] => {
-    const longest = holdFn ? holdFn() : 0;
-    const holdMet = holdFn !== null && longest >= holdNeed - holdEps;
-    return split.terms.map((_, i) => {
-      const c: SuccessCondition = { met: holdFn !== null && !split.anyOf ? holdMet : condTruth[i]() };
-      const v = condValue[i] ? condValue[i]!() : NaN;
-      if (Number.isFinite(v)) c.value = v;
-      if (holdFn !== null) { if (Number.isFinite(longest)) c.heldFor = longest; }
-      else if (condHeld[i]) { const h = condHeld[i]!(); if (Number.isFinite(h)) c.heldFor = h; }
-      return c;
+  // Fraction of scored steps each term was true: one counter per term, updated after the terms' own state.
+  const trueSteps = split.terms.map(() => 0);
+  let scoredSteps2 = 0;
+  if (split.terms.length > 0) {
+    sc2.updaters.push(() => {
+      scoredSteps2++;
+      for (let i = 0; i < condTruth.length; i++) if (condTruth[i]()) trueSteps[i]++;
     });
+  }
+  /** Each term's OWN truth at the final step, its measured value, its time fraction; the hold is reported in readHold. */
+  const readConditions = (): SuccessCondition[] => split.terms.map((_, i) => {
+    const c: SuccessCondition = { met: condTruth[i]() };
+    const v = condValue[i] ? condValue[i]!() : NaN;
+    if (Number.isFinite(v)) c.value = v;
+    if (scoredSteps2 > 0) c.fraction = trueSteps[i] / scoredSteps2;
+    if (condHeld[i]) { const h = condHeld[i]!(); if (Number.isFinite(h)) c.heldFor = h; }
+    return c;
+  });
+  const readHold = (): SuccessHold | undefined => {
+    if (!holdFn) return undefined;
+    const longest = holdFn();
+    return { seconds: holdNeed, heldFor: Number.isFinite(longest) ? longest : 0, met: longest >= holdNeed - holdEps };
   };
   const totalWeight = spec.objectives.reduce((a, o) => a + o.weight, 0);
 
@@ -156,6 +167,8 @@ export function createObjectiveTracker(spec: ChallengeSpec): ChallengeObjectiveT
       out.fitness = dq ? DISQUALIFIED_FITNESS : Number.isFinite(fit) ? Math.max(fit, DISQUALIFIED_FITNESS / 2) : 0;
       if (rt.nonFinite > 0) out.nonFiniteValues = rt.nonFinite;
       if (split.terms.length > 0) out.conditions = readConditions();
+      const hold = readHold();
+      if (hold) out.hold = hold;
       return out;
     },
     liveMetrics(probe: WorldProbe): Record<string, number> {
@@ -168,6 +181,8 @@ export function createObjectiveTracker(spec: ChallengeSpec): ChallengeObjectiveT
       for (const r of sc.resetters) r();
       for (const r of sc2.resetters) r();
       rt2.nonFinite = 0;
+      scoredSteps2 = 0;
+      for (let i = 0; i < trueSteps.length; i++) trueSteps[i] = 0;
       steps = 0;
       dq = null;
       rt.nonFinite = 0;

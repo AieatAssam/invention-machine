@@ -73,6 +73,12 @@ export function GoalPanel({ collapsible = true }: { collapsible?: boolean }) {
             })}
           </ul>
         )}
+        {hasStatus && live.hold && (
+          <p className="goal__check goal__hold" data-state={live.hold.state}>
+            <span className="goal__state"><Icon name={live.hold.state === 'met' ? 'check' : 'cross'} /><span>{STATE_WORD[live.hold.state]}</span></span>
+            <span className="goal__text">{live.hold.text}</span>
+          </p>
+        )}
         {hasStatus && unknownCount > 0 && live.state !== 'solved' && (
           <p className="goal__note">The evaluator reports only the overall result for a design, so single conditions are shown as met only once the whole test passes.</p>
         )}

@@ -258,8 +258,14 @@ describe('scoring, limits and live status', () => {
     const v = liveView(reversed, deriveGoal(reversed), result({ success: false, conditions: [{ met: false, value: 0.1 }] }));
     expect(v.conditions[0].detail).toBe('Speed of the crate is 0.1 m/s — needs at least 0.5 m/s');
     const held = minimalSpec({ op: 'heldFor', seconds: 3, args: [{ op: 'lt', args: [speed, 0.3] }] }, { metrics: { speed: { label: 'Speed of the crate', unit: 'm/s', expr: speed } } } as Partial<ChallengeSpec>);
-    const h = liveView(held, deriveGoal(held), result({ success: false, conditions: [{ met: false, value: 0.1, heldFor: 1.25 }] }));
-    expect(h.conditions[0].detail).toBe('Speed of the crate is 0.1 m/s — needs below 0.3 m/s, held for 1.25 s of the 3 s needed without a break');
+    const h = liveView(held, deriveGoal(held), result({ success: false, conditions: [{ met: true, value: 0.1, fraction: 0.5 }], hold: { seconds: 3, heldFor: 1.25, met: false } }));
+    // the term is judged on its own; the hold is its own line, and it says what is still missing
+    expect(h.conditions[0]).toMatchObject({ state: 'met', detail: 'Speed of the crate is 0.1 m/s — needs below 0.3 m/s' });
+    expect(h.hold).toEqual({ text: 'Held together without a break for 1.25 s of the 3 s needed', state: 'unmet' });
+    expect(h.detail).toContain('not yet been held together for 3 s without a break');
+    const done = liveView(held, deriveGoal(held), result({ success: true, conditions: [{ met: true, value: 0.1 }], hold: { seconds: 3, heldFor: 3.5, met: true } }));
+    expect(done.hold).toEqual({ text: 'Held together without a break for 3.5 s of the 3 s needed', state: 'met' });
+    expect(done.state).toBe('solved');
   });
 
   it('shows a design checked on the standard world only as partial, never as solved, with its conditions unknown', () => {
