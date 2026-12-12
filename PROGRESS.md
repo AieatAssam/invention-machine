@@ -35,3 +35,7 @@
 - 2026-12-10 (post-audit): PWA service-worker registration test un-fixme'd; it passes.
 - 2026-12-10 (post-audit): Paired GA-vs-random study started (5 challenges × 10 seeds × 640 evaluations, `tests/experiments/paired-study.ts`); still running. EVOLUTION.md §F and its regression test are pending.
 - 2026-12-10: SPEC.md: criteria 2, 3, 4, 6–14 ticked with evidence and caveats; 1 (Pages), 5 (study) and 15 (final commit and push) left open. GitHub Pages is still not enabled; that is an owner action.
+- 2026-12-11: Clipping and duct rendering fixes (`c426f49`); experiments re-run on the new generator and regression tests re-baselined (`91e2a67`); GitHub Pages deployed.
+- 2026-12-11: Contact penetration under load tightened to 0.4–4.8 mm in tested cases (was up to 42 mm) at a 26–42% simulation speed cost; 20 reference machines reworked (`750f74e`, `fbee4d0`). See docs/PHYSICS.md §9.
+- 2026-12-12: Lab Goal panel with per-condition status and separate hold line (`2ab8eae`…`9d988ac`); faster evolution defaults: staged robust evaluation, population 24, tie-break among successes (`2bfb1b5`, docs/EVOLUTION.md §G). Open: score is capped at 1.0, so fitness gain after first success is unchanged.
+- 2026-12-12: Default branch renamed to `main` by the owner.
