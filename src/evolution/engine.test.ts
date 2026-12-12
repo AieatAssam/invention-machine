@@ -309,3 +309,76 @@ describe('engine: lineage of the composite mutation arm', () => {
     expect([...ops].every((o) => o === 'mutate' || o === 'random:dedup' || o === 'immigrant')).toBe(true);
   });
 });
+
+describe('engine: tie-break and minimum improvement (2026-12-12)', () => {
+  /**
+   * Synthetic evaluator whose fitness (genes 0–2) saturates at 1 like clamped challenge objectives; genes 3–5 do
+   * not affect fitness, only the mass (10 + 20·Σ|x − 0.5| kg), so a lighter design of equal fitness exists.
+   */
+  function saturating(scale: number, offset = 0) {
+    const inner = createSyntheticEvaluator({ problem: 'sphere', dims: 3 });
+    return {
+      async evaluate(gs: import('../core').Genome[]) {
+        return gs.map((g) => {
+          const r = inner.evaluateOne(g);
+          const f = Math.min(1, offset + r.fitness * scale);
+          const mass = 10 + 20 * g.parts.slice(3).reduce((a, p) => a + Math.abs(p.x - 0.5), 0);
+          return { ...r, fitness: f, fitnessWorst: f, score: { ...r.score, fitness: f }, physical: { ...r.physical, mass } };
+        });
+      },
+    };
+  }
+  async function runSat(cfg: Partial<EvolutionConfig>, gens: number, ev = saturating(1.15)) {
+    const ops = createToyOps({ minParts: 6, maxParts: 6, fixedTopology: true });
+    const engine = createEngine(normalizeConfig({ populationSize: 16, seed: 3, ...cfg }), ops, TOY_CONTEXT, ev);
+    const reports: GenerationReport[] = [await engine.init()];
+    for (let g = 0; g < gens; g++) reports.push(await engine.step());
+    return { reports, engine };
+  }
+
+  it('defaults: tieBreak on, minImprovement 0.005', () => {
+    const c = normalizeConfig({});
+    expect(c.tieBreak).toBe(true);
+    expect(c.minImprovement).toBe(0.005);
+    expect(normalizeConfig({ tieBreak: false, minImprovement: 9 })).toMatchObject({ tieBreak: false, minImprovement: 0.5 });
+  });
+
+  it('once fitness saturates, tieBreak keeps finding lighter champions; without it the champion freezes', async () => {
+    const on = await runSat({ tieBreak: true }, 25);
+    const off = await runSat({ tieBreak: false }, 25);
+    const firstSat = (rs: GenerationReport[]) => rs.findIndex((r) => r.stats.bestEver >= 1);
+    const sOn = firstSat(on.reports), sOff = firstSat(off.reports);
+    expect(sOn).toBeGreaterThanOrEqual(0);
+    expect(sOff).toBeGreaterThanOrEqual(0);
+    const after = (rs: GenerationReport[], s: number) => rs.slice(s + 1).filter((r) => r.events.includes('new-best')).length;
+    expect(after(off.reports, sOff)).toBe(0);
+    expect(after(on.reports, sOn)).toBeGreaterThan(0);
+    const bestOn = on.engine.getState().bestEver!;
+    const satChampMass = on.reports[sOn].best.result.physical.mass;
+    expect(bestOn.result.fitness).toBe(1);
+    expect(bestOn.result.physical.mass).toBeLessThan(satChampMass);
+  });
+
+  it('tieBreak still determines the same run for the same seed and restores bit-exactly', async () => {
+    const a = await runSat({ tieBreak: true }, 10), b = await runSat({ tieBreak: true }, 10);
+    expect(JSON.stringify(a.engine.getState())).toBe(JSON.stringify(b.engine.getState()));
+    const toy = { minParts: 6, maxParts: 6, fixedTopology: true };
+    const cfg = normalizeConfig({ populationSize: 16, seed: 3, tieBreak: true });
+    const part = createEngine(cfg, createToyOps(toy), TOY_CONTEXT, saturating(1.15));
+    await part.init();
+    for (let g = 0; g < 5; g++) await part.step();
+    const restored = createEngine(cfg, createToyOps(toy), TOY_CONTEXT, saturating(1.15), JSON.parse(JSON.stringify(part.getState())));
+    for (let g = 0; g < 5; g++) await restored.step();
+    expect(JSON.stringify(restored.getState())).toBe(JSON.stringify(a.engine.getState()));
+  });
+
+  it('minImprovement: a creep of tiny gains no longer postpones stagnation recovery (champion still updates)', async () => {
+    const creep = saturating(0.004, 0.5); // the whole landscape spans < 0.005
+    const withMin = await runSat({ minImprovement: 0.005, stagnationLimit: 4, tieBreak: false }, 20, creep);
+    const without = await runSat({ minImprovement: 0, stagnationLimit: 4, tieBreak: false }, 20, saturating(0.004, 0.5));
+    const count = (rs: GenerationReport[], e: string) => rs.filter((r) => r.events.includes(e)).length;
+    expect(count(withMin.reports, 'new-best')).toBeGreaterThan(1);
+    expect(count(withMin.reports, 'stagnation-recovery')).toBeGreaterThanOrEqual(4);
+    expect(count(withMin.reports, 'stagnation-recovery')).toBeGreaterThan(count(without.reports, 'stagnation-recovery'));
+  });
+});

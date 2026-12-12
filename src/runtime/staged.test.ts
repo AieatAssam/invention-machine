@@ -112,3 +112,32 @@ describe('staged robust evaluation', () => {
     expect(stagingActive(4, { fullEvaluationGate: 0.2 })).toBe(true);
   });
 });
+
+describe('staged robust evaluation on the real stack', () => {
+  it('fully evaluated sprint machines match variation "all" exactly', async () => {
+    const { realRuntimeDeps } = await import('./deps.real');
+    const { SEED_CHALLENGES } = await import('../challenges/seed/index');
+    const { genomeOps } = await import('../genome');
+    const { Rng } = await import('../core');
+    const { genomeContextFor } = await import('./context');
+    const sprint = SEED_CHALLENGES.find((c) => c.id === 'sprint')!;
+    const spec = { ...sprint, simulation: { ...sprint.simulation, duration: 3 } };
+    const backend = new MainThreadBackend(realRuntimeDeps, { sliceMs: Infinity });
+    const binding = backend.bind(spec, { seed: 5, variation: 'all' });
+    const ctx = genomeContextFor(realRuntimeDeps.resolveChallenge(spec, { seed: 5, variationIndex: 0 }));
+    const rng = new Rng(11);
+    const genomes = Array.from({ length: 6 }, () => genomeOps.random(ctx, rng));
+    const all = await binding.evaluate(genomes);
+    const staged = await evaluateStaged((g, o, s, cb) => binding.evaluateWith(g, o, s, cb), genomes, spec.variations.count, { fullEvaluationGate: -Infinity, fullEvaluationTopK: 6 });
+    staged.forEach((r, i) => {
+      expect(r.valid).toBe(all[i].valid);
+      expect(r.fitness).toBe(all[i].fitness);
+      expect(r.fitnessWorst).toBe(all[i].fitnessWorst);
+      expect(r.score.success).toBe(all[i].score.success);
+      expect(r.score.metrics).toEqual(all[i].score.metrics);
+      expect(r.behavior).toEqual(all[i].behavior);
+      expect(r.simSteps).toBe(all[i].simSteps);
+    });
+    backend.dispose();
+  }, 120_000);
+});
