@@ -42,9 +42,20 @@ export interface GenomeOps {
   applyOperator(name: string, g: Genome, ctx: GenomeContext, rng: Rng, strength: number): Genome | null;
 }
 
+/**
+ * (optional, added 2026-12-12) What the engine tells the evaluator about a batch, so a robust evaluator can stage
+ * its work (src/runtime/staged.ts): candidates whose nominal fitness reaches `fullEvaluationGate`, or the
+ * `fullEvaluationTopK` best of the batch by nominal fitness, deserve the full (all-variation) evaluation; the
+ * rest may be scored on the nominal variation only. Evaluators are free to ignore hints.
+ */
+export interface EvaluationHints {
+  fullEvaluationGate?: number;
+  fullEvaluationTopK?: number;
+}
+
 /** Batch evaluator provided by the runtime (worker pool) or a test stub. Must preserve order. */
 export interface Evaluator {
-  evaluate(genomes: Genome[], signal?: AbortSignal): Promise<EvalResult[]>;
+  evaluate(genomes: Genome[], signal?: AbortSignal, hints?: EvaluationHints): Promise<EvalResult[]>;
 }
 
 export type AlgorithmId = 'ga' | 'es' | 'novelty' | 'map-elites' | 'nsga2' | 'random';
@@ -79,6 +90,17 @@ export interface EvolutionConfig {
   mapElitesResolution: number;
   /** NSGA-II: objective ids to optimise (empty = all challenge objectives). */
   paretoObjectives: string[];
+  /**
+   * (optional, added 2026-12-12) Rank candidates of equal fitness by worst-case fitness over variations, then by
+   * energy used, then by mass (lower is better; ≥ 2 % apart). Gives selection and the champion a direction
+   * once the challenge's score is maxed out. Absent = false (the behaviour before 2026-12-12).
+   */
+  tieBreak?: boolean;
+  /**
+   * (optional, added 2026-12-12) Smallest rise of the best-ever fitness that counts as progress for stagnation
+   * detection and adaptive mutation strength (new bests below it still become the champion). Absent = 0.
+   */
+  minImprovement?: number;
 }
 
 export interface Individual {
@@ -183,4 +205,6 @@ export const DEFAULT_EVOLUTION_CONFIG: EvolutionConfig = {
   mapElitesDims: [0, 3],
   mapElitesResolution: 12,
   paretoObjectives: [],
+  tieBreak: true,
+  minImprovement: 0.005,
 };

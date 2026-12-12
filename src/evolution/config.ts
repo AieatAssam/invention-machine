@@ -38,6 +38,8 @@ export const CONFIG_FIELDS: readonly ConfigFieldMeta[] = [
   { key: 'noveltyWeight', label: 'Novelty weight', kind: 'number', min: 0, max: 1, step: 0.01, algorithms: ['novelty'], description: 'Selection score = (1−w)·normalised fitness + w·normalised novelty. 1 = pure novelty search.' },
   { key: 'mapElitesDims', label: 'MAP-Elites axes', kind: 'dims', min: 0, max: BEHAVIOR_DIMS - 1, step: 1, algorithms: ['map-elites'], description: 'The two behaviour-descriptor dimensions spanning the MAP-Elites grid.' },
   { key: 'mapElitesResolution', label: 'Grid resolution', kind: 'int', min: 2, max: 64, step: 1, algorithms: ['map-elites'], description: 'Cells per axis of the MAP-Elites grid.' },
+  { key: 'tieBreak', label: 'Tie-break equal scores', kind: 'boolean', algorithms: EVOLVING, description: 'Among candidates with the same fitness (typically once the score is maxed out), prefer the higher worst-case score over variations, then lower energy use, then lower mass (each at least 2 % apart), so evolution keeps refining a solved design instead of drifting.' },
+  { key: 'minImprovement', label: 'Minimum improvement', kind: 'number', min: 0, max: 0.5, step: 0.001, algorithms: EVOLVING, description: 'Smallest rise of the best fitness that counts as progress for stagnation detection and adaptive mutation. Smaller gains still update the champion, but do not hold off stagnation recovery.' },
   { key: 'paretoObjectives', label: 'Pareto objectives', kind: 'strings', algorithms: ['nsga2'], description: 'Objective ids to optimise jointly (normalised, maximised). Empty = all challenge objectives.' },
 ];
 
@@ -145,5 +147,7 @@ export function normalizeConfig(partial: Partial<EvolutionConfig> = {}): Evoluti
     mapElitesDims: dims,
     mapElitesResolution: int(p.mapElitesResolution, d.mapElitesResolution, 2, 64),
     paretoObjectives: objectives,
+    tieBreak: typeof p.tieBreak === 'boolean' ? p.tieBreak : (d.tieBreak ?? false),
+    minImprovement: clamp(num(p.minImprovement, d.minImprovement ?? 0), 0, 0.5),
   };
 }

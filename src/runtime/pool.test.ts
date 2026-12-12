@@ -336,7 +336,10 @@ describe('WorkerPool', () => {
 describe('perf modes', () => {
   it('sizes pools from cores, mode and device limits', () => {
     expect(poolSizeFor('battery', { hardwareConcurrency: 16 })).toBe(1);
-    expect(poolSizeFor('balanced', { hardwareConcurrency: 8 })).toBe(4);
+    // balanced: all cores but two (UI thread + live-view worker), at most 8 (was ⌊cores/2⌋ = 4 until 2026-12-12)
+    expect(poolSizeFor('balanced', { hardwareConcurrency: 8 })).toBe(6);
+    expect(poolSizeFor('balanced', { hardwareConcurrency: 4 })).toBe(2);
+    expect(poolSizeFor('balanced', { hardwareConcurrency: 32 })).toBe(8);
     expect(poolSizeFor('max', { hardwareConcurrency: 8 })).toBe(7);
     expect(poolSizeFor('max', { hardwareConcurrency: 1 })).toBe(1);
     expect(poolSizeFor('balanced', { hardwareConcurrency: 1 })).toBe(1);

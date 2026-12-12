@@ -11,6 +11,8 @@ import { ArchiveView, DiversityView, LineageView, ProgressView, StatsView } from
 import { BestCard } from './BestCard';
 import { ExperimentControls } from './ExperimentControls';
 import { FeaturedViewport } from './FeaturedViewport';
+import { GoalPanel } from './GoalPanel';
+import { useGoalUi } from './goalState';
 import { Inspector } from './Inspector';
 import { LabBar } from './LabBar';
 import { PopulationGrid } from './PopulationGrid';
@@ -129,6 +131,7 @@ function DesktopLab() {
           </div>
         ) : (
           <section className="panel" style={{ height: '100%' }}>
+            <GoalPanel />
             <div style={{ display: 'flex', alignItems: 'stretch' }}>
               <div style={{ flex: 1, minWidth: 0 }}><Tabs idBase="side" label="Side panel" tabs={sideTabs} value={ui.sideTab} onChange={ui.setSideTab} /></div>
               <button type="button" className="btn btn--ghost btn--icon" style={{ borderBottom: '1px solid var(--rule)', borderRadius: 0, minHeight: 35 }} aria-label="Collapse side panel" aria-expanded="true" onClick={() => ui.setLayout({ sideCollapsed: true })}><Icon name="collapseRight" /></button>
@@ -157,6 +160,7 @@ function AnalyticsBody({ tab }: { tab: AnalyticsTab }) {
 const SHORT_Q = '(max-width: 760px) and (max-height: 560px)';
 
 const MOBILE_TABS: { id: MobileTab; label: string; icon: IconName }[] = [
+  { id: 'goal', label: 'Goal', icon: 'info' },
   { id: 'population', label: 'Population', icon: 'population' },
   { id: 'best', label: 'Candidate', icon: 'trophy' },
   { id: 'progress', label: 'Charts', icon: 'chart' },
@@ -170,8 +174,14 @@ function MobileLab() {
   const setTab = useUi((s) => s.setMobileTab);
   const alg = useLab((s) => s.config.algorithm);
   const landing = useLanding();
+  // The goal of a newly opened challenge is shown once, automatically, on the phone.
+  const challengeId = useLab((s) => s.challengeId);
+  useEffect(() => {
+    if (challengeId && useGoalUi.getState().markSeen(challengeId)) setTab('goal');
+  }, [challengeId, setTab]);
   let body: ReactNode;
   switch (tab) {
+    case 'goal': body = <div className="panel__body"><GoalPanel collapsible={false} /></div>; break;
     case 'population': body = <PopulationGrid compact />; break;
     case 'best': body = <div className="panel__body"><BestCard /></div>; break;
     case 'progress': body = <div className="panel__body charts-stack"><ProgressView /><DiversityView /><div><ArchiveView /></div><StatsView /></div>; break;
@@ -179,7 +189,7 @@ function MobileLab() {
     case 'inspect': body = <div className="panel__body"><Inspector /></div>; break;
     case 'setup': body = <div className="panel__body"><ExperimentControls /><div className="mobile-export"><LabExportMenu className="btn" /></div></div>; break;
   }
-  if (landing && tab !== 'setup') body = <LabLanding compact />;
+  if (landing && tab !== 'setup' && tab !== 'goal') body = <LabLanding compact />;
   void alg;
   const panelRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);

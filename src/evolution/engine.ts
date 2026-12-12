@@ -5,7 +5,7 @@
  */
 import { BEHAVIOR_DIMS, DISQUALIFIED_FITNESS, Rng, hashString } from '../core';
 import type {
-  EngineState, EvalResult, Evaluator, EvolutionConfig, EvolutionEngine, GenerationReport, GenerationStats,
+  EngineState, EvalResult, EvaluationHints, Evaluator, EvolutionConfig, EvolutionEngine, GenerationReport, GenerationStats,
   Genome, GenomeContext, GenomeOps, Individual, LineageRecord, RngState,
 } from '../core';
 import { normalizeConfig } from './config';
@@ -51,6 +51,8 @@ export interface EngineInternal {
   hyperGens: number;
   immigrantsPending: boolean;
   recoveries: number;
+  /** Best-ever fitness at the last progress (`minImprovement` reference; absent in pre-2026-12-12 checkpoints). */
+  progressRef?: number;
   /** Injected genomes waiting for a slot. */
   pending: Genome[];
   /**
@@ -106,6 +108,35 @@ function rankFitness(i: Individual): number { return usableInd(i) ? i.result.fit
 /** Best-first ordering by usability, then fitness, then score (stable). */
 function byFitness(a: Individual, b: Individual): number {
   return rankFitness(b) - rankFitness(a) || b.score - a.score;
+}
+
+/** Fitness values closer than this are a tie for `tieBreak`. */
+export const TIE_EPS = 1e-9;
+/** Relative margin by which energy / mass must be lower to win a tie. */
+export const TIE_MARGIN = 0.02;
+
+/**
+ * Tie-break between two usable individuals of equal fitness (negative: `a` is better): higher worst-case
+ * fitness over variations, then energy used lower by ≥ TIE_MARGIN, then mass lower by ≥ TIE_MARGIN; 0 if none
+ * decides. Only these physically meaningful, challenge-independent secondary measures; fitness itself is the
+ * challenge's and is never changed.
+ */
+export function tieCompare(a: Individual, b: Individual): number {
+  const ra = a.result, rb = b.result;
+  const wa = Number.isFinite(ra.fitnessWorst) ? ra.fitnessWorst : ra.fitness;
+  const wb = Number.isFinite(rb.fitnessWorst) ? rb.fitnessWorst : rb.fitness;
+  if (Math.abs(wb - wa) > 1e-6) return wb - wa;
+  const lower = (x: number, y: number) => (x < y * (1 - TIE_MARGIN) ? -1 : y < x * (1 - TIE_MARGIN) ? 1 : 0);
+  const e = lower(finite(ra.physical?.energyUsed), finite(rb.physical?.energyUsed));
+  if (e) return e;
+  return lower(finite(ra.physical?.mass), finite(rb.physical?.mass));
+}
+
+/** `byFitness` with ties (|Δfitness| ≤ TIE_EPS between usable individuals) decided by `tieCompare`. */
+function byFitnessTie(a: Individual, b: Individual): number {
+  const d = rankFitness(b) - rankFitness(a);
+  if (Math.abs(d) > TIE_EPS || !usableInd(a) || !usableInd(b)) return d || b.score - a.score;
+  return tieCompare(a, b) || b.score - a.score;
 }
 
 function abortError(): Error {
@@ -180,9 +211,12 @@ export class Engine implements EvolutionEngine {
   private inflight: EngineState | null = null;
   private transient: Transient = { carry: [] };
   private readonly operatorNames: string[];
+  /** Best-first ordering (with `tieBreak`: equal fitness decided by tieCompare). */
+  private readonly cmp: (a: Individual, b: Individual) => number;
 
   constructor(config: EvolutionConfig, private readonly ops: GenomeOps, private readonly ctx: GenomeContext, private readonly evaluator: Evaluator, restore?: EngineState) {
     this.config = normalizeConfig(config);
+    this.cmp = this.config.tieBreak ? byFitnessTie : byFitness;
     let names: string[] = [];
     try { names = typeof ops.mutationOperators === 'function' ? ops.mutationOperators() : []; } catch { names = []; }
     this.operatorNames = [...new Set(names.filter((n) => typeof n === 'string' && n.length > 0))];
@@ -260,7 +294,7 @@ export class Engine implements EvolutionEngine {
         births.push(b);
       }
       if (this.config.algorithm === 'ga' && this.config.islands > 1) births.forEach((b, i) => { b.island = i % this.config.islands; });
-      const results = await this.evaluateBatch(births, signal);
+      const results = await this.evaluateBatch(births, signal, this.evaluationHints(true));
       this.internal.initialized = true;
       return this.finish(births, results, [], true);
     });
@@ -271,7 +305,7 @@ export class Engine implements EvolutionEngine {
     return this.transaction(signal, async () => {
       const events: string[] = [];
       const births = this.breedGeneration();
-      const results = await this.evaluateBatch(births, signal);
+      const results = await this.evaluateBatch(births, signal, this.evaluationHints(false));
       this.generation++;
       return this.finish(births, results, events, false);
     });
@@ -310,11 +344,28 @@ export class Engine implements EvolutionEngine {
     }
   }
 
-  private async evaluateBatch(births: Birth[], signal?: AbortSignal): Promise<EvalResult[]> {
+  /**
+   * Hints for a staged robust evaluator (src/runtime/staged.ts; ignored by every other evaluator): only
+   * fitness-driven algorithms with elitist survival (GA, ES) pass them. The gate is the fitness of the
+   * E-th best usable individual (E = elites / μ): a child below it cannot enter the elite, so its exact robust
+   * score does not change selection much. For the first population there is no gate: the E best by nominal
+   * fitness are evaluated fully.
+   */
+  private evaluationHints(isInit: boolean): EvaluationHints | undefined {
+    const algo = this.config.algorithm;
+    if (algo !== 'ga' && algo !== 'es') return undefined;
+    const E = Math.max(1, this.config.elitism);
+    if (isInit) return { fullEvaluationTopK: E };
+    const fits = this.population.filter(usableInd).map((p) => p.result.fitness).sort((a, b) => b - a);
+    if (!fits.length) return { fullEvaluationTopK: E };
+    return { fullEvaluationGate: fits[Math.min(E, fits.length) - 1], fullEvaluationTopK: 1 };
+  }
+
+  private async evaluateBatch(births: Birth[], signal?: AbortSignal, hints?: EvaluationHints): Promise<EvalResult[]> {
     throwIfAborted(signal);
     if (births.length === 0) return [];
     const genomes = births.map((b) => b.genome);
-    const res = await this.evaluator.evaluate(genomes, signal);
+    const res = await (hints ? this.evaluator.evaluate(genomes, signal, hints) : this.evaluator.evaluate(genomes, signal));
     throwIfAborted(signal);
     if (!Array.isArray(res) || res.length !== genomes.length) throw new Error(`Evaluator returned ${Array.isArray(res) ? res.length : 'no'} results for ${genomes.length} genomes`);
     this.evaluations += genomes.length;
@@ -498,7 +549,7 @@ export class Engine implements EvolutionEngine {
       let members = this.population.filter((p) => this.islandOf(p) === isl);
       if (members.length === 0) members = this.population; // degenerate island: borrow from everyone
       const size = sizes[isl];
-      const sorted = [...members].sort(byFitness);
+      const sorted = [...members].sort(this.cmp);
       const anyUsable = sorted.some(usableInd);
       const eligible = anyUsable ? sorted.filter(usableInd) : sorted;
       const eCount = cfg.elitism <= 0 ? 0 : Math.min(size - 1, eligible.length, Math.max(1, Math.round((cfg.elitism * size) / cfg.populationSize)));
@@ -577,7 +628,7 @@ export class Engine implements EvolutionEngine {
     const ga = this.gaState();
     const m = ga.imm ?? { iu: 0, iw: 0, vu: 0, vw: 0 };
     const E = Math.max(2, Math.min(this.config.elitism, this.population.length));
-    const elite = new Set([...this.population].sort(byFitness).slice(0, E).filter(usableInd).map((p) => p.genome.id));
+    const elite = new Set([...this.population].sort(this.cmp).slice(0, E).filter(usableInd).map((p) => p.genome.id));
     let iu = 0, iw = 0, vu = 0, vw = 0;
     for (const b of births) {
       const win = elite.has(b.genome.id) ? 1 : 0;
@@ -590,7 +641,7 @@ export class Engine implements EvolutionEngine {
 
   private esParents(): Individual[] {
     const mu = clamp(this.config.elitism, 1, this.config.populationSize);
-    return [...this.population].sort(byFitness).slice(0, mu);
+    return [...this.population].sort(this.cmp).slice(0, mu);
   }
 
   private breedES(strength: number, seen: Set<number>): Birth[] {
@@ -685,20 +736,35 @@ export class Engine implements EvolutionEngine {
       case 'novelty': progressed = this.surviveNovelty(offspring, isInit); break;
       case 'map-elites': progressed = this.surviveMapElites(offspring, isInit); break;
       case 'nsga2': progressed = this.surviveNSGA2(offspring, isInit); break;
-      case 'random': default: this.population = [...this.population, ...offspring].sort(byFitness).slice(0, this.config.populationSize); this.archive = [];
+      case 'random': default: this.population = [...this.population, ...offspring].sort(this.cmp).slice(0, this.config.populationSize); this.archive = [];
     }
     this.transient = { carry: [] };
 
     // best ever
     let improved = false;
+    let tieImproved = false;
     const candidates = [...offspring, ...this.population];
     for (const c of candidates) {
       if (!this.bestEver || rankFitness(c) > rankFitness(this.bestEver) + 1e-12 * Math.max(1, Math.abs(rankFitness(this.bestEver)))) {
         if (this.bestEver && !usableInd(c) && usableInd(this.bestEver)) continue;
         this.bestEver = c; improved = true;
+      } else if (this.config.tieBreak && usableInd(c) && usableInd(this.bestEver) && c.genome.id !== this.bestEver.genome.id
+        && Math.abs(rankFitness(c) - rankFitness(this.bestEver)) <= TIE_EPS && tieCompare(c, this.bestEver) < 0) {
+        this.bestEver = c; improved = true; tieImproved = true;
       }
     }
     if (improved) events.push('new-best');
+    // Progress for stagnation / adaptive strength: a rise of at least `minImprovement` over the best-ever fitness at
+    // the last progress (a run of tiny gains no longer postpones stagnation recovery forever), or a won tie.
+    const minImp = this.config.minImprovement ?? 0;
+    let meaningful = improved;
+    if (this.bestEver && usableInd(this.bestEver)) {
+      const bf = rankFitness(this.bestEver);
+      const ref = this.internal.progressRef;
+      if (isInit || ref === undefined) this.internal.progressRef = bf;
+      else if (minImp > 0 && improved && !tieImproved) meaningful = bf >= ref + minImp - 1e-12;
+      if (!isInit && meaningful) this.internal.progressRef = bf;
+    }
 
     // adaptive operator credit (mutation-only children credit their operator arm;
     // recombined children credit the crossover gate instead, so a destructive
@@ -744,7 +810,7 @@ export class Engine implements EvolutionEngine {
 
     // stagnation & adaptive strength
     if (!isInit) {
-      const progress = improved || progressed;
+      const progress = meaningful || progressed;
       this.internal.stagnation = progress ? 0 : this.internal.stagnation + 1;
       if (this.config.adaptiveMutation) {
         const lo = Math.max(0.02, this.config.mutationStrength * 0.2);
@@ -761,7 +827,7 @@ export class Engine implements EvolutionEngine {
 
     const stats = this.computeStats(results);
     this.history.push(stats);
-    const best = [...this.population].sort(byFitness)[0] ?? (this.bestEver as Individual);
+    const best = [...this.population].sort(this.cmp)[0] ?? (this.bestEver as Individual);
     return {
       stats,
       population: this.reportPopulation(),
@@ -773,7 +839,7 @@ export class Engine implements EvolutionEngine {
   }
 
   private reportPopulation(): Individual[] {
-    return [...this.population].sort(byFitness);
+    return [...this.population].sort(this.cmp);
   }
 
   // GA ---------------------------------------------------------------
@@ -792,12 +858,12 @@ export class Engine implements EvolutionEngine {
       const I = cfg.islands;
       const byIsland: Individual[][] = Array.from({ length: I }, () => []);
       for (const p of pop) byIsland[this.islandOf(p)].push(p);
-      const migrants: Individual[][] = byIsland.map((m) => [...m].sort(byFitness).filter(usableInd).slice(0, cfg.migrationCount));
+      const migrants: Individual[][] = byIsland.map((m) => [...m].sort(this.cmp).filter(usableInd).slice(0, cfg.migrationCount));
       for (let i = 0; i < I; i++) {
         const dst = (i + 1) % I;
         const incoming = migrants[i];
         if (!incoming.length) continue;
-        const target = [...byIsland[dst]].sort(byFitness);
+        const target = [...byIsland[dst]].sort(this.cmp);
         const keep = target.slice(0, Math.max(0, target.length - incoming.length));
         const copies = incoming.map((m) => {
           const genome = this.stamp(m.genome, [m.genome.id], 'migration', this.generation);
@@ -853,11 +919,29 @@ export class Engine implements EvolutionEngine {
       if (next.length < 2) ga.threshold = Math.max(1e-6, ga.threshold * 0.85);
       else if (next.length > maxSpecies) ga.threshold = Math.min(1e6, ga.threshold * 1.15);
     } else {
-      pop = pop.map((p) => ({ ...p, score: rankFitness(p) }));
+      pop = this.tieScores(pop.map((p) => ({ ...p, score: rankFitness(p) })));
     }
     this.population = pop;
     this.archive = [];
     return false;
+  }
+
+  /**
+   * With `tieBreak`: add a tiny bonus (< 1e-10, far below TIE_EPS) to the selection score of individuals that win
+   * ties, so tournaments prefer them too. Scores of individuals without an equal-fitness peer are unchanged.
+   */
+  private tieScores(pop: Individual[]): Individual[] {
+    if (!this.config.tieBreak) return pop;
+    const order = pop.map((_, i) => i).sort((i, j) => this.cmp(pop[i], pop[j]) || i - j);
+    const out = [...pop];
+    for (let s = 0; s < order.length;) {
+      let e = s;
+      while (e + 1 < order.length && usableInd(pop[order[e + 1]]) && usableInd(pop[order[s]])
+        && Math.abs(rankFitness(pop[order[e + 1]]) - rankFitness(pop[order[s]])) <= TIE_EPS) e++;
+      if (e > s) for (let k = s; k <= e; k++) out[order[k]] = { ...pop[order[k]], score: pop[order[k]].score + 1e-12 * (e - k) };
+      s = e + 1;
+    }
+    return out;
   }
 
   // ES ---------------------------------------------------------------
@@ -881,7 +965,7 @@ export class Engine implements EvolutionEngine {
       }
     }
     const parents = isInit ? [] : this.transient.carry;
-    this.population = [...parents, ...offspring].map((p) => ({ ...p, score: rankFitness(p) })).sort(byFitness);
+    this.population = [...parents, ...offspring].map((p) => ({ ...p, score: rankFitness(p) })).sort(this.cmp);
     const keep = new Set(this.population.map((p) => p.genome.id));
     const sigma: Record<string, number> = {};
     for (const id of Object.keys(es.sigma).sort()) if (keep.has(id)) sigma[id] = es.sigma[id];
@@ -956,8 +1040,8 @@ export class Engine implements EvolutionEngine {
     me.coverage = grid.coverage();
     me.qdScore = grid.qdScore(me.fitnessOffset ?? 0);
     this.archive = elites;
-    let pop = [...elites].sort(byFitness).slice(0, cfg.populationSize);
-    if (pop.length === 0) pop = [...offspring].sort(byFitness).slice(0, cfg.populationSize);
+    let pop = [...elites].sort(this.cmp).slice(0, cfg.populationSize);
+    if (pop.length === 0) pop = [...offspring].sort(this.cmp).slice(0, cfg.populationSize);
     this.population = pop;
     return filled + improvedCells > 0;
   }

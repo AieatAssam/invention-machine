@@ -26,13 +26,18 @@ export function detectHardware(): HardwareInfo {
   };
 }
 
+/** Upper bound of the balanced mode's pool (memory: each worker holds its own WASM heap). */
+export const BALANCED_MAX = 8;
+
 /** Number of evaluation workers for a perf mode. Always ≥ 1. */
 export function poolSizeFor(mode: PerfMode, hw: HardwareInfo = detectHardware()): number {
   const cores = Math.max(1, Math.floor(hw.hardwareConcurrency ?? 2));
   let n: number;
   switch (mode) {
     case 'battery': return 1;
-    case 'balanced': n = Math.floor(cores / 2); break;
+    // Balanced keeps one core for the UI thread and one for the live-view worker (2026-12-12; was ⌊cores/2⌋,
+    // which left half of an 8-thread machine idle while evolving), at most BALANCED_MAX workers.
+    case 'balanced': n = Math.min(BALANCED_MAX, Math.max(Math.floor(cores / 2), cores - 2)); break;
     case 'max': n = cores - 1; break;
     default: n = 1;
   }

@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS, type AppSettings } from '@/persist';
 import type { ViewportOverlays } from '../viewport/types';
 import { DEFAULT_OVERLAYS } from '../viewport/types';
 
-export type MobileTab = 'population' | 'best' | 'progress' | 'lineage' | 'inspect' | 'setup';
+export type MobileTab = 'goal' | 'population' | 'best' | 'progress' | 'lineage' | 'inspect' | 'setup';
 export type SideTab = 'best' | 'inspect' | 'setup';
 export type AnalyticsTab = 'progress' | 'diversity' | 'map' | 'lineage' | 'stats';
 

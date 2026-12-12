@@ -253,7 +253,7 @@ input[type='range'].range { -webkit-appearance: none; appearance: none; width: 1
   .lab__bottom, .lab__side { display: none; }
   .lab__mobile { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--rule); background: var(--bg-1); }
   .mtabs {
-    display: grid; grid-template-columns: repeat(6, 1fr); flex: none; border-top: 1px solid var(--rule); background: var(--bg-1);
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); flex: none; border-top: 1px solid var(--rule); background: var(--bg-1);
     padding-bottom: env(safe-area-inset-bottom);
   }
   .mtabs button { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 54px; border: 0; background: none; color: var(--ink-3); font-size: 10.5px; cursor: pointer; }

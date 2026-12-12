@@ -275,3 +275,50 @@ describe('runHeadless', () => {
     expect(res.generations).toBe(2);
   });
 });
+
+describe('ExperimentController — staged robust evaluation (2026-12-12)', () => {
+  const rspec = fakeSpec({ duration: 0.3, variations: 4 });
+  const rconfig: EvolutionConfig = { ...DEFAULT_EVOLUTION_CONFIG, seed: 9, populationSize: 12, elitism: 3 };
+
+  async function robustRun(robustStaging: boolean | undefined, gens = 4) {
+    const deps = { ...createFakeDeps() };
+    const { createEngine } = await import('../evolution');
+    deps.createEngine = (cfg, ops, ctx, ev, restore) => createEngine(cfg, ops, ctx, ev, restore);
+    const backend = new MainThreadBackend(deps, { sliceMs: Infinity });
+    cleanup.push(() => backend.dispose());
+    const c = new ExperimentController({ deps, backend, visibility: null, throughputIntervalMs: 0 });
+    cleanup.push(() => c.dispose());
+    const champs: { result: import('../core').EvalResult; individual: import('../core').Individual }[] = [];
+    c.on('champion', (e) => champs.push(e));
+    const before = deps.counters.created;
+    c.start(rspec, rconfig, { perfMode: 'balanced', robust: true, robustStaging });
+    const reports = await runUntil(c, gens);
+    const sims = deps.counters.created - before;
+    // champion re-checks share the (now paused) binding: let them finish
+    c.resume(); await c.whenChampionIdle(); c.pause();
+    return { reports, champs, sims, c };
+  }
+
+  it('is on by default in robust mode, simulates fewer variations and stays deterministic', async () => {
+    const a = await robustRun(undefined), b = await robustRun(undefined), full = await robustRun(false);
+    expect(a.c.options?.robustStaging).toBe(true);
+    expect(fingerprint(a.reports)).toEqual(fingerprint(b.reports));
+    expect(a.sims).toBeLessThan(full.sims * 0.75);
+    const partial = (r: GenerationReport) => r.population.filter((p) => p.result.score.metrics['robust:partial']).length;
+    expect(a.reports.some((r) => partial(r) > 0)).toBe(true);
+    expect(full.reports.every((r) => partial(r) === 0)).toBe(true);
+    // the best of every staged generation is fully evaluated (never a nominal-only score)
+    for (const r of a.reports) expect(r.best.result.score.metrics['robust:partial']).toBeUndefined();
+  });
+
+  it('champion checks of a robust run reuse the all-variation result and attach the nominal replay', async () => {
+    const { champs } = await robustRun(true, 3);
+    expect(champs.length).toBeGreaterThan(0);
+    for (const ch of champs) {
+      expect(ch.result.fitness).toBe(ch.individual.result.fitness);
+      expect(ch.result.score.metrics['robust:variations']).toBe(4);
+      expect(ch.result.replay).toBeDefined();
+      expect(ch.result.replay!.variationIndex).toBe(0);
+    }
+  });
+});

@@ -24,6 +24,7 @@ export {
   type ExperimentOptions, type ExperimentCheckpoint, type CheckpointStore, type VisibilitySource,
 } from './controller';
 export { genomeContextFor } from './context';
+export { evaluateStaged, selectFull, stagingActive, PARTIAL_METRIC, type EvaluateWith } from './staged';
 export { runHeadless, type HeadlessOptions, type HeadlessResult } from './headless';
 export { Emitter } from './emitter';
 export { type Clock, realClock, Gate, BusyClock, sleep, yieldToEventLoop } from './schedule';

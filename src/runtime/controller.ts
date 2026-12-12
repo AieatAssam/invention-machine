@@ -28,6 +28,7 @@ import { Emitter } from './emitter';
 import { type PerfMode, interGenerationDelayFor } from './perf';
 import { isAbortError } from './protocol';
 import { type Clock, realClock } from './schedule';
+import { PARTIAL_METRIC, evaluateStaged, stagingActive } from './staged';
 
 export type ControllerState = 'idle' | 'running' | 'paused' | 'stopping' | 'stopped' | 'error';
 
@@ -40,6 +41,12 @@ export interface ExperimentOptions {
   perfMode: PerfMode;
   /** Pause automatically (reason 'generation-limit') once this generation number is reached. */
   maxGenerations?: number;
+  /**
+   * (added 2026-12-12) Robust mode only: staged evaluation (src/runtime/staged.ts) — every candidate runs the
+   * nominal variation, only candidates that can reach the engine's elite run all variations. Default true;
+   * false = every candidate runs every variation (the behaviour before 2026-12-12).
+   */
+  robustStaging?: boolean;
 }
 
 export interface ExperimentCheckpoint {
@@ -123,6 +130,8 @@ export interface StartOptions {
   evalSeed?: number;
   maxGenerations?: number;
   experimentId?: string;
+  /** See ExperimentOptions.robustStaging (default true). */
+  robustStaging?: boolean;
 }
 
 let idCounter = 0;
@@ -206,6 +215,7 @@ export class ExperimentController {
       evalSeed: opts.evalSeed ?? defaultEvalSeed(config),
       perfMode: opts.perfMode ?? this.o.backend.perfMode,
       maxGenerations: opts.maxGenerations,
+      robustStaging: opts.robustStaging ?? true,
     };
     this.experimentId = opts.experimentId ?? `exp-${spec.id}-${config.seed}-${this.wall().toString(36)}-${(idCounter++).toString(36)}`;
     this.setup(spec, config, options, undefined, opts.seeds);
@@ -363,12 +373,18 @@ export class ExperimentController {
     const evalOpts: EvalOptions = { seed: options.evalSeed, variation: options.robust ? 'all' : 0, difficulty: options.difficulty };
     const binding = backend.bind(spec, evalOpts);
     this.binding = binding;
+    const variationCount = Math.max(1, Math.floor(nominal.variations?.count ?? 1));
+    const staged = options.robust && options.robustStaging !== false && variationCount > 1;
     // The engine's evaluator streams each finished candidate (same options as binding.evaluate).
     const engineEvaluator: Evaluator = {
-      evaluate: (genomes, signal) => {
+      evaluate: (genomes, signal, hints) => {
         const generation = this.genIndex;
         this.genTotal += genomes.length;
-        return binding.evaluateWith(genomes, {}, signal, (index, result) => this.onCandidate(generation, genomes[index], index, result));
+        const onResult = (index: number, result: EvalResult) => this.onCandidate(generation, genomes[index], index, result);
+        if (staged && stagingActive(variationCount, hints)) {
+          return evaluateStaged((gs, o, s, cb) => binding.evaluateWith(gs, o, s, cb), genomes, variationCount, hints!, signal, onResult);
+        }
+        return binding.evaluateWith(genomes, {}, signal, onResult);
       },
     };
     this.engine = deps.createEngine(config, deps.genomeOps, genomeContextFor(nominal), engineEvaluator, restore);
@@ -515,13 +531,33 @@ export class ExperimentController {
         const job = this.championQueued;
         this.championQueued = null;
         try {
-          const [result] = await this.binding!.evaluateWith([job.individual.genome], { variation: 'all', record: true }, this.abort.signal);
+          const result = await this.championResult(job.individual, this.abort.signal);
           if (result) this.events.emit('champion', { generation: job.generation, individual: job.individual, result });
         } catch (error) {
           if (!isAbortError(error)) this.events.emit('error', { phase: 'champion', error });
         }
       }
     } finally { this.championRunning = null; }
+  }
+
+  /**
+   * All-variation result of a champion, with the nominal replay. When the run itself evaluates robustly the
+   * champion's own result already IS the all-variation result (evaluation is deterministic), so only the nominal
+   * variation is re-simulated, to record the replay (2026-12-12; before, every variation was simulated again).
+   */
+  private async championResult(ind: Individual, signal: AbortSignal): Promise<EvalResult | undefined> {
+    const r = ind.result;
+    const complete = this.opts?.robust && r.valid && !r.score.disqualified && !r.score.metrics?.[PARTIAL_METRIC]
+      && (r.score.metrics?.['robust:variations'] ?? 0) > 1;
+    if (complete) {
+      const [nominal] = await this.binding!.evaluateWith([ind.genome], { variation: 0, record: true }, signal);
+      if (!nominal) return undefined;
+      const out: EvalResult = { ...r, simSteps: r.simSteps, wallMs: nominal.wallMs };
+      if (nominal.replay) out.replay = nominal.replay;
+      return out;
+    }
+    const [result] = await this.binding!.evaluateWith([ind.genome], { variation: 'all', record: true }, signal);
+    return result;
   }
 
   /** Resolves once any in-flight champion re-evaluation has finished (tests / UI). */
