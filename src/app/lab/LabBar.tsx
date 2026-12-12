@@ -7,6 +7,8 @@ import { href } from '../router';
 import { useServices } from '../services/context';
 import { branchExperiment, resetExperiment, startExperiment } from '../state/labActions';
 import { useLab } from '../state/labStore';
+import { MOBILE_Q } from './useIsMobile';
+import { useGoalUi } from './goalState';
 import { useUi } from '../state/uiStore';
 import { GenProgress } from './GenProgress';
 import { CAT_LABEL } from './LabLanding';
@@ -35,6 +37,13 @@ export function LabBar() {
     const order = [...CHALLENGE_CATEGORIES as readonly string[], ...[...by.keys()].filter((k) => !(CHALLENGE_CATEGORIES as readonly string[]).includes(k))];
     return order.filter((k) => by.has(k)).map((k) => [k, by.get(k)!] as const);
   }, [challenges]);
+  // A challenge the user picks for the first time opens its goal on the phone, in the same event
+  // (so it can never race a tab the user taps next). Challenges set by URL or hand-off do not.
+  const chooseChallenge = (id: string) => {
+    setChallengeId(id);
+    const g = useGoalUi.getState();
+    if (typeof matchMedia === 'function' && matchMedia(MOBILE_Q).matches && !g.tabChosen && g.markSeen(id)) useUi.getState().setMobileTab('goal');
+  };
   const guard = (p: Promise<unknown> | undefined) => p?.catch((e) => showToast(`Could not complete: ${e instanceof Error ? e.message : String(e)}`));
 
   return (
@@ -42,7 +51,7 @@ export function LabBar() {
       <button type="button" className="btn btn--ghost btn--icon show-sm" aria-label="Open navigation" onClick={() => useUi.getState().setDrawer(true)}><Icon name="menu" /></button>
       <div className="labbar__challenge">
         <label htmlFor={id} className="sr-only">Challenge</label>
-        <select id={id} className="select" value={challengeId ?? ''} disabled={active} onChange={(e) => setChallengeId(e.target.value)}>
+        <select id={id} className="select" value={challengeId ?? ''} disabled={active} onChange={(e) => chooseChallenge(e.target.value)}>
           {groups.map(([cat, list]) => (
             <optgroup key={cat} label={CAT_LABEL[cat as keyof typeof CAT_LABEL] ?? cat}>
               {list.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}

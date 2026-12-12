@@ -174,11 +174,6 @@ function MobileLab() {
   const setTab = useUi((s) => s.setMobileTab);
   const alg = useLab((s) => s.config.algorithm);
   const landing = useLanding();
-  // The goal of a newly opened challenge is shown once, automatically, on the phone.
-  const challengeId = useLab((s) => s.challengeId);
-  useEffect(() => {
-    if (challengeId && useGoalUi.getState().markSeen(challengeId)) setTab('goal');
-  }, [challengeId, setTab]);
   let body: ReactNode;
   switch (tab) {
     case 'goal': body = <div className="panel__body"><GoalPanel collapsible={false} /></div>; break;
@@ -189,11 +184,14 @@ function MobileLab() {
     case 'inspect': body = <div className="panel__body"><Inspector /></div>; break;
     case 'setup': body = <div className="panel__body"><ExperimentControls /><div className="mobile-export"><LabExportMenu className="btn" /></div></div>; break;
   }
-  if (landing && tab !== 'setup' && tab !== 'goal') body = <LabLanding compact />;
+  // first visit: the guided landing stays; the goal of the selected challenge sits below it
+  if (landing && tab === 'goal') body = <><LabLanding compact /><div className="panel__body"><GoalPanel collapsible={false} /></div></>;
+  else if (landing && tab !== 'setup') body = <LabLanding compact />;
   void alg;
   const panelRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const open = (id: MobileTab) => {
+    useGoalUi.getState().noteTabChosen();
     setTab(id);
     // short screens scroll the whole lab: bring the chosen panel into view under the drawing
     if (typeof matchMedia === 'function' && matchMedia(SHORT_Q).matches) {

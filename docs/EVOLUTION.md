@@ -135,7 +135,24 @@ Mechanisms shared by the algorithms:
     elite set (top max(2, `elitism`)) of the next generation.
 - **Stagnation recovery**: after `stagnationLimit` generations without progress,
   25 % of the next generation are random immigrants and mutation strength is
-  multiplied by 2.5 for 3 generations (hyper-mutation).
+  multiplied by 2.5 for 3 generations (hyper-mutation). *Progress* is a rise of
+  the best-ever fitness by at least `minImprovement` over its value at the last
+  progress (or a won tie, below), or a MAP-Elites / NSGA-II archive gain. A new
+  best below that margin still becomes the champion but no longer resets the
+  stagnation counter or shrinks the mutation strength (added 2026-12-12, §G;
+  before, any rise counted, so a creep of +0.001 gains postponed recovery
+  indefinitely).
+- **Tie-break** (`tieBreak`, added 2026-12-12, §G): candidates whose fitness is
+  equal (|Δ| ≤ 10⁻⁹, typically 1.0 once every objective is maxed out) are
+  ranked by worst-case fitness over variations, then by energy used, then by
+  mass (lower wins when ≥ 2 % lower). This decides elites, ES parents,
+  tournaments (through a < 10⁻¹⁰ score bonus) and the champion. The challenge's
+  fitness is never changed.
+- **Evaluation hints** (added 2026-12-12): GA and ES pass the evaluator the
+  fitness of their E-th best individual (E = `elitism` / μ) as
+  `fullEvaluationGate`, and for the first population `fullEvaluationTopK` = E.
+  Evaluators may ignore them; the runtime's staged robust evaluation uses them
+  (§1.4 Robust evaluation).
 - **Injection**: user-edited genomes can be injected into the next generation.
 - **Invalid candidates** (failed validation, integrity flag, disqualification)
   get fitness −10⁶ and are never elites or champions.
@@ -188,6 +205,23 @@ change any flagged variation invalidated the candidate and a disqualified one
 averaged the sentinel into the mean (≈ −2.5×10⁵ for 4 variations), so the
 robust runs in [§ E](#e-robustness) effectively eliminated such candidates.
 
+**Staged robust evaluation** (runtime, default since 2026-12-12, §G;
+`src/runtime/staged.ts`, `ExperimentOptions.robustStaging`): in robust mode
+every candidate first runs the nominal variation. A failed nominal run is final
+(as above). A candidate whose nominal fitness reaches the engine's
+`fullEvaluationGate` (or is among the `fullEvaluationTopK` best of the batch)
+runs the remaining variations and is aggregated exactly as `variation: 'all'`
+(bit-identical; tested on the real stack). After each such round the cut is
+raised to max(gate, the k-th best fully evaluated result) and any remaining
+candidate whose nominal fitness reaches it races in another round, so a
+nominal-only score is always below the best full one and below the elite cut.
+Every other candidate keeps its nominal result, marked
+`score.metrics['robust:partial'] = 1`, with `success = false` (not verified on
+all variations). The champion therefore is always fully evaluated, and the
+controller's champion re-check of a robust run reuses that result and only
+re-simulates the nominal variation for the replay. `robustStaging: false`
+restores full evaluation of every candidate.
+
 ### 1.5 Configuration reference
 
 From `CONFIG_FIELDS` (`src/evolution/config.ts`); defaults from
@@ -209,6 +243,8 @@ From `CONFIG_FIELDS` (`src/evolution/config.ts`); defaults from
 | `migrationInterval` | 8 | 1 … 1000 | ga | generations between ring migrations |
 | `migrationCount` | 2 | 0 … 100 | ga | migrants per island per migration |
 | `stagnationLimit` | 12 | 1 … 10000 | evolving | generations without progress before stagnation recovery |
+| `tieBreak` | true (absent = false before 2026-12-12) | bool | evolving | rank equal-fitness candidates by worst-case fitness, then energy, then mass (§1.3) |
+| `minImprovement` | 0.005 (absent = 0 before 2026-12-12) | 0 … 0.5 | evolving | smallest best-fitness rise that counts as progress for stagnation recovery and adaptive strength |
 | `noveltyK` | 10 | 1 … 100 | novelty | nearest neighbours for novelty |
 | `noveltyWeight` | 0.5 | 0 … 1 | novelty | 0 = pure fitness, 1 = pure novelty |
 | `mapElitesDims` | [0, 3] | two of 0 … 7 | map-elites | behaviour dimensions of the grid (default: final x × path length) |

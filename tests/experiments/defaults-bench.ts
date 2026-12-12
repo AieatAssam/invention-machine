@@ -205,8 +205,8 @@ export async function runBench(armName: string, arm: Arm, challenge: string, see
   try {
     // invalid-reason accounting needs the raw results: wrap once more
     const inner = evaluator.evaluate.bind(evaluator);
-    evaluator.evaluate = async (gs, signal) => {
-      const rs = await inner(gs, signal);
+    evaluator.evaluate = async (gs, signal, hints) => {
+      const rs = await inner(gs, signal, hints);
       for (const r of rs) {
         if (r.valid && !r.score.disqualified) continue;
         const id = r.score.disqualified?.id ?? `integrity:${r.integrity[0] ?? '?'}`;
@@ -263,6 +263,7 @@ export interface ArmSummary {
   robustAt: Record<string, number[]>; successRuns: number; stepsToSuccess: number[]; wallToSuccess: number[];
   champChanges: number[]; postSuccessGain: number[]; postSuccessChanges: number[];
   invalidFrac: number; neutralFrac: number; nearIdentFrac: number; betterFrac: number; gensMean: number; wallMean: number;
+  simsPerEval: number; evalsMean: number;
 }
 
 export function summarise(runs: BenchRun[], arm: string, challenge: string): ArmSummary | null {
@@ -293,6 +294,8 @@ export function summarise(runs: BenchRun[], arm: string, challenge: string): Arm
     nearIdentFrac: rs.reduce((a, r) => a + r.offspring.nearIdentical, 0) / tot,
     betterFrac: rs.reduce((a, r) => a + r.offspring.better, 0) / tot,
     gensMean: meanOf(rs.map((r) => r.curve[r.curve.length - 1].gen)),
+    evalsMean: meanOf(rs.map((r) => r.curve[r.curve.length - 1].evals)),
+    simsPerEval: rs.reduce((a, r) => a + r.curve[r.curve.length - 1].sims, 0) / Math.max(1, rs.reduce((a, r) => a + r.curve[r.curve.length - 1].evals, 0)),
     wallMean: meanOf(rs.map((r) => r.curve[r.curve.length - 1].wallW)),
   };
 }
@@ -306,14 +309,14 @@ export function paired(a: number[], b: number[]) {
 
 function report(runs: BenchRun[], armA: string, armB: string, challenges: string[]): string {
   const out: string[] = [];
-  const row = (s: ArmSummary) => `| ${s.arm} | ${fmt(meanOf(s.robustAt['0.25']))} | ${fmt(meanOf(s.robustAt['0.5']))} | ${fmt(meanOf(s.robustAt['1']))} | ${s.successRuns}/${s.n} | ${fmt(medianOf(s.stepsToSuccess) / 1e6, 2)} | ${fmt(medianOf(s.wallToSuccess) / 1000, 0)} | ${fmt(meanOf(s.champChanges), 1)} | ${fmt(meanOf(s.postSuccessGain))} (${s.postSuccessGain.length}) | ${fmt(meanOf(s.postSuccessChanges), 1)} | ${fmt(s.gensMean, 0)} | ${fmt(100 * s.invalidFrac, 0)} % | ${fmt(100 * s.neutralFrac, 0)} % | ${fmt(100 * s.betterFrac, 1)} % |`;
+  const row = (s: ArmSummary) => `| ${s.arm} | ${fmt(meanOf(s.robustAt['0.25']))} | ${fmt(meanOf(s.robustAt['0.5']))} | ${fmt(meanOf(s.robustAt['1']))} | ${s.successRuns}/${s.n} | ${fmt(medianOf(s.stepsToSuccess) / 1e6, 2)} | ${fmt(medianOf(s.wallToSuccess) / 1000, 0)} | ${fmt(meanOf(s.champChanges), 1)} | ${fmt(meanOf(s.postSuccessGain))} (${s.postSuccessGain.length}) | ${fmt(meanOf(s.postSuccessChanges), 1)} | ${fmt(s.gensMean, 0)} | ${fmt(s.evalsMean, 0)} | ${fmt(s.simsPerEval, 2)} | ${fmt(100 * s.invalidFrac, 0)} % | ${fmt(100 * s.neutralFrac, 0)} % | ${fmt(100 * s.betterFrac, 1)} % |`;
   const pooledA: number[] = [], pooledB: number[] = [], pooledSA: number[] = [], pooledSB: number[] = [];
   const pvals: number[] = [];
   const lines: string[] = [];
   for (const ch of challenges) {
     const A = summarise(runs, armA, ch), B = summarise(runs, armB, ch);
     if (!A || !B || A.n !== B.n) continue;
-    out.push(`\n**${ch}**\n`, '| arm | robust best @25 % | @50 % | @100 % | robust successes | median Msteps to success | median model s to success (W) | champion changes | gain after 1st success (n) | changes after 1st success | generations | invalid offspring | neutral offspring | offspring > parent |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|', row(A), row(B));
+    out.push(`\n**${ch}**\n`, '| arm | robust best @25 % | @50 % | @100 % | robust successes | median Msteps to success | median model s to success (W) | champion changes | gain after 1st success (n) | changes after 1st success | generations | evaluations | simulations / evaluation | invalid offspring | neutral offspring | offspring > parent |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|', row(A), row(B));
     const p = paired(A.robustAt['1'], B.robustAt['1']);
     const p50 = paired(A.robustAt['0.5'], B.robustAt['0.5']);
     pvals.push(p.pWilcoxon);

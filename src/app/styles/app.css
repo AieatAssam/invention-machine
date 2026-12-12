@@ -484,12 +484,11 @@ legend { padding: 0; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (max-width: 760px) {
   .toast-host { top: 52px; bottom: auto; left: 8px; right: 8px; max-width: none; justify-content: stretch; }
-  .toast-host[data-route='lab'] { top: auto; bottom: calc(55px + env(safe-area-inset-bottom) + 8px); }
+  /* the lab: above the bottom tab bar (54 px, or 44 px on short screens) and clear of the viewport sheet */
+  .toast-host[data-route='lab'] { top: auto; bottom: calc(62px + env(safe-area-inset-bottom)); }
   .toast { flex: 1 1 auto; padding: 0 0 0 10px; font-size: var(--fs-xs); line-height: 1.35; }
   .toast__msg { padding: 5px 0; }
 }
-/* short screens: the sticky tab bar is 44 px tall there */
-@media (max-width: 760px) and (max-height: 560px) { .toast-host[data-route='lab'] { bottom: calc(45px + env(safe-area-inset-bottom) + 6px); } }
 
 .settings-list { display: grid; gap: 22px; max-width: 640px; }
 .settings-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 20px; align-items: center; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }

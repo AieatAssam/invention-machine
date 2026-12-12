@@ -26,6 +26,9 @@ function save(s: Saved) {
 }
 
 interface GoalUi extends Saved {
+  /** The user has tapped a phone tab this session: the automatic Goal tab no longer applies. */
+  tabChosen: boolean;
+  noteTabChosen(): void;
   setCollapsed(collapsed: boolean): void;
   /** Records that a challenge's goal was shown automatically; returns false if it already was. */
   markSeen(id: string): boolean;
@@ -33,6 +36,8 @@ interface GoalUi extends Saved {
 
 export const useGoalUi = create<GoalUi>((set, get) => ({
   ...load(),
+  tabChosen: false,
+  noteTabChosen: () => set({ tabChosen: true }),
   setCollapsed: (collapsed) => {
     set({ collapsed });
     save({ collapsed, seen: get().seen });
