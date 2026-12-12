@@ -91,9 +91,9 @@ export interface EvolutionConfig {
   /** NSGA-II: objective ids to optimise (empty = all challenge objectives). */
   paretoObjectives: string[];
   /**
-   * (optional, added 2026-12-12) Rank candidates of equal fitness by worst-case fitness over variations, then by
-   * energy used, then by mass (lower is better; ≥ 2 % apart). Gives selection and the champion a direction
-   * once the challenge's score is maxed out. Absent = false (the behaviour before 2026-12-12).
+   * (optional, added 2026-12-12) Rank SUCCESSFUL candidates of equal fitness by worst-case fitness over variations,
+   * then by energy used, then by mass (lower is better; ≥ 2 % apart). Gives selection and the champion a direction
+   * once the challenge's score is maxed out; ties between unsuccessful candidates are left alone. Absent = false (the behaviour before 2026-12-12).
    */
   tieBreak?: boolean;
   /**
@@ -185,11 +185,15 @@ export interface EvolutionEngine {
   getState(): EngineState;
 }
 
+/**
+ * Lab defaults. Changed 2026-12-12 (docs/EVOLUTION.md §G): populationSize 32 → 24, elitism 4 → 3,
+ * stagnationLimit 12 → 8, tieBreak and minImprovement added.
+ */
 export const DEFAULT_EVOLUTION_CONFIG: EvolutionConfig = {
   algorithm: 'ga',
   seed: 1,
-  populationSize: 32,
-  elitism: 4,
+  populationSize: 24,
+  elitism: 3,
   tournamentSize: 3,
   crossoverRate: 0.3,
   mutationStrength: 0.35,
@@ -199,7 +203,7 @@ export const DEFAULT_EVOLUTION_CONFIG: EvolutionConfig = {
   islands: 1,
   migrationInterval: 8,
   migrationCount: 2,
-  stagnationLimit: 12,
+  stagnationLimit: 8,
   noveltyK: 10,
   noveltyWeight: 0.5,
   mapElitesDims: [0, 3],

@@ -323,7 +323,7 @@ describe('engine: tie-break and minimum improvement (2026-12-12)', () => {
           const r = inner.evaluateOne(g);
           const f = Math.min(1, offset + r.fitness * scale);
           const mass = 10 + 20 * g.parts.slice(3).reduce((a, p) => a + Math.abs(p.x - 0.5), 0);
-          return { ...r, fitness: f, fitnessWorst: f, score: { ...r.score, fitness: f }, physical: { ...r.physical, mass } };
+          return { ...r, fitness: f, fitnessWorst: f, score: { ...r.score, fitness: f, success: f >= 1 }, physical: { ...r.physical, mass } };
         });
       },
     };
@@ -370,6 +370,27 @@ describe('engine: tie-break and minimum improvement (2026-12-12)', () => {
     const restored = createEngine(cfg, createToyOps(toy), TOY_CONTEXT, saturating(1.15), JSON.parse(JSON.stringify(part.getState())));
     for (let g = 0; g < 5; g++) await restored.step();
     expect(JSON.stringify(restored.getState())).toBe(JSON.stringify(a.engine.getState()));
+  });
+
+  it('tieBreak leaves ties between unsuccessful candidates alone (no inert-design pressure, recovery not postponed)', async () => {
+    // fitness capped at 0.6 and never successful: a plateau of equal, unsuccessful scores with varying mass
+    const plateau = () => {
+      const s = saturating(1.15);
+      return { async evaluate(gs: import('../core').Genome[]) {
+        return (await s.evaluate(gs)).map((r) => {
+          const f = Math.min(0.6, r.fitness);
+          return { ...r, fitness: f, fitnessWorst: f, score: { ...r.score, fitness: f, success: false } };
+        });
+      } };
+    };
+    const on = await runSat({ tieBreak: true, stagnationLimit: 3 }, 20, plateau());
+    const off = await runSat({ tieBreak: false, stagnationLimit: 3 }, 20, plateau());
+    const ev = (rs: GenerationReport[], e: string) => rs.map((r) => r.events.includes(e));
+    expect(ev(on.reports, 'new-best')).toEqual(ev(off.reports, 'new-best'));
+    expect(ev(on.reports, 'stagnation-recovery')).toEqual(ev(off.reports, 'stagnation-recovery'));
+    expect(ev(on.reports, 'stagnation-recovery').some(Boolean)).toBe(true);
+    expect(JSON.stringify(on.engine.getState().population.map((p) => p.genome.id)))
+      .toBe(JSON.stringify(off.engine.getState().population.map((p) => p.genome.id)));
   });
 
   it('minImprovement: a creep of tiny gains no longer postpones stagnation recovery (champion still updates)', async () => {

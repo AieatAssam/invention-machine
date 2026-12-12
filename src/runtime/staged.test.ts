@@ -140,4 +140,34 @@ describe('staged robust evaluation on the real stack', () => {
     });
     backend.dispose();
   }, 120_000);
+
+  it('matches variation "all" when variations move the mounts (genome validated against the nominal context)', async () => {
+    // 2026-12-12 regression: on handling-stack (and civil-off-centre-load) a variation changes the genome context;
+    // 'all' validates once against the nominal variation, so a variation run alone must do the same
+    // (EvalOptions.validateNominal) or valid machines score the failed-variation floor in staged evaluation.
+    const { realRuntimeDeps } = await import('./deps.real');
+    const { getChallenge } = await import('../challenges/index');
+    const { genomeOps } = await import('../genome');
+    const { Rng } = await import('../core');
+    const { genomeContextFor } = await import('./context');
+    const base = getChallenge('handling-stack')!;
+    const spec = { ...base, simulation: { ...base.simulation, duration: 2 } };
+    const backend = new MainThreadBackend(realRuntimeDeps, { sliceMs: Infinity });
+    const binding = backend.bind(spec, { seed: 4054063866, variation: 'all' });
+    const ctx = genomeContextFor(realRuntimeDeps.resolveChallenge(spec, { seed: 4054063866, variationIndex: 0 }));
+    const rng = new Rng(3);
+    const genomes = Array.from({ length: 8 }, () => genomeOps.random(ctx, rng));
+    const all = await binding.evaluate(genomes);
+    // non-vacuous: validated against variation 1's own context, some of these machines are rejected
+    const own = await binding.evaluateWith(genomes, { variation: 1 });
+    expect(own.some((r) => r.score.disqualified?.id.startsWith('genome:'))).toBe(true);
+    const staged = await evaluateStaged((g, o, s, cb) => binding.evaluateWith(g, o, s, cb), genomes, spec.variations!.count, { fullEvaluationGate: -Infinity, fullEvaluationTopK: 8 });
+    staged.forEach((r, i) => {
+      expect(r.valid).toBe(all[i].valid);
+      expect(r.fitness).toBe(all[i].fitness);
+      expect(r.fitnessWorst).toBe(all[i].fitnessWorst);
+      expect(r.score.metrics).toEqual(all[i].score.metrics);
+    });
+    backend.dispose();
+  }, 120_000);
 });

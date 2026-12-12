@@ -233,6 +233,12 @@ export interface EvalOptions {
   difficulty?: string;
   /** Abort if wall time exceeds this (ms). */
   maxWallMs?: number;
+  /**
+   * (optional, added 2026-12-12) For a single variation index: validate the genome against the NOMINAL variation's
+   * context, exactly as `variation: 'all'` does, instead of the run variation's. Staged robust evaluation runs the
+   * variations one by one and needs this to reproduce the 'all' result. Default false.
+   */
+  validateNominal?: boolean;
 }
 
 export interface EvalResult {

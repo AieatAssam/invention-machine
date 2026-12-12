@@ -132,10 +132,20 @@ export function tieCompare(a: Individual, b: Individual): number {
   return lower(finite(ra.physical?.mass), finite(rb.physical?.mass));
 }
 
-/** `byFitness` with ties (|Δfitness| ≤ TIE_EPS between usable individuals) decided by `tieCompare`. */
+/**
+ * Whether a tie between two individuals may be decided by `tieCompare`: both usable AND both successful.
+ * Before the first success a fitness plateau usually means "nothing happens yet" (e.g. the block is not moved);
+ * preferring lower energy / mass there pushes the population toward inert designs and, because every won tie is a
+ * new champion, it kept postponing stagnation recovery (measured on handling-stack, docs/EVOLUTION.md §G).
+ */
+export function tieEligible(a: Individual, b: Individual): boolean {
+  return usableInd(a) && usableInd(b) && !!a.result.score?.success && !!b.result.score?.success;
+}
+
+/** `byFitness` with ties (|Δfitness| ≤ TIE_EPS between successful individuals) decided by `tieCompare`. */
 function byFitnessTie(a: Individual, b: Individual): number {
   const d = rankFitness(b) - rankFitness(a);
-  if (Math.abs(d) > TIE_EPS || !usableInd(a) || !usableInd(b)) return d || b.score - a.score;
+  if (Math.abs(d) > TIE_EPS || !tieEligible(a, b)) return d || b.score - a.score;
   return tieCompare(a, b) || b.score - a.score;
 }
 
@@ -748,7 +758,7 @@ export class Engine implements EvolutionEngine {
       if (!this.bestEver || rankFitness(c) > rankFitness(this.bestEver) + 1e-12 * Math.max(1, Math.abs(rankFitness(this.bestEver)))) {
         if (this.bestEver && !usableInd(c) && usableInd(this.bestEver)) continue;
         this.bestEver = c; improved = true;
-      } else if (this.config.tieBreak && usableInd(c) && usableInd(this.bestEver) && c.genome.id !== this.bestEver.genome.id
+      } else if (this.config.tieBreak && tieEligible(c, this.bestEver) && c.genome.id !== this.bestEver.genome.id
         && Math.abs(rankFitness(c) - rankFitness(this.bestEver)) <= TIE_EPS && tieCompare(c, this.bestEver) < 0) {
         this.bestEver = c; improved = true; tieImproved = true;
       }
@@ -928,7 +938,7 @@ export class Engine implements EvolutionEngine {
 
   /**
    * With `tieBreak`: add a tiny bonus (< 1e-10, far below TIE_EPS) to the selection score of individuals that win
-   * ties, so tournaments prefer them too. Scores of individuals without an equal-fitness peer are unchanged.
+   * ties among successful individuals, so tournaments prefer them too. Scores of individuals without an equal-fitness peer are unchanged.
    */
   private tieScores(pop: Individual[]): Individual[] {
     if (!this.config.tieBreak) return pop;
@@ -936,7 +946,7 @@ export class Engine implements EvolutionEngine {
     const out = [...pop];
     for (let s = 0; s < order.length;) {
       let e = s;
-      while (e + 1 < order.length && usableInd(pop[order[e + 1]]) && usableInd(pop[order[s]])
+      while (e + 1 < order.length && tieEligible(pop[order[e + 1]], pop[order[s]])
         && Math.abs(rankFitness(pop[order[e + 1]]) - rankFitness(pop[order[s]])) <= TIE_EPS) e++;
       if (e > s) for (let k = s; k <= e; k++) out[order[k]] = { ...pop[order[k]], score: pop[order[k]].score + 1e-12 * (e - k) };
       s = e + 1;

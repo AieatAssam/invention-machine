@@ -99,7 +99,7 @@ async function fullRound(
   const finish = (j: number) => { if (!finished[j]) { finished[j] = true; done(idx[j], aggregate(parts[j])); } };
   const passes: Promise<void>[] = [];
   for (let v = 1; v < variationCount; v++) {
-    passes.push(evaluateWith(sub, { variation: v }, signal, (j, r) => {
+    passes.push(evaluateWith(sub, { variation: v, validateNominal: true }, signal, (j, r) => {
       parts[j][v] = r;
       if (--remaining[j] === 0) finish(j);
     }).then((rs) => { rs.forEach((r, j) => { parts[j][v] = r; }); }));

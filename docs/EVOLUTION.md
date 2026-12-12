@@ -142,12 +142,15 @@ Mechanisms shared by the algorithms:
   stagnation counter or shrinks the mutation strength (added 2026-12-12, §G;
   before, any rise counted, so a creep of +0.001 gains postponed recovery
   indefinitely).
-- **Tie-break** (`tieBreak`, added 2026-12-12, §G): candidates whose fitness is
-  equal (|Δ| ≤ 10⁻⁹, typically 1.0 once every objective is maxed out) are
+- **Tie-break** (`tieBreak`, added 2026-12-12, §G): successful candidates whose
+  fitness is equal (|Δ| ≤ 10⁻⁹, typically 1.0 once every objective is maxed out) are
   ranked by worst-case fitness over variations, then by energy used, then by
   mass (lower wins when ≥ 2 % lower). This decides elites, ES parents,
   tournaments (through a < 10⁻¹⁰ score bonus) and the champion. The challenge's
-  fitness is never changed.
+  fitness is never changed. Ties between unsuccessful candidates are not broken:
+  before the first success a plateau usually means nothing moves yet, and
+  preferring less energy or mass there pushed the search toward inert designs and
+  postponed stagnation recovery (§G, handling-stack).
 - **Evaluation hints** (added 2026-12-12): GA and ES pass the evaluator the
   fitness of their E-th best individual (E = `elitism` / μ) as
   `fullEvaluationGate`, and for the first population `fullEvaluationTopK` = E.
@@ -219,8 +222,10 @@ Every other candidate keeps its nominal result, marked
 `score.metrics['robust:partial'] = 1`, with `success = false` (not verified on
 all variations). The champion therefore is always fully evaluated, and the
 controller's champion re-check of a robust run reuses that result and only
-re-simulates the nominal variation for the replay. `robustStaging: false`
-restores full evaluation of every candidate.
+re-simulates the nominal variation for the replay. Each non-nominal variation
+runs with `validateNominal`, so the genome is checked against the nominal
+context, as `'all'` does. `robustStaging: false` restores full evaluation of
+every candidate.
 
 ### 1.5 Configuration reference
 
@@ -231,8 +236,8 @@ From `CONFIG_FIELDS` (`src/evolution/config.ts`); defaults from
 |---|---|---|---|---|
 | `algorithm` | `ga` | ga, es, novelty, map-elites, nsga2, random | all | optimisation strategy |
 | `seed` | 1 | 0 … 2³²−1 | all | random seed; same seed + config + challenge reproduces a run exactly |
-| `populationSize` | 32 (48 until 2026-12-10) | 4 … 1000 | all | candidates per generation (λ for ES, batch size for MAP-Elites and random) |
-| `elitism` | 4 | 0 … pop−1 | ga, es, novelty | GA/novelty: elites copied unchanged; ES: number of parents μ |
+| `populationSize` | 24 (32 until 2026-12-12; 48 until 2026-12-10) | 4 … 1000 | all | candidates per generation (λ for ES, batch size for MAP-Elites and random) |
+| `elitism` | 3 (4 until 2026-12-12) | 0 … pop−1 | ga, es, novelty | GA/novelty: elites copied unchanged; ES: number of parents μ |
 | `tournamentSize` | 3 | 1 … 64 | ga, novelty | contestants per tournament (selection pressure) |
 | `crossoverRate` | 0.3 | 0 … 1 | ga, novelty, map-elites, nsga2 | probability an offspring is recombined (then mutated) |
 | `mutationStrength` | 0.35 | 0.01 … 1 | evolving | base step size / topology-operator probability |
@@ -242,8 +247,8 @@ From `CONFIG_FIELDS` (`src/evolution/config.ts`); defaults from
 | `islands` | 1 | 1 … 16 | ga | number of sub-populations |
 | `migrationInterval` | 8 | 1 … 1000 | ga | generations between ring migrations |
 | `migrationCount` | 2 | 0 … 100 | ga | migrants per island per migration |
-| `stagnationLimit` | 12 | 1 … 10000 | evolving | generations without progress before stagnation recovery |
-| `tieBreak` | true (absent = false before 2026-12-12) | bool | evolving | rank equal-fitness candidates by worst-case fitness, then energy, then mass (§1.3) |
+| `stagnationLimit` | 8 (12 until 2026-12-12) | 1 … 10000 | evolving | generations without progress before stagnation recovery |
+| `tieBreak` | true (absent = false before 2026-12-12) | bool | evolving | rank equal-fitness successful candidates by worst-case fitness, then energy, then mass (§1.3) |
 | `minImprovement` | 0.005 (absent = 0 before 2026-12-12) | 0 … 0.5 | evolving | smallest best-fitness rise that counts as progress for stagnation recovery and adaptive strength |
 | `noveltyK` | 10 | 1 … 100 | novelty | nearest neighbours for novelty |
 | `noveltyWeight` | 0.5 | 0 … 1 | novelty | 0 = pure fitness, 1 = pure novelty |
@@ -736,6 +741,169 @@ So the GA's mean advantage did not vanish: it shrank on crate-lift and grew on l
 **The improvement test, the regression tests and the budget.** `tests/experiments/improvement.test.ts` (crate-lift, GA vs random, seeds 1–8, equal budget 320) passes all six assertions on the current generator: GA 0.6245 vs random 0.4298 (+0.195 in the mean; GA ahead on 5 of 8 seeds; bootstrap 95 % CI [+0.019, +0.383]). Its minimum gain over generation 0 is +0.045 (seed 4), so assertion (e) uses a 0.01 per-seed margin (it was 0.05 on the previous generator, where the minimum was +0.118). At the old budget of 96 evaluations, the product path does not show a GA advantage on crate-lift (GA 0.364 vs random 0.320 over 10 seeds from the stored curves, GA ahead on 3 of 10; for the 96-evaluation runs of seeds 1–8 see the history in the test header). The durable claim is the 640-evaluation result above, and only for loco-rough and energy-regenerative at the borderline level after correction.
 
 `tests/experiments/paired-regression.test.ts` (energy-regenerative, 256 evaluations, seeds 1–10, GA vs random) is described in the Regression test section. Its GA-vs-random assertion is a mean margin only, because the majority-count assertion does not hold with slack on the current generator.
+
+### G. Default settings for faster progress (2026-12-12, product path)
+
+Owner feedback: *"Defaults are too restrictive and it takes a lot of iterations for evolution
+and meaningful improvement after the first win."* This section records what the old defaults
+did on the product path, why progress stalled, what changed, and a paired before/after
+benchmark. Unless marked *inferred*, every number below was measured.
+
+**Harness.** `tests/experiments/defaults-bench.ts` runs what a user gets after pressing Start in
+the lab: the lab store's config (`DEFAULT_EVOLUTION_CONFIG` via `normalizeConfig`), robust
+evaluation whenever the challenge declares more than one variation (`robustDefault` in
+`src/app/state/labStore.ts`; every built-in challenge has 3–4), `defaultEvalSeed`, the nominal
+`genomeContextFor` context, the real genome operators, real Rapier physics, and the controller's
+champion re-check. The budget is **4 M physics steps per run**. Every variation run and every
+champion re-check counts toward it, so the result does not depend on machine load. Time is
+reported in steps and as a *model* of lab wall-clock time with 4 workers: per generation, the
+measured per-candidate times are list-scheduled on 4 workers, plus the measured engine time.
+That model is noisy on the shared VM, and it is pessimistic for staged evaluation because it
+ignores the pass barrier. The benchmark covers 6 challenges (crate-lift, sprint,
+trans-crank-lift, civil-off-centre-load, energy-cost-of-transport, handling-stack) × seeds 1–5,
+paired by seed. The arms are frozen in the script: `baseline` pins the old config with full
+robust evaluation, and `new` pins the new config with staged evaluation. Runs are in
+`tests/experiments/defaults-bench.runs.jsonl`. To reproduce:
+
+    npx tsx tests/experiments/defaults-bench.ts --arms baseline,new --seeds 5 --budget 4000000 --shard 0/4   # …3/4
+    npx tsx tests/experiments/defaults-bench.ts --analyze-only --arms baseline,new --budget 4000000
+
+**Old-default behaviour** (`baseline`, 30 runs, 23 520 offspring):
+
+| challenge | invalid offspring | neutral (= parent fitness) | near-identical survivors (distance < 0.02) | offspring > parent | simulations / candidate | generations in 4 M steps | runs with champion at 1.000 | generations with no champion change after the last one, in successful runs |
+|---|---|---|---|---|---|---|---|---|
+| crate-lift | 2.6 % | 6.3 % | 38.8 % | 20.5 % | 3.92 | 22 | 1/5 | 0, 0 |
+| sprint | 2.9 % | 7.3 % | 49.2 % | 22.2 % | 3.91 | 28 | 2/5 | 1, 0, 0, 0, 0 |
+| trans-crank-lift | 2.4 % | 8.8 % | 46.1 % | 16.1 % | 2.95 | 27 | 0/5 | — |
+| civil-off-centre-load | 7.7 % | 12.3 % | 41.3 % | 27.0 % | 3.76 | 28 | 2/5 | 8, 0, 0, 0, 0 |
+| energy-cost-of-transport | 3.9 % | 23.2 % | 43.8 % | 11.0 % | 2.92 | 47 | 4/5 | 42, 33, 2, 37, 35 |
+| handling-stack | 2.7 % | 7.0 % | 37.6 % | 20.7 % | 3.92 | 15 | 0/5 | 2, 1 |
+
+**Why progress was slow, and why it stalled after the first success:**
+
+1. **Each generation cost about 4 simulations per candidate.** On the product path every
+   candidate was simulated on every variation (2.9–3.9 simulations per candidate), and every new
+   champion was simulated on all of them again with a replay. In 4 M steps a run therefore got
+   only 15–47 generations, against 55–111 with the new defaults (tables below). This was the
+   largest single cost. The *ablation* row below isolates it: staging alone, with the old config,
+   wins 8 of 9 paired cells.
+2. **The fitness ceiling.** Objectives are normalised to [0, 1], so fitness saturates at exactly
+   1.0. Once a champion reaches it, no candidate can be strictly better, and the champion and its
+   selection pressure freeze. On energy-cost-of-transport, 4 of 5 baseline runs hit 1.000 by
+   generations 3–12 and then went 33–42 generations with no change of champion: 2.8 champion
+   changes after the first success, against 28.4 with tie-breaking. In the older nominal paired
+   study, 7 of the 18 runs that reached 0.9 saturated at ≥ 0.9995.
+3. **Tiny gains postponed stagnation recovery.** Any rise of the best fitness counted as
+   progress. In a crate-lift calibration run, the champion crept from 0.491 to 0.495 over about
+   8 generations, and each +0.001 reset the stagnation counter, so immigrants and the strength
+   boost never came. The old `stagnationLimit` of 12 also has to elapse within a run of only
+   15–47 generations.
+4. **Not the cause: rejected offspring.** Only 3.8 % of offspring were invalid (2.4 % integrity,
+   1.7 % disqualified), and at most 7.7 % on any challenge. There is no evidence that validation
+   or repair is too restrictive. 43 % of the offspring that survive are structurally almost
+   identical to their parent (distance < 0.02). *Inferred:* that is the normal share of small
+   numeric steps under elitism, not a sign that mutation is too weak. Mutation strength,
+   crossover and tournament size were left unchanged.
+
+**What changed:**
+
+| setting | old | new | where |
+|---|---|---|---|
+| robust evaluation | every candidate on every variation | **staged** (§1.3): nominal variation first; only candidates that can enter the elite race through the rest | runtime (`src/runtime/staged.ts`, controller, headless; `robustStaging: false` restores the old behaviour) |
+| champion re-check in robust runs | all variations again, with replay | reuses the full result; only the nominal variation is re-simulated for the replay | controller |
+| `populationSize` | 32 | 24 | `DEFAULT_EVOLUTION_CONFIG` |
+| `elitism` | 4 | 3 | `DEFAULT_EVOLUTION_CONFIG` |
+| `stagnationLimit` | 12 | 8 | `DEFAULT_EVOLUTION_CONFIG` |
+| `tieBreak` (new, optional) | — (off) | on: ties between *successful* candidates are decided by worst-case fitness, then energy, then mass (§1.3) | engine |
+| `minImprovement` (new, optional) | — (0) | 0.005: smaller rises still update the champion but do not count as progress | engine |
+| `balanced` worker count | ⌊cores/2⌋ | min(8, max(⌊cores/2⌋, cores − 2)): 6 on 8 cores; the same up to 4 cores | `src/runtime/perf.ts` (not counted in the step-budget benchmark) |
+
+Unchanged: `robustDefault`, the algorithm (GA), mutation strength, crossover rate, tournament
+size, and the challenges' fitness definitions.
+
+Two defects were found and fixed while measuring, both on handling-stack. **(a)** Staged
+evaluation ran each non-nominal variation through the single-variation path. That path checked
+the genome against *that variation's* genome context. On handling-stack and
+civil-off-centre-load the variations move mounts and keep-out zones, so valid machines scored
+the failed-variation floor, whereas `variation: 'all'` checks once against the nominal context.
+In arms run before the fix, 5 of 6 handling-stack runs stalled at 0.08–0.25; the baseline reached 0.47–1.00. Fixed with
+`EvalOptions.validateNominal` (optional, core) and a real-stack regression test on
+handling-stack. Crate-lift, sprint, trans-crank-lift and energy-cost-of-transport keep the same
+context in every variation and were not affected. **(b)** Tie-breaking initially also applied
+to *unsuccessful* ties. On a plateau where nothing moves yet (handling-stack at 0.25), that
+favoured inert, light designs, and every won tie counted as progress, so stagnation recovery
+never fired. Tie-breaking is now limited to successful candidates, with an engine test. The
+`new` arm was run only after both fixes.
+
+**Before/after, 30 paired runs** (robust champion fitness, which is what the lab shows; the
+median time to success counts only runs that succeeded and shows — when fewer than half did):
+
+| challenge | arm | best @25 % budget | @50 % | @100 % | robust successes | median M steps to success | median model s to success | champion changes | changes after 1st success | generations |
+|---|---|---|---|---|---|---|---|---|---|---|
+| crate-lift | baseline | 0.399 | 0.478 | 0.658 | 2/5 | — | — | 14.4 | 7.0 | 22 |
+| | new | **0.845** | **0.972** | **0.996** | **5/5** | 0.66 | 19 | 23.4 | 13.4 | 69 |
+| sprint | baseline | 0.789 | 0.928 | 0.977 | 5/5 | 0.16 | 13 | 18.2 | 16.2 | 28 |
+| | new | **0.942** | **0.999** | **1.000** | 5/5 | **0.08** | **3** | 45.0 | 42.6 | 97 |
+| trans-crank-lift | baseline | 0.296 | 0.473 | 0.644 | 0/5 | — | — | 14.4 | — | 27 |
+| | new | **0.614** | **0.758** | **0.902** | **2/5** | — | — | 21.4 | 5.0 | 83 |
+| civil-off-centre-load | baseline | 0.772 | 0.947 | 0.987 | 5/5 | 1.12 | 35 | 21.4 | 13.6 | 28 |
+| | new | **0.842** | **0.985** | **0.999** | 5/5 | **0.38** | **7** | 36.2 | 28.6 | 92 |
+| energy-cost-of-transport | baseline | 0.778 | 0.984 | 0.994 | 5/5 | 0.87 | 53 | 12.6 | 2.8 | 47 |
+| | new | **0.966** | **1.000** | **1.000** | 5/5 | 1.05 | **17** | 46.4 | 28.4 | 111 |
+| handling-stack | baseline | 0.304 | 0.363 | 0.824 | 2/5 | — | — | 11.2 | 1.0 | 15 |
+| | new | **0.623** | **0.803** | **0.881** | **3/5** | 2.22 | 104 | 15.2 | 7.3 | 55 |
+
+Paired by seed, new − baseline (Wilcoxon signed-rank, two-sided; Holm across the six challenges;
+with 5 seeds the smallest two-sided p a challenge can reach is 0.0625):
+
+| challenge | Δ best @50 % (w/l/t) | Δ best @100 % [bootstrap 95 % CI] | w/l/t @100 % | Wilcoxon p | Holm | time to success w/l/t |
+|---|---|---|---|---|---|---|
+| crate-lift | +0.494 (5/0/0) | +0.339 [+0.101, +0.577] | 5/0/0 | 0.0625 | 0.375 | 5/0/0 |
+| sprint | +0.070 (5/0/0) | +0.023 [+0.001, +0.056] | 5/0/0 | 0.0625 | 0.375 | 4/1/0 |
+| trans-crank-lift | +0.285 (4/1/0) | +0.258 [+0.125, +0.393] | 5/0/0 | 0.0625 | 0.375 | 2/0/3 |
+| civil-off-centre-load | +0.038 (4/1/0) | +0.012 [+0.001, +0.033] | 4/0/1 | 0.125 | 0.375 | 4/1/0 |
+| energy-cost-of-transport | +0.016 (1/0/4) | +0.006 [0.000, +0.019] | 1/0/4 | 1.0 | 1.0 | 3/2/0 |
+| handling-stack | +0.440 (4/1/0) | +0.056 [−0.272, +0.343] | 4/1/0 | 0.625 | 1.0 | 3/1/1 |
+
+Pooled over the 30 cells (descriptive, sign test): the final robust best rises by +0.116 in the
+mean, with 24 wins, 1 loss and 5 ties (p < 0.0001). Time to first robust success: 21 wins,
+5 losses and 4 ties (both never succeeded); p = 0.0025. Robust successes rise from 19/30 to
+25/30.
+
+**Ablation (staging only).** Arm `old-staged` is the old config with staged evaluation, on
+crate-lift, sprint and trans-crank-lift, seeds 1–3; these challenges were not affected by
+defect (a). Against `baseline` it wins 8 of 9 final-best cells, with a mean of +0.153 (sign
+p = 0.039), and wins time to success in 7 of 9 cells with 2 ties. `new` against `old-staged` on
+the same 9 cells wins 7, loses 1 and ties 1, with a mean of +0.050 (p = 0.07); trans-crank-lift
+is +0.122 (3/0). Most of the gain comes from staging. The config changes add a smaller gain that
+is not significant on 9 cells.
+
+**Regressions and limits (measured):**
+
+- handling-stack seed 2: 0.991 (success at 3.0 M steps) → 0.471 (no success). It is the only
+  loss in final fitness. Handling-stack is bimodal: a run either finds the swing-over mechanism
+  or stalls near 0.25–0.5. Its paired CI includes 0.
+- Time to success was later in 5 of 30 cells: sprint s4 (0.15 → 0.30 M steps), civil s1
+  (0.86 → 1.77 M), energy s4 (1.12 → 1.16 M), energy s5 (0.80 → 1.05 M) and handling-stack s2
+  (never). On energy-cost-of-transport the median number of steps to success is slightly higher
+  (0.87 → 1.05 M), but the modelled wall-clock time is lower (53 → 17 s).
+- **The fitness gain after the first success did not grow.** It averages 0.02–0.08 in both arms,
+  because the ceiling still applies. What did grow is the number of champion changes after the
+  first success: about ×2–10, for example 2.8 → 28.4 on energy-cost-of-transport. These changes
+  are tie-break refinements: the same fitness with a higher worst case, ≥ 2 % less energy or
+  ≥ 2 % less mass. They are visible progress after a win, but not higher scores. A larger
+  post-success gain would need headroom in the fitness itself, which is the challenges'
+  decision, not the engine's.
+- No single challenge reaches significance after Holm. The pooled sign test treats the 30 cells
+  as independent, which they are not across challenges. The budget is one size (4 M steps; the
+  modelled 4-worker wall time of a baseline run is 107–331 s, median 171 s). Only the GA default was tuned.
+- Partial (nominal-only) candidates now appear in a robust run with `success = false` and
+  `robust:partial = 1`. Their fitness is the nominal score. It is always below the elite cut,
+  so a nominal-only score never becomes the champion.
+
+**Tests.** `tests/experiments` pins `populationSize: 32`, `speciation: false` and nominal
+evaluation (`robust: false`), but inherits `stagnationLimit`, `tieBreak` and `minImprovement`
+from the defaults. With the new defaults it passes 10 of 10 tests (2 files).
 
 ### Claims these experiments do NOT support
 

@@ -496,7 +496,10 @@ export function* evaluateGenomeSteps(
     indices = [vi];
     if (deps.validateGenome) {
       try {
-        const nominal = deps.resolveChallenge(spec, { seed: opts.seed, variationIndex: vi, difficulty: opts.difficulty });
+        // `validateNominal`: validate as the 'all' path does (against variation 0), so a variation run alone
+        // reproduces its part of a robust evaluation (staged robust evaluation).
+        const against = opts.validateNominal ? 0 : vi;
+        const nominal = deps.resolveChallenge(spec, { seed: opts.seed, variationIndex: against, difficulty: opts.difficulty });
         const issues = safeValidate(deps, genome, nominal);
         if (issues) return issues;
       } catch { /* resolve failure reported by runVariation */ }

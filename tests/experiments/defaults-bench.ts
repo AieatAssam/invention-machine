@@ -58,7 +58,10 @@ export const ARMS: Record<string, Arm> = {
   current: { robust: 'default', staged: true },
   /** Screening candidates (pinned, so later default changes do not alter them). */
   'cand-a': { pinned: { ...OLD_DEFAULTS, tieBreak: true, minImprovement: 0.005, stagnationLimit: 8 }, robust: 'default', staged: true },
+  /** cand-b as first measured: tie-break also between unsuccessful candidates (engine before the success gate). */
   'cand-b': { pinned: { ...OLD_DEFAULTS, tieBreak: true, minImprovement: 0.005, stagnationLimit: 8, populationSize: 24, elitism: 3 }, robust: 'default', staged: true },
+  /** The new defaults of 2026-12-12 (= cand-b's config, run with the success-gated tie-break). Pinned. */
+  new: { pinned: { ...OLD_DEFAULTS, tieBreak: true, minImprovement: 0.005, stagnationLimit: 8, populationSize: 24, elitism: 3 }, robust: 'default', staged: true },
   /** Old config with staged robust evaluation only (isolates the runtime change). */
   'old-staged': { pinned: OLD_DEFAULTS, robust: 'default', staged: true },
   'current-nominal': { robust: false },
@@ -314,7 +317,11 @@ function report(runs: BenchRun[], armA: string, armB: string, challenges: string
   const pvals: number[] = [];
   const lines: string[] = [];
   for (const ch of challenges) {
-    const A = summarise(runs, armA, ch), B = summarise(runs, armB, ch);
+    // Pair on the seeds both arms have finished (partial data sets can be previewed honestly).
+    const seedsOf = (arm: string) => new Set(runs.filter((r) => r.arm === arm && r.challenge === ch).map((r) => r.seed));
+    const sa = seedsOf(armA), sb = seedsOf(armB);
+    const common = runs.filter((r) => r.challenge === ch && sa.has(r.seed) && sb.has(r.seed));
+    const A = summarise(common, armA, ch), B = summarise(common, armB, ch);
     if (!A || !B || A.n !== B.n) continue;
     out.push(`\n**${ch}**\n`, '| arm | robust best @25 % | @50 % | @100 % | robust successes | median Msteps to success | median model s to success (W) | champion changes | gain after 1st success (n) | changes after 1st success | generations | evaluations | simulations / evaluation | invalid offspring | neutral offspring | offspring > parent |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|', row(A), row(B));
     const p = paired(A.robustAt['1'], B.robustAt['1']);
@@ -356,7 +363,8 @@ async function main(): Promise<void> {
   const nSeeds = Number(a.get('seeds', '5'));
   const budget = Number(a.get('budget', String(DEFAULT_STEP_BUDGET)));
   const jsonl = a.get('out', JSONL_DEFAULT) as string;
-  const seeds = Array.from({ length: nSeeds }, (_, i) => i + 1);
+  const seedFrom = Number(a.get('seed-from', '1'));
+  const seeds = Array.from({ length: nSeeds }, (_, i) => i + seedFrom);
   if (!a.has('analyze-only')) {
     const done = new Set(readRuns(jsonl).map((r) => r.key));
     const [sk, sn] = (a.get('shard', '0/1') as string).split('/').map(Number);
@@ -379,7 +387,8 @@ async function main(): Promise<void> {
     }
     return;
   }
-  const runs = readRuns(jsonl).filter((r) => r.stepBudget === budget);
+  const seedSet = new Set(seeds);
+  const runs = readRuns(jsonl).filter((r) => r.stepBudget === budget && seedSet.has(r.seed));
   const [armA, armB] = arms;
   const md = report(runs, armA, armB, challenges);
   console.log(md);
