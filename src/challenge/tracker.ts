@@ -10,9 +10,11 @@
  * (allocation-free) and the disqualify conditions only.
  */
 import {
-  DISQUALIFIED_FITNESS, type ChallengeSpec, type ObjectiveTracker, type ScoreBreakdown, type WorldProbe,
+  DISQUALIFIED_FITNESS, type ChallengeSpec, type Expr, type ExprNode, type ObjectiveTracker, type ScoreBreakdown,
+  type SuccessCondition, type WorldProbe,
 } from '../core';
 import { buildExprEnv, compileNode, createScope, type BoolFn, type NumFn } from './expr/compile';
+import { splitSuccessTerms } from './successTerms';
 import { typeCheckExpr } from './expr/check';
 import { challengeExprCost } from './expr/cost';
 import type { ValidationIssue } from './util';
@@ -22,6 +24,17 @@ export function normalizeObjective(v: number, worst: number, best: number): numb
   if (d === 0 || !Number.isFinite(v)) return 0;
   const n = (v - worst) / d;
   return n <= 0 ? 0 : n >= 1 ? 1 : n;
+}
+
+const COMPARISON_OPS = new Set(['lt', 'le', 'gt', 'ge', 'eq', 'ne', 'between']);
+
+/** The measured left-hand operand of a comparison term (null for other terms, or when it is a literal). */
+function measuredOperand(t: Expr): Expr | null {
+  if (typeof t !== 'object' || t === null || !COMPARISON_OPS.has((t as ExprNode).op)) return null;
+  const args = (t as ExprNode).args ?? [];
+  if (args.length === 0) return null;
+  const pick = typeof args[0] === 'number' && args.length > 1 && typeof args[1] !== 'number' ? args[1] : args[0];
+  return typeof pick === 'number' ? null : pick;
 }
 
 export interface ChallengeObjectiveTracker extends ObjectiveTracker {
@@ -63,6 +76,35 @@ export function createObjectiveTracker(spec: ChallengeSpec): ChallengeObjectiveT
   const ups = sc.updaters;
   const nUps = ups.length;
   const nDq = disq.length;
+
+  // Per-condition status (ScoreBreakdown.conditions). A SEPARATE scope: these reads never touch the main
+  // program's state, its non-finite counter or its fitness/success, so the score's other fields are unaffected.
+  const split = splitSuccessTerms(spec.success);
+  const sc2 = createScope(spec);
+  const rt2 = sc2.rt;
+  const ups2 = sc2.updaters;
+  const condTruth = split.terms.map((t) => compileNode(t, sc2) as BoolFn);
+  const condValue = split.terms.map((t) => { const o = measuredOperand(t); return o === null ? null : compileNode(o, sc2) as NumFn; });
+  const condHeld = split.terms.map((t) => (typeof t === 'object' && t !== null && (t as ExprNode).op === 'heldFor'
+    ? compileNode({ op: 'longestStreak', seconds: (t as ExprNode).seconds, args: [((t as ExprNode).args ?? [])[0] ?? true] } as ExprNode, sc2) as NumFn
+    : null));
+  const holdFn = split.holdSeconds !== null
+    ? compileNode({ op: 'longestStreak', seconds: split.holdSeconds, args: [split.held] } as ExprNode, sc2) as NumFn
+    : null;
+  const holdNeed = split.holdSeconds ?? 0;
+  const holdEps = 1e-6 * Math.max(1, holdNeed);
+  const readConditions = (): SuccessCondition[] => {
+    const longest = holdFn ? holdFn() : 0;
+    const holdMet = holdFn !== null && longest >= holdNeed - holdEps;
+    return split.terms.map((_, i) => {
+      const c: SuccessCondition = { met: holdFn !== null && !split.anyOf ? holdMet : condTruth[i]() };
+      const v = condValue[i] ? condValue[i]!() : NaN;
+      if (Number.isFinite(v)) c.value = v;
+      if (holdFn !== null) { if (Number.isFinite(longest)) c.heldFor = longest; }
+      else if (condHeld[i]) { const h = condHeld[i]!(); if (Number.isFinite(h)) c.heldFor = h; }
+      return c;
+    });
+  };
   const totalWeight = spec.objectives.reduce((a, o) => a + o.weight, 0);
 
   let steps = 0;
@@ -80,12 +122,15 @@ export function createObjectiveTracker(spec: ChallengeSpec): ChallengeObjectiveT
     onStep(probe: WorldProbe): string | null {
       if (dq) return dq.id;
       rt.probe = probe;
+      rt2.probe = probe;
       steps++;
       for (let i = 0; i < nUps; i++) ups[i]();
+      for (let i = 0; i < ups2.length; i++) ups2[i]();
       return nDq ? checkDisqualify() : null;
     },
     finalize(probe: WorldProbe): ScoreBreakdown {
       rt.probe = probe;
+      rt2.probe = probe;
       if (!dq && nDq) checkDisqualify();
       const out: ScoreBreakdown = {
         fitness: 0, objectives: {}, normalized: {}, metrics: {}, penalties: {}, success: false, disqualified: dq,
@@ -110,6 +155,7 @@ export function createObjectiveTracker(spec: ChallengeSpec): ChallengeObjectiveT
       const fit = (totalWeight > 0 ? weighted / totalWeight : 0) - pen;
       out.fitness = dq ? DISQUALIFIED_FITNESS : Number.isFinite(fit) ? Math.max(fit, DISQUALIFIED_FITNESS / 2) : 0;
       if (rt.nonFinite > 0) out.nonFiniteValues = rt.nonFinite;
+      if (split.terms.length > 0) out.conditions = readConditions();
       return out;
     },
     liveMetrics(probe: WorldProbe): Record<string, number> {
@@ -120,6 +166,8 @@ export function createObjectiveTracker(spec: ChallengeSpec): ChallengeObjectiveT
     },
     reset() {
       for (const r of sc.resetters) r();
+      for (const r of sc2.resetters) r();
+      rt2.nonFinite = 0;
       steps = 0;
       dq = null;
       rt.nonFinite = 0;

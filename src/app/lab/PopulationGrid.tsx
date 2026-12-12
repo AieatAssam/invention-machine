@@ -8,6 +8,7 @@ import type { LabServices } from '../services/LabServices';
 import { useLab } from '../state/labStore';
 import { prefersReducedMotion, useUi } from '../state/uiStore';
 import { LruCache, replayFrame } from '../viewport/replay';
+import { isPartial, PARTIAL_LABEL } from './candidateStatus';
 import type { MiniPreviewRenderer } from '../viewport/types';
 
 // ── shared preview loader: LRU cache + bounded concurrency ──
@@ -180,15 +181,17 @@ const PopTile = memo(function PopTile({ ind, rank, featured, pinned, norm, index
   }, [services, challengeId, genomeId, mini, animate, color]);
 
   const name = ind.genome.name ?? `Candidate ${shortId(ind.genome.id)}`;
+  const partial = isPartial(ind.result);
   return (
     <div className="pop__tile" data-invalid={invalid}>
       <button type="button" className="pop__main" aria-pressed={featured} onClick={() => feature(ind.genome.id)} tabIndex={tabbable ? 0 : -1} onFocus={() => onFocusTile(index)}
-        aria-label={`${name}, rank ${rank + 1}, fitness ${fmtFit(ind.result.fitness)}${ind.result.score.success ? ', solved' : ''}${invalid ? ', invalid' : ''}${ind.species !== undefined ? `, species ${ind.species}` : ''}. Show in viewport.`}>
+        aria-label={`${name}, rank ${rank + 1}, fitness ${fmtFit(ind.result.fitness)}${partial ? `, ${PARTIAL_LABEL.toLowerCase()}` : ind.result.score.success ? ', solved' : ''}${invalid ? ', invalid' : ''}${ind.species !== undefined ? `, species ${ind.species}` : ''}. Show in viewport.`}>
         <canvas ref={canvasRef} aria-hidden="true" />
         <span className="pop__meta">
           <span className="dot" style={{ background: color }} aria-hidden="true" />
           <span className="pop__fit">{fmtFit(ind.result.fitness)}</span>
-          {ind.result.score.success && <span style={{ color: 'var(--green)', display: 'inline-flex', width: 12 }} aria-hidden="true"><Icon name="check" /></span>}
+          {partial && <span className="faint" style={{ display: 'inline-flex', width: 12 }} title={PARTIAL_LABEL} aria-hidden="true"><Icon name="info" /></span>}
+          {!partial && ind.result.score.success && <span style={{ color: 'var(--green)', display: 'inline-flex', width: 12 }} aria-hidden="true"><Icon name="check" /></span>}
           {invalid && <span className="faint" style={{ marginLeft: 'auto' }}>{ind.result.integrity[0] ?? (ind.result.score.disqualified ? 'DQ' : 'invalid')}</span>}
         </span>
         {rank >= 0 && <span className="pop__rank" aria-hidden="true">#{rank + 1}</span>}

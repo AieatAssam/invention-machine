@@ -349,6 +349,8 @@
 .goal__state { display: inline-flex; align-items: center; gap: 4px; min-width: 96px; font-size: var(--fs-xs); white-space: nowrap; color: var(--ink-3); }
 .goal__check[data-state='met'] .goal__state { color: var(--green); }
 .goal__check[data-state='open'] .goal__state { color: var(--red); }
+.goal__check[data-state='unmet'] .goal__state { color: var(--red); }
+.goal__reading { grid-column: 2; color: var(--ink-2); font-size: var(--fs-xs); }
 .goal__state svg { width: 14px; height: 14px; flex: none; }
 .goal__headline { margin: 0 0 6px; }
 .goal__fitness { margin: 4px 0 8px; color: var(--ink-2); }

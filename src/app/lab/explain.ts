@@ -8,6 +8,7 @@
  * where nᵢ ∈ [0,1] is objective i normalised from its worst→best range and each
  * penalty is already weight × max(0, expr).
  */
+import { PARTIAL_LABEL, isPartial } from './candidateStatus';
 import type { ChallengeSpec, EvalResult, Individual, IntegrityFlag } from '@/core';
 
 export type Tone = 'good' | 'bad' | 'warn' | 'info';
@@ -38,7 +39,8 @@ export function explain(result: EvalResult, spec: ChallengeSpec | null): Finding
     return out;
   }
   if (s.disqualified) out.push({ tone: 'bad', title: `Disqualified: ${s.disqualified.label}`, detail: 'A disqualification rule of this challenge fired during the run, so fitness is set to the minimum regardless of anything else.' });
-  if (s.success) out.push({ tone: 'good', title: 'Meets the success condition', detail: 'The challenge’s success test is true at the end of the run.' });
+  if (isPartial(result)) out.push({ tone: 'info', title: PARTIAL_LABEL, detail: 'Robust evaluation judged this design on the standard world first. It is solved only once every variation has been checked, so it is not shown as solved.' });
+  else if (s.success) out.push({ tone: 'good', title: 'Meets the success condition', detail: 'The challenge’s success test is true at the end of the run.' });
   else if (!s.disqualified) out.push({ tone: 'info', title: 'Not solved yet', detail: 'The success test is still false; fitness rewards partial progress.' });
 
   const objectives = spec?.objectives ?? Object.keys(s.normalized).map((id) => ({ id, label: id, unit: undefined as string | undefined, weight: 1 }));

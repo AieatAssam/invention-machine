@@ -11,7 +11,7 @@
 import {
   BEHAVIOR_DIMS, DISQUALIFIED_FITNESS,
   type ChallengeSpec, type EvalOptions, type EvalResult, type Genome, type IntegrityFlag,
-  type PhysicalSummary, type Replay, type ScoreBreakdown, type Simulation,
+  type PhysicalSummary, type Replay, type ScoreBreakdown, type Simulation, type SuccessCondition,
 } from '../core';
 import { genomeContextFor } from './context';
 import type { EvalDeps, ResolveOptions } from './deps';
@@ -276,6 +276,7 @@ function* runVariation(c: VariationCtx, variationIndex: number, record: boolean)
         success: !!raw.success,
         disqualified: raw.disqualified ? { id: String(raw.disqualified.id), label: String(raw.disqualified.label) } : null,
       };
+      if (Array.isArray(raw.conditions)) score.conditions = cleanConditions(raw.conditions);
       if (!Number.isFinite(raw.fitness)) flags.add('nan');
     } catch (e) {
       score = {
@@ -364,6 +365,32 @@ function failureReason(r: EvalResult): string {
  *    = 1 per failed variation (reason: the disqualify rule id, `integrity:<flag>` or `runtime:…`). `integrity` is the
  *    union of all variations' flags, so a valid robust result may list flags tripped by non-nominal variations.
  */
+/** Copies the per-condition status, keeping only finite numbers (the flags are plain booleans). */
+function cleanConditions(cs: SuccessCondition[]): SuccessCondition[] {
+  return cs.map((c) => {
+    const out: SuccessCondition = { met: !!c.met };
+    if (typeof c.value === 'number' && Number.isFinite(c.value)) out.value = c.value;
+    if (typeof c.heldFor === 'number' && Number.isFinite(c.heldFor)) out.heldFor = c.heldFor;
+    return out;
+  });
+}
+
+/**
+ * The per-condition status of a robust (all-variation) result: the worst variation's. Worst = a variation whose
+ * success test failed (the one that decides an all-of test), then the one with the fewest conditions met; ties go
+ * to the earliest variation. Undefined when no variation reports conditions.
+ */
+function worstConditions(results: EvalResult[]): SuccessCondition[] | undefined {
+  let best: { cs: SuccessCondition[]; key: [number, number] } | null = null;
+  for (const r of results) {
+    const cs = r.score.conditions;
+    if (!cs) continue;
+    const key: [number, number] = [r.score.success ? 1 : 0, cs.filter((c) => c.met).length];
+    if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1])) best = { cs, key };
+  }
+  return best?.cs;
+}
+
 export function aggregateResults(results: EvalResult[], indices: number[] = results.map((_, i) => i)): EvalResult {
   if (results.length === 1) return results[0];
   const sum = (f: (r: EvalResult) => number) => results.reduce((s, r) => s + f(r), 0);
@@ -420,6 +447,8 @@ export function aggregateResults(results: EvalResult[], indices: number[] = resu
     success: results.every((r) => !variationFailed(r) && r.score.success),
     disqualified: null,
   };
+  const worst = worstConditions(results);
+  if (worst) score.conditions = worst;
   const out: EvalResult = {
     genomeId: nominal.genomeId,
     challengeId: nominal.challengeId,

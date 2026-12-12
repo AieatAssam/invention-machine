@@ -6,6 +6,7 @@ import { editInWorkshop, editorAvailable } from '../state/editorBridge';
 import { saveToGallery } from '../state/labActions';
 import { selectChallenge, selectFeatured, useLab } from '../state/labStore';
 import { analyse } from './explain';
+import { PARTIAL_LABEL, isPartial } from './candidateStatus';
 
 export function BestCard() {
   const ind = useLab(selectFeatured);
@@ -24,7 +25,9 @@ export function BestCard() {
   const a = useMemo(() => (ind ? analyse(ind, spec, { population, champion, robustRun: runRobust }) : null), [ind, spec, population, champion, runRobust]);
 
   if (!ind || !a) return <p className="muted">No candidate yet. Start an experiment to see the best design, its score breakdown and why it works.</p>;
+
   const r = ind.result, ph = r.physical;
+  const partial = isPartial(r);
   const isBest = best?.genome.id === ind.genome.id;
   const findings = a.findings;
 
@@ -37,7 +40,8 @@ export function BestCard() {
           <div className="faint" style={{ fontSize: 'var(--fs-xs)' }}>fitness{r.fitnessWorst !== r.fitness && <> · worst case <span className="num">{fmtFit(r.fitnessWorst)}</span></>}</div>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {r.score.success ? <span className="badge badge--good"><Icon name="check" />Solved{a.robust?.source === 'run' ? ' (all variations)' : ''}</span> : <span className="badge">Not solved</span>}
+          {partial ? <span className="badge" title="Staged robust evaluation: this design was judged on the standard world only"><Icon name="info" />{PARTIAL_LABEL}</span>
+            : r.score.success ? <span className="badge badge--good"><Icon name="check" />Solved{a.robust?.source === 'run' ? ' (all variations)' : ''}</span> : <span className="badge">Not solved</span>}
           {a.robust?.memorised && (
             <span className="badge badge--warn" role="status" title={a.robust.text}><Icon name="warn" />Memorised the nominal course</span>
           )}

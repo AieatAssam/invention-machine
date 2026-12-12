@@ -241,9 +241,39 @@ describe('scoring, limits and live status', () => {
     expect(open.conditions.every((c) => c.state === 'unknown')).toBe(true);
   });
 
+  it('shows each condition as met or not met with its measured reading when the evaluator reports them', () => {
+    const speed = { op: 'speed', ref: 'object:box' };
+    const spec = minimalSpec({ op: 'lt', args: [speed, 0.3] }, { metrics: { speed: { label: 'Speed of the crate', unit: 'm/s', expr: speed } } } as Partial<ChallengeSpec>);
+    const g = deriveGoal(spec);
+    const v = liveView(spec, g, result({ success: false, conditions: [{ met: false, value: 0.42 }] }));
+    expect(v.state).toBe('unsolved');
+    expect(v.conditions).toEqual([{ text: g.success.items[0], detail: 'Speed of the crate is 0.42 m/s — needs below 0.3 m/s', state: 'unmet' }]);
+    const ok = liveView(spec, g, result({ success: true, conditions: [{ met: true, value: 0.2 }] }));
+    expect(ok.conditions[0]).toMatchObject({ state: 'met', detail: 'Speed of the crate is 0.2 m/s — needs below 0.3 m/s' });
+  });
+
+  it('reads a reversed comparison from its measured side, and a hold-for test with its progress', () => {
+    const speed = { op: 'speed', ref: 'object:box' };
+    const reversed = minimalSpec({ op: 'le', args: [0.5, speed] }, { metrics: { speed: { label: 'Speed of the crate', unit: 'm/s', expr: speed } } } as Partial<ChallengeSpec>);
+    const v = liveView(reversed, deriveGoal(reversed), result({ success: false, conditions: [{ met: false, value: 0.1 }] }));
+    expect(v.conditions[0].detail).toBe('Speed of the crate is 0.1 m/s — needs at least 0.5 m/s');
+    const held = minimalSpec({ op: 'heldFor', seconds: 3, args: [{ op: 'lt', args: [speed, 0.3] }] }, { metrics: { speed: { label: 'Speed of the crate', unit: 'm/s', expr: speed } } } as Partial<ChallengeSpec>);
+    const h = liveView(held, deriveGoal(held), result({ success: false, conditions: [{ met: false, value: 0.1, heldFor: 1.25 }] }));
+    expect(h.conditions[0].detail).toBe('Speed of the crate is 0.1 m/s — needs below 0.3 m/s, held for 1.25 s of the 3 s needed without a break');
+  });
+
+  it('shows a design checked on the standard world only as partial, never as solved, with its conditions unknown', () => {
+    const spec = minimalSpec({ op: 'gt', args: [{ op: 'posY', ref: 'object:box' }, 1.5] });
+    const v = liveView(spec, deriveGoal(spec), result({ success: false, metrics: { 'robust:partial': 1 } }));
+    expect(v.state).toBe('partial');
+    expect(v.headline).toBe('Checked on the standard world only');
+    expect(v.conditions.map((c) => c.state)).toEqual(['unknown']);
+    expect(v.measures.find((m) => m.label === 'robust:partial')).toBeUndefined();
+  });
+
   it('marks a lone unmet condition as not met, and never claims an any-of member is met', () => {
     const single = minimalSpec({ op: 'gt', args: [{ op: 'posY', ref: 'object:box' }, 1.5] });
-    expect(liveView(single, deriveGoal(single), result({ success: false })).conditions).toEqual([{ text: 'Height of the box is above 1.5 m', state: 'open' }]);
+    expect(liveView(single, deriveGoal(single), result({ success: false })).conditions).toEqual([{ text: 'Height of the box is above 1.5 m', detail: null, state: 'open' }]);
     const any = minimalSpec({ op: 'or', args: [{ op: 'gt', args: [1, 0] }, { op: 'gt', args: [0, 1] }] });
     const v = liveView(any, deriveGoal(any), result({ success: true }));
     expect(v.conditions.map((c) => c.state)).toEqual(['unknown', 'unknown']);

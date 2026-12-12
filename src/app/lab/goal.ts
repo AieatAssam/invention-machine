@@ -4,13 +4,15 @@
  * from the success expression tree, the objects, regions, objectives and limits the spec
  * already carries. Pure functions: no DOM, no eval / Function, no randomness.
  */
+import { splitSuccessTerms } from '@/challenge';
 import {
   CONTROLLER_KINDS, DISQUALIFIED_FITNESS, JOINT_KINDS, PART_KINDS,
   type BuildSpec, type ChallengeSpec, type EvalResult, type EventSpec, type Expr, type ExprNode,
-  type MachineMeasure, type RegionSpec, type VariationSpec,
+  type MachineMeasure, type RegionSpec, type SuccessCondition, type VariationSpec,
 } from '@/core';
 import { fmtFit } from '../format';
 import { INTEGRITY_TEXT } from './explain';
+import { isPartial, PARTIAL_KEY, PARTIAL_LABEL } from './candidateStatus';
 
 // ───────────────────────────── small helpers ─────────────────────────────
 
@@ -309,6 +311,8 @@ export interface SuccessView {
   constant: boolean | null;
   /** Any-of rule: a single satisfied condition is enough. */
   anyOf: boolean;
+  /** The top-level terms, aligned with `items` and with ScoreBreakdown.conditions (splitSuccessTerms). */
+  terms: Expr[];
 }
 
 /** The author's "Solved when …" sentence from the brief, if it has one. */
@@ -317,33 +321,28 @@ export function authorSolvedSentence(description: string | undefined): string | 
   return m ? m[0].trim() : null;
 }
 
-function clauses(e: Expr, ctx: Ctx): { rule: string | null; items: string[]; anyOf: boolean } {
-  if (isNode(e) && e.op === 'heldFor') {
-    const inner = argsOf(e)[0] ?? true;
-    const c = clauses(inner, ctx);
-    const secs = `${fmtNum(num(e.seconds))} s`;
-    const rule = c.items.length > 1
+/** Sentences for the top-level terms of the success test (the same split the objective tracker uses). */
+function clauses(e: Expr, ctx: Ctx): { rule: string | null; items: string[]; anyOf: boolean; terms: Expr[] } {
+  const split = splitSuccessTerms(e);
+  const items = split.terms.map((x) => sentence(x, ctx));
+  if (split.holdSeconds !== null) {
+    const secs = `${fmtNum(split.holdSeconds)} s`;
+    const rule = items.length > 1
       ? `All of these must hold together, without a break, for at least ${secs}:`
       : `Must hold without a break for at least ${secs}:`;
-    return { rule, items: c.items, anyOf: c.anyOf };
+    return { rule, items, anyOf: split.anyOf, terms: split.terms };
   }
-  if (isNode(e) && e.op === 'and') {
-    const items = argsOf(e).flatMap((x) => (isNode(x) && x.op === 'and' ? clauses(x, ctx).items : [sentence(x, ctx)]));
-    return { rule: items.length > 1 ? 'All of these must be true:' : null, items, anyOf: false };
-  }
-  if (isNode(e) && e.op === 'or') {
-    return { rule: 'Any one of these is enough:', items: argsOf(e).map((x) => sentence(x, ctx)), anyOf: true };
-  }
-  return { rule: null, items: [sentence(e, ctx)], anyOf: false };
+  if (split.anyOf) return { rule: 'Any one of these is enough:', items, anyOf: true, terms: split.terms };
+  return { rule: items.length > 1 ? 'All of these must be true:' : null, items, anyOf: false, terms: split.terms };
 }
 
 export function successView(spec: ChallengeSpec, ctx: Ctx = { spec }): SuccessView {
   const author = authorSolvedSentence(spec.description);
   const e = spec.success as Expr | undefined;
-  if (e === undefined || e === null) return { author, rule: null, items: [], constant: null, anyOf: false };
-  if (typeof e === 'boolean') return { author, rule: null, items: [], constant: e, anyOf: false };
+  if (e === undefined || e === null) return { author, rule: null, items: [], constant: null, anyOf: false, terms: [] };
+  if (typeof e === 'boolean') return { author, rule: null, items: [], constant: e, anyOf: false, terms: [] };
   const c = clauses(e, ctx);
-  return { author, rule: c.rule, items: c.items.map(cap), constant: null, anyOf: c.anyOf };
+  return { author, rule: c.rule, items: c.items.map(cap), constant: null, anyOf: c.anyOf, terms: c.terms };
 }
 
 // ───────────────────────────── scoring ─────────────────────────────
@@ -549,27 +548,72 @@ export const FITNESS_LEGEND: readonly string[] = [
   'Solved is a separate pass or fail test, checked at the end of the run. DQ means disqualified.',
 ];
 
-export type ConditionState = 'met' | 'open' | 'unknown';
+export type ConditionState = 'met' | 'unmet' | 'open' | 'unknown';
+
+export interface LiveCondition {
+  text: string;
+  /** The measured reading of this condition, e.g. "Speed of the crate is 0.42 m/s — needs below 0.3 m/s". */
+  detail: string | null;
+  state: ConditionState;
+}
 
 export interface LiveView {
-  state: 'none' | 'invalid' | 'disqualified' | 'solved' | 'unsolved';
+  state: 'none' | 'invalid' | 'disqualified' | 'partial' | 'solved' | 'unsolved';
   headline: string;
   detail: string | null;
   fitness: string | null;
   fitnessWorst: string | null;
   /** Parallel to goal.success.items. */
-  conditions: { text: string; state: ConditionState }[];
+  conditions: LiveCondition[];
   objectives: { label: string; value: string | null; normalised: number | null }[];
   measures: { label: string; value: string }[];
   /** Candidate-specific notes for the legend (the static scale notes are FITNESS_LEGEND). */
   legend: string[];
 }
 
+const NEED_WORD: Record<string, string> = { lt: 'below', le: 'at most', gt: 'above', ge: 'at least', eq: 'equal to', ne: 'not equal to' };
+const FLIP: Record<string, string> = { lt: 'gt', le: 'ge', gt: 'lt', ge: 'le', eq: 'eq', ne: 'ne' };
+
+/** "Speed of the crate is 0.42 m/s — needs below 0.3 m/s" for a comparison term, from its measured left-hand value. */
+function readingOf(t: Expr, value: number | undefined, ctx: Ctx): string | null {
+  if (value === undefined || !isNode(t)) return null;
+  const a = argsOf(t);
+  const measuredFirst = !(typeof a[0] === 'number' && a.length > 1 && typeof a[1] !== 'number');
+  const measured = measuredFirst ? a[0] : a[1];
+  if (measured === undefined || typeof measured === 'number') return null;
+  const m = term(measured, ctx);
+  let out = `${cap(m.text)} is ${withUnit(fmtNum(value), m.unit)}`;
+  if (t.op === 'between') {
+    if (typeof a[1] === 'number' && typeof a[2] === 'number') out += ` — needs between ${withUnit(fmtNum(a[1]), m.unit)} and ${withUnit(fmtNum(a[2]), m.unit)}`;
+  } else if (NEED_WORD[t.op]) {
+    const op = measuredFirst ? t.op : FLIP[t.op];
+    const other = measuredFirst ? a[1] : a[0];
+    if (other !== undefined) {
+      const need = typeof other === 'number' ? withUnit(fmtNum(other), m.unit) : term(other, ctx).text;
+      out += ` — needs ${NEED_WORD[op]} ${need}`;
+    }
+  } else {
+    return null;
+  }
+  return out;
+}
+
+/** The measured reading of one success condition, with its hold-for progress when the test needs a continuous time. */
+function conditionReading(t: Expr, c: SuccessCondition, ctx: Ctx, holdSeconds: number | null): string | null {
+  const parts: string[] = [];
+  const reading = readingOf(t, c.value, ctx);
+  if (reading) parts.push(reading);
+  const need = holdSeconds ?? (isNode(t) && t.op === 'heldFor' ? num(t.seconds) : null);
+  if (c.heldFor !== undefined && need !== null) parts.push(`held for ${fmtNum(c.heldFor)} s of the ${fmtNum(need)} s needed without a break`);
+  return parts.length ? parts.join(', ') : null;
+}
+
 /**
- * Live status of one evaluated design. The evaluator reports the overall success flag and the
- * objective / metric values, not each success condition, so a condition is 'met' only when the
- * whole test passes (and it is an all-of test); a single unlisted condition is 'open' when the
- * test fails. Everything else is 'unknown' and is shown that way.
+ * Live status of one evaluated design. Where the evaluator reports the status of each success condition
+ * (ScoreBreakdown.conditions), every condition is shown as met or not met with its measured reading. Older
+ * results without that data fall back to the overall result: a condition is 'met' only when the whole test
+ * passes (and it is an all-of test); a single unlisted condition is 'open' when the test fails; the rest are
+ * 'unknown'. A candidate checked on the standard world only (robust staging) is 'partial' and never solved.
  */
 export function liveView(spec: ChallengeSpec, goal: GoalModel, result: EvalResult | null | undefined): LiveView {
   const none: LiveView = { state: 'none', headline: 'No candidate yet', detail: 'Start an experiment to see how the best design measures up.', fitness: null, fitnessWorst: null, conditions: [], objectives: [], measures: [], legend: [] };
@@ -588,11 +632,14 @@ export function liveView(spec: ChallengeSpec, goal: GoalModel, result: EvalResul
   });
   const measures: { label: string; value: string }[] = [];
   for (const [id, m] of Object.entries(spec.metrics ?? {})) {
+    if (id === PARTIAL_KEY) continue;
     const v = s?.metrics?.[id];
     if (typeof v === 'number' && Number.isFinite(v)) measures.push({ label: str(m.label) || id, value: withUnit(fmtNum(v), str(m.unit)) });
   }
   measures.splice(8);
   const base = { fitness: fmtFit(result.fitness), fitnessWorst: result.fitnessWorst !== result.fitness ? fmtFit(result.fitnessWorst) : null, objectives, measures, legend };
+  const items = goal.success.items;
+  const unknownAll = (): LiveCondition[] => items.map((text) => ({ text, detail: null, state: 'unknown' as const }));
 
   if (!result.valid) {
     const flag = list(result.integrity)[0];
@@ -601,14 +648,32 @@ export function liveView(spec: ChallengeSpec, goal: GoalModel, result: EvalResul
   if (s?.disqualified) {
     return { ...base, state: 'disqualified', headline: `Disqualified: ${s.disqualified.label}`, detail: `Fitness is set to ${fmtNum(DISQUALIFIED_FITNESS)} whenever a disqualification rule fires.`, conditions: [] };
   }
+  if (isPartial(result)) {
+    return {
+      ...base, state: 'partial', headline: PARTIAL_LABEL,
+      detail: 'Robust evaluation checks a design on the standard world first. It is judged solved only after every variation has been checked, so no result is shown as solved yet.',
+      conditions: unknownAll(),
+    };
+  }
   const solved = s?.success === true;
-  const items = goal.success.items;
-  const conditions = items.map((text) => {
-    let state: ConditionState = 'unknown';
-    if (solved && !goal.success.anyOf) state = 'met';
-    else if (!solved && items.length === 1 && !goal.success.rule) state = 'open';
-    return { text, state };
-  });
+  const split = splitSuccessTerms(spec.success as Expr | undefined);
+  const data = list(s?.conditions);
+  const hasData = items.length > 0 && data.length === items.length;
+  let conditions: LiveCondition[];
+  if (hasData) {
+    conditions = items.map((text, i) => {
+      const c = data[i];
+      const t = split.terms[i];
+      return { text, detail: t === undefined ? null : conditionReading(t, c, { spec }, split.holdSeconds), state: c.met ? 'met' : 'unmet' };
+    });
+  } else {
+    conditions = items.map((text) => {
+      let state: ConditionState = 'unknown';
+      if (solved && !goal.success.anyOf) state = 'met';
+      else if (!solved && items.length === 1 && !goal.success.rule) state = 'open';
+      return { text, detail: null, state };
+    });
+  }
   if (goal.success.constant !== null) legend.push(goal.success.constant ? 'This challenge has no success test.' : 'This challenge can never be solved.');
   return {
     ...base,

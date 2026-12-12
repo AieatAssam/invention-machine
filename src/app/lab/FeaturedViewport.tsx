@@ -8,6 +8,7 @@ import { fmtFit, fmtTime, shortId } from '../format';
 import { useServices } from '../services/context';
 import type { LiveSession } from '../services/LabServices';
 import { selectChallenge, selectFeatured, useLab } from '../state/labStore';
+import { isPartial, PARTIAL_LABEL } from './candidateStatus';
 import { prefersReducedMotion, useUi } from '../state/uiStore';
 import { frameBus } from '../viewport/frameBus';
 import { physicsTolerance, replayDuration, replayFrame, replayToSimTime, withPhysics } from '../viewport/replay';
@@ -429,6 +430,7 @@ export function FeaturedViewport() {
             {loading && <span className="badge">Loading…</span>}
             {error && <span className="badge badge--bad" title={error}>Error</span>}
             {res && !res.valid && <span className="badge badge--bad">Invalid</span>}
+            {res && isPartial(res) && <span className="badge" title="Staged robust evaluation: judged on the standard world only"><Icon name="info" />{PARTIAL_LABEL}</span>}
             {success && <span className="badge badge--good" title="Meets this challenge’s success condition"><Icon name="check" />Solved</span>}
           </div>
         )}

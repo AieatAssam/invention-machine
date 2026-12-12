@@ -15,7 +15,7 @@ import { href } from '../router';
 
 const PERF_DETAIL: Record<PerfMode, string> = {
   battery: 'Simulations run in short slices with pauses in between — slowest, but the fan stays quiet and laptops stay cool.',
-  balanced: 'About half of your CPU threads evaluate designs at full speed; the rest stay free for the page and other apps.',
+  balanced: 'Up to 8 of your CPU threads evaluate designs at full speed (fewer on small machines); the rest stay free for the page and other apps.',
   max: 'All but one CPU thread evaluate designs. Fastest evolution; expect the machine to get warm.',
 };
 

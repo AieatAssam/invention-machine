@@ -10,9 +10,17 @@ import { ALGORITHMS, fieldApplies } from './algorithms';
 
 export const PERF_LABELS: Record<PerfMode, { label: string; title: string }> = {
   battery: { label: 'Battery', title: 'One worker, paced — cool and quiet' },
-  balanced: { label: 'Balanced', title: 'About half the CPU cores' },
-  max: { label: 'Max', title: 'Every core; the fastest evolution' },
+  balanced: { label: 'Balanced', title: 'Up to 8 CPU threads evaluate designs; the rest stay free for the page' },
+  max: { label: 'Max', title: 'Every core but one; the fastest evolution' },
 };
+
+/** The mode's description with this device's worker count when known (poolSizeFor, see Settings → Performance). */
+export function perfModeTitle(mode: PerfMode, workers?: number | null, threads?: number | null): string {
+  if (mode === 'balanced' && workers != null && threads != null) {
+    return `${workers} of ${threads} CPU threads evaluate designs; the rest stay free for the page`;
+  }
+  return PERF_LABELS[mode].title;
+}
 
 export function ExperimentControls() {
   const services = useServices();
@@ -52,7 +60,7 @@ export function ExperimentControls() {
         <h3>Performance</h3>
         <Segmented label="Performance mode" block value={perfMode} onChange={(m) => { setPerfMode(m); services?.experiment.setPerfMode(m); }}
           options={(['battery', 'balanced', 'max'] as PerfMode[]).map((m) => ({ value: m, label: PERF_LABELS[m].label, title: PERF_LABELS[m].title }))} />
-        <p className="field__hint" style={{ marginTop: 6 }}>{PERF_LABELS[perfMode].title}.{services ? ` ${services.hardwareConcurrency} hardware threads available.` : ''}</p>
+        <p className="field__hint" style={{ marginTop: 6 }}>{perfModeTitle(perfMode, services?.workerCounts?.()[perfMode] ?? null, services?.hardwareConcurrency ?? null)}.{services ? ` ${services.hardwareConcurrency} hardware threads available.` : ''}</p>
       </div>
 
       <fieldset className="section" disabled={locked}>

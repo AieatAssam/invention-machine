@@ -98,6 +98,22 @@ export interface ScoreBreakdown {
   disqualified: { id: string; label: string } | null;
   /** (src/challenge, optional) Number of NaN/±Infinity intermediate values replaced by 0 while evaluating expressions. >0 hints at a degenerate measurement. */
   nonFiniteValues?: number;
+  /**
+   * (src/challenge, optional) Status of each top-level term of the success test, in the order of
+   * `splitSuccessTerms(spec.success).terms`, judged at the final step. Informational: fitness, success and
+   * disqualification never depend on it. Robust results carry the worst variation's conditions.
+   */
+  conditions?: SuccessCondition[];
+}
+
+/** Status of one top-level term of the success test (see ScoreBreakdown.conditions). */
+export interface SuccessCondition {
+  /** The term holds (for a hold-for test, all terms held together for the required time). */
+  met: boolean;
+  /** Measured left-hand value of a comparison term (finite numbers only). */
+  value?: number;
+  /** Longest continuous time (s) the term, or the whole hold-for test's terms together, was true. */
+  heldFor?: number;
 }
 
 /** Why the physics integrity monitor rejected a candidate. */

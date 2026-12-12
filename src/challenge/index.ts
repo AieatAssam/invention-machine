@@ -25,6 +25,8 @@ export type { ChallengeDraft } from './normalize';
 // scoring
 export { createObjectiveTracker, normalizeObjective } from './tracker';
 export type { ChallengeObjectiveTracker } from './tracker';
+export { splitSuccessTerms } from './successTerms';
+export type { SuccessTerms } from './successTerms';
 
 // difficulty + variations
 export { resolveChallenge, sampleDistribution, variationSeed } from './resolve';

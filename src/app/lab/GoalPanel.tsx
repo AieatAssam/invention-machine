@@ -5,7 +5,7 @@ import { selectChallenge, selectFeatured, useLab } from '../state/labStore';
 import { deriveGoal, FITNESS_LEGEND, liveView, type ConditionState, type LiveView } from './goal';
 import { useGoalUi } from './goalState';
 
-const STATE_WORD: Record<ConditionState, string> = { met: 'Met', open: 'Not met', unknown: 'Not confirmed' };
+const STATE_WORD: Record<ConditionState, string> = { met: 'Met', unmet: 'Not met', open: 'Not met', unknown: 'Not confirmed' };
 
 /**
  * "Goal": what the selected challenge asks for, in plain language, derived from its spec
@@ -65,8 +65,9 @@ export function GoalPanel({ collapsible = true }: { collapsible?: boolean }) {
               const st = hasStatus ? live.conditions[i]?.state : undefined;
               return (
                 <li key={i} className="goal__check" data-state={st}>
-                  {st && <span className="goal__state"><Icon name={st === 'met' ? 'check' : st === 'open' ? 'cross' : 'info'} /><span>{STATE_WORD[st]}</span></span>}
+                  {st && <span className="goal__state"><Icon name={st === 'met' ? 'check' : st === 'unmet' || st === 'open' ? 'cross' : 'info'} /><span>{STATE_WORD[st]}</span></span>}
                   <span className="goal__text">{text}</span>
+                  {st && live.conditions[i]?.detail && <span className="goal__reading num">{live.conditions[i].detail}</span>}
                 </li>
               );
             })}
