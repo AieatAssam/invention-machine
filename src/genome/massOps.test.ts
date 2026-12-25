@@ -1,6 +1,6 @@
 /** Directed mass-reducing operators: slimPart, lightenPart, removeRedundantPart. */
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { Rng } from '../core';
 import type { Genome, GenomeContext, JointGene, MountSpec, PartGene } from '../core';
 import { validate } from './validate';
@@ -69,8 +69,8 @@ describe('mass-reducing operators', () => {
     expect(Object.keys(TOPOLOGY_OPERATORS)).toContain('removeRedundantPart');
   });
 
-  it('never increase mass and always return valid genomes (property, random contexts)', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 1e6 }), fc.constantFrom(...MASS_OPS), (seed, op) => {
+  it('never increase mass and always return valid genomes (property, random contexts)', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 1e6 }), fc.constantFrom(...MASS_OPS), (seed, op) => {
       const ctx = randomContext(seed);
       const g = randomGenome(ctx, new Rng(seed));
       const out = applyOperator(op, g, ctx, new Rng(seed + 1), 0.5);

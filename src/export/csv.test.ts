@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { csvCell, generationHistoryToCsv, resultsToCsv, rowsToCsv } from './csv';
 import { sampleGenome, sampleResult, sampleStats } from './testFixtures';
 
@@ -69,10 +69,10 @@ describe('CSV', () => {
     expect(parseCsv(resultsToCsv([sampleResult()]))[0]).toContain('physical.energyUsed');
   });
 
-  it('property: arbitrary values round-trip through a strict parser', () => {
+  it('property: arbitrary values round-trip through a strict parser', async () => {
     const cols = ['c0', 'c1', 'c2', 'c3'];
     const val = fc.oneof(fc.string(), fc.double(), fc.boolean(), fc.constant(null));
-    fc.assert(fc.property(fc.array(fc.tuple(val, val, val, val), { maxLength: 6 }), (data) => {
+    await fc.assert(fc.property(fc.array(fc.tuple(val, val, val, val), { maxLength: 6 }), (data) => {
       const rows = data.map((t) => Object.fromEntries(t.map((v, i) => [cols[i], v])));
       const parsed = parseCsv(rowsToCsv(rows, cols));
       expect(parsed).toHaveLength(rows.length + 1);

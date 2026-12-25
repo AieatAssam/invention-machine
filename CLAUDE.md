@@ -34,7 +34,7 @@ Stack: TypeScript, Vite, React 19, Three.js, Rapier2D WASM (`@dimforge/rapier2d-
 - Several agents edit this checkout concurrently. Only touch files in your directories. Do NOT run `git add/commit/stash/checkout/reset` — the architect commits.
 - Do not edit package.json by hand. If you need a dependency: `flock /tmp/npm.lock npm i <pkg>` and report it.
 - The VM has 4 cores. Run only your own tests: `npx vitest run src/<yourdir>`. Typecheck with `npx tsc --noEmit -p .` sparingly; ignore errors outside your directories (others are mid-edit), fix all inside. At most one Playwright/Chromium process at a time per agent, and close it.
-- Chromium + Playwright are preinstalled (`require('playwright')`, `@playwright/test` 1.63.0). Never run `playwright install`.
+- Chromium + Playwright are preinstalled (`require('playwright')`, `@playwright/test` 1.66.1). Never run `playwright install`.
 
 ## Commands
 `npm run dev` · `npm run build` · `npm test` · `npm run typecheck` · `npm run e2e`

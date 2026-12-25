@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../core';
 import { genomeOps, parseGenome } from './index';
@@ -77,20 +77,20 @@ describe('parseGenome', () => {
     expect(parseGenome({ ...g, parts: Object.assign([...g.parts], { extra: 1 }) }).genome).toBeDefined();
   });
 
-  it('never throws on arbitrary JSON values', () => {
-    fc.assert(fc.property(fc.jsonValue(), (x) => {
+  it('never throws on arbitrary JSON values', async () => {
+    await fc.assert(fc.property(fc.jsonValue(), (x) => {
       const r = parseGenome(x);
       expect(Array.isArray(r.issues)).toBe(true);
       expect(r.genome).toBeUndefined();
     }), { numRuns: 500 });
-    fc.assert(fc.property(fc.anything({ withNullPrototype: true, withObjectString: true }), (x) => {
+    await fc.assert(fc.property(fc.anything({ withNullPrototype: true, withObjectString: true }), (x) => {
       expect(() => parseGenome(x)).not.toThrow();
     }), { numRuns: 500 });
   });
 
-  it('never throws on mutated valid genomes, and accepted ones pass structural validation', () => {
+  it('never throws on mutated valid genomes, and accepted ones pass structural validation', async () => {
     const g = JSON.parse(JSON.stringify(valid()));
-    fc.assert(fc.property(fc.array(fc.tuple(fc.nat(), fc.jsonValue()), { maxLength: 4 }), (edits) => {
+    await fc.assert(fc.property(fc.array(fc.tuple(fc.nat(), fc.jsonValue()), { maxLength: 4 }), (edits) => {
       const c = JSON.parse(JSON.stringify(g));
       const paths: [Record<string, unknown>, string][] = [];
       const walk = (o: unknown) => { if (o && typeof o === 'object') for (const k of Object.keys(o)) { paths.push([o as Record<string, unknown>, k]); walk((o as Record<string, unknown>)[k]); } };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import Ajv2020 from 'ajv/dist/2020';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { SEED_CHALLENGES } from '../challenges/seed';
 import { buildChallengeJsonSchema, buildPackJsonSchema, validateChallenge, validateStructure } from './index';
 import { fixtureSpec } from './testkit';
@@ -123,9 +123,9 @@ describe('schema ↔ validator agreement (ajv used only in tests)', () => {
     return root;
   };
 
-  it('agree on random structural mutations of valid specs (fuzz)', () => {
+  it('agree on random structural mutations of valid specs (fuzz)', async () => {
     const bases = valid.map((v) => ({ v, ps: paths(v) }));
-    fc.assert(fc.property(
+    await fc.assert(fc.property(
       fc.nat(bases.length - 1), fc.nat(1_000_000), fc.oneof(fc.jsonValue({ maxDepth: 2 }), fc.constantFrom(0, -1, 1e9, '', 'x', null, true, [], {})), fc.boolean(),
       (bi, pi, val, del) => {
         const { v, ps } = bases[bi];

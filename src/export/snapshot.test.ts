@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { decodeSnapshot, encodeSnapshot, type ExperimentSnapshot } from './snapshot';
 import { writeContainer } from './binary';
 import { nonFiniteReplacer } from './util';
@@ -78,23 +78,23 @@ describe('experiment snapshots', () => {
     expect(Object.prototype.hasOwnProperty.call(d2.snapshot!.challenge, '__proto__')).toBe(false);
   });
 
-  it('property: never throws on random bytes or JSON payloads', () => {
-    fc.assert(fc.property(fc.uint8Array({ maxLength: 512 }), (b) => {
+  it('property: never throws on random bytes or JSON payloads', async () => {
+    await fc.assert(fc.property(fc.uint8Array({ maxLength: 512 }), (b) => {
       expect(decodeSnapshot(b).ok).toBe(false);
     }), { numRuns: 300 });
-    fc.assert(fc.property(fc.jsonValue({ maxDepth: 5 }), (v) => {
+    await fc.assert(fc.property(fc.jsonValue({ maxDepth: 5 }), (v) => {
       const r = decodeSnapshot(writeContainer('IMSN', 1, new TextEncoder().encode(JSON.stringify(v))));
       expect(r.ok).toBe(false);
     }), { numRuns: 300 });
     const good = encodeSnapshot(makeSnapshot());
-    fc.assert(fc.property(fc.nat(good.length - 1), fc.integer({ min: 1, max: 255 }), (pos, x) => {
+    await fc.assert(fc.property(fc.nat(good.length - 1), fc.integer({ min: 1, max: 255 }), (pos, x) => {
       const m = good.slice(); m[pos] ^= x;
       expect(typeof decodeSnapshot(m).ok).toBe('boolean');
     }), { numRuns: 300 });
     // structurally mutate the decoded document
     const base = JSON.parse(JSON.stringify({ snapshotFormatVersion: 1, ...makeSnapshot() }, (k, v) => (k === 'replay' ? undefined : nonFiniteReplacer(k, v))));
     const keys = ['config', 'engineState', 'gallery', 'meta', 'challenge'];
-    fc.assert(fc.property(fc.constantFrom(...keys), fc.jsonValue({ maxDepth: 3 }), (k, v) => {
+    await fc.assert(fc.property(fc.constantFrom(...keys), fc.jsonValue({ maxDepth: 3 }), (k, v) => {
       const doc = { ...base, [k]: v };
       const r = decodeSnapshot(writeContainer('IMSN', 1, new TextEncoder().encode(JSON.stringify(doc))));
       expect(r.ok === (r.snapshot !== null)).toBe(true);

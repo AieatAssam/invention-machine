@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { genomeToGlb, readGlb, replayToGlb, GL_FLOAT, GL_UNSIGNED_INT, GL_UNSIGNED_SHORT, type GltfJson } from './gltf';
 import { genomeArb, sampleGenome, sampleReplay } from './testFixtures';
 
@@ -132,8 +132,8 @@ describe('GLB export', () => {
     for (const v of out) expect(Number.isFinite(v)).toBe(true);
   });
 
-  it('property: random genomes produce structurally valid GLB', () => {
-    fc.assert(fc.property(genomeArb, fc.double({ min: 0.001, max: 0.1, noNaN: true }), (g, t) => {
+  it('property: random genomes produce structurally valid GLB', async () => {
+    await fc.assert(fc.property(genomeArb, fc.double({ min: 0.001, max: 0.1, noNaN: true }), (g, t) => {
       validateGlb(genomeToGlb(g, { thickness: t, segments: 16 }));
     }), { numRuns: 40 });
   });

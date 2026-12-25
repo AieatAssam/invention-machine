@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { SEED_CHALLENGES } from '../challenges/seed';
 import {
   compileExpression, decodeChallengeFromFragment, encodeChallengeToFragment, OP_LIST, parseChallengeJson,
@@ -16,26 +16,26 @@ const time = <T,>(fn: () => T, ms: number): T => {
 };
 
 describe('fuzz: untrusted input never throws or hangs', () => {
-  it('arbitrary values → validateChallenge / validatePack', () => {
-    fc.assert(fc.property(fc.anything({ maxDepth: 6, withObjectString: true, withNullPrototype: true, withBigInt: true, withDate: true, withMap: true, withSet: true, withTypedArray: true, withSparseArray: true }), (v) => {
+  it('arbitrary values → validateChallenge / validatePack', async () => {
+    await fc.assert(fc.property(fc.anything({ maxDepth: 6, withObjectString: true, withNullPrototype: true, withBigInt: true, withDate: true, withMap: true, withSet: true, withTypedArray: true, withSparseArray: true }), (v) => {
       const r = time(() => validateChallenge(v), 200);
       expect(r.ok).toBe(false);
       expect(Array.isArray(r.issues)).toBe(true);
       time(() => validatePack(v), 200);
     }), { numRuns: 400 });
   });
-  it('arbitrary JSON text → parse entry points and fragment decoder', () => {
-    fc.assert(fc.property(fc.oneof(fc.json({ maxDepth: 5 }), fc.string({ maxLength: 300 }), fc.string({ unit: 'binary', maxLength: 200 })), (t) => {
+  it('arbitrary JSON text → parse entry points and fragment decoder', async () => {
+    await fc.assert(fc.property(fc.oneof(fc.json({ maxDepth: 5 }), fc.string({ maxLength: 300 }), fc.string({ unit: 'binary', maxLength: 200 })), (t) => {
       time(() => parseChallengeJson(t), 200);
       time(() => parsePackJson(t), 200);
       time(() => decodeChallengeFromFragment(t), 200);
       time(() => decodeChallengeFromFragment('c1.' + t.replace(/[^A-Za-z0-9_-]/g, '')), 200);
     }), { numRuns: 400 });
   });
-  it('random mutations of a valid spec never throw', () => {
+  it('random mutations of a valid spec never throw', async () => {
     const base = fixtureSpec();
     const keys = (v: any): string[] => (v && typeof v === 'object' ? Object.keys(v) : []);
-    fc.assert(fc.property(fc.array(fc.tuple(fc.nat(), fc.nat(), fc.jsonValue({ maxDepth: 3 })), { maxLength: 4 }), (muts) => {
+    await fc.assert(fc.property(fc.array(fc.tuple(fc.nat(), fc.nat(), fc.jsonValue({ maxDepth: 3 })), { maxLength: 4 }), (muts) => {
       const s: any = clone(base);
       for (const [a, b, v] of muts) {
         const k1 = keys(s)[a % keys(s).length];
@@ -49,8 +49,8 @@ describe('fuzz: untrusted input never throws or hangs', () => {
 });
 
 describe('fuzz: valid specs round-trip through the fragment codec', () => {
-  it('resolved seed variants with arbitrary unicode text', () => {
-    fc.assert(fc.property(
+  it('resolved seed variants with arbitrary unicode text', async () => {
+    await fc.assert(fc.property(
       fc.constantFrom(...SEED_CHALLENGES), fc.nat(), fc.nat(8), fc.string({ maxLength: 200, unit: 'grapheme' }), fc.string({ maxLength: 50 }),
       (c, seed, vi, desc, title) => {
         const s = resolveChallenge(c, { seed, variationIndex: vi });
@@ -94,9 +94,9 @@ describe('fuzz: random expressions', () => {
     ),
   })).e;
 
-  it('compile never throws; compiled expressions always yield finite numbers or booleans', () => {
+  it('compile never throws; compiled expressions always yield finite numbers or booleans', async () => {
     let compiled = 0;
-    fc.assert(fc.property(exprArb, fc.array(fc.double({ noNaN: false }), { minLength: 6, maxLength: 6 }), (e, nums) => {
+    await fc.assert(fc.property(exprArb, fc.array(fc.double({ noNaN: false }), { minLength: 6, maxLength: 6 }), (e, nums) => {
       const r = compileExpression(e, spec);
       if (!r.ok) { expect(r.issues.length).toBeGreaterThan(0); return; }
       compiled++;

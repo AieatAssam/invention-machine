@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../core';
 import type { Genome } from '../core';
@@ -59,8 +59,8 @@ describe('module builders', () => {
     expect(fb.joints.filter((j) => j.kind === 'revolute').length).toBe(4); // closed loop
   });
 
-  it('respects restrictive contexts: builders return null or valid-after-repair results', () => {
-    fc.assert(fc.property(fc.integer({ min: 0, max: 1e9 }), fc.constantFrom(...MODULE_KINDS), (s, kind) => {
+  it('respects restrictive contexts: builders return null or valid-after-repair results', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 0, max: 1e9 }), fc.constantFrom(...MODULE_KINDS), (s, kind) => {
       const c = randomContext(s);
       const g = createEmptyGenome('d');
       const res = MODULE_BUILDERS[kind](g, c, new Rng(s), {});

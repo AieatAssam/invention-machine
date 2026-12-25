@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { Rng } from '../core';
 import {
   crowdingDistance, dominates, fitnessSharing, hypervolume2D, MapElitesArchive, mannWhitneyU, meanPairwiseDistance,
@@ -11,8 +11,8 @@ import { ALGORITHM_IDS, DEFAULT_EVOLUTION_CONFIG } from '../core';
 const objArb = (m: number) => fc.array(fc.array(fc.integer({ min: 0, max: 6 }).map((x) => x / 6), { minLength: m, maxLength: m }), { minLength: 0, maxLength: 30 });
 
 describe('non-dominated sort (property)', () => {
-  it('partitions indices into fronts with the Pareto invariants', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 4 }).chain((m) => objArb(m)), (objs) => {
+  it('partitions indices into fronts with the Pareto invariants', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 4 }).chain((m) => objArb(m)), (objs) => {
       const fronts = nonDominatedSort(objs);
       const all = fronts.flat().sort((a, b) => a - b);
       expect(all).toEqual(objs.map((_, i) => i));
@@ -36,8 +36,8 @@ describe('non-dominated sort (property)', () => {
 });
 
 describe('crowding distance (property)', () => {
-  it('is non-negative, infinite at the extremes, scale-invariant per objective', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 3 }).chain((m) => fc.tuple(fc.constant(m), objArb(m), fc.array(fc.double({ min: 0.1, max: 10, noNaN: true }), { minLength: m, maxLength: m }))), ([m, objs, scale]) => {
+  it('is non-negative, infinite at the extremes, scale-invariant per objective', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 3 }).chain((m) => fc.tuple(fc.constant(m), objArb(m), fc.array(fc.double({ min: 0.1, max: 10, noNaN: true }), { minLength: m, maxLength: m }))), ([m, objs, scale]) => {
       const front = objs.map((_, i) => i);
       const d = crowdingDistance(objs, front);
       expect(d.length).toBe(front.length);
@@ -73,8 +73,8 @@ describe('hypervolume2D', () => {
     expect(hypervolume2D([[1, 0.5], [0.5, 1]])).toBeCloseTo(0.75);
     expect(hypervolume2D([[1, 0.5], [0.5, 1], [0.4, 0.4]])).toBeCloseTo(0.75);
   });
-  it('is monotone under adding points (property)', () => {
-    fc.assert(fc.property(objArb(2), fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 2, maxLength: 2 }), (pts, extra) => {
+  it('is monotone under adding points (property)', async () => {
+    await fc.assert(fc.property(objArb(2), fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 2, maxLength: 2 }), (pts, extra) => {
       expect(hypervolume2D([...pts, extra]) + 1e-12).toBeGreaterThanOrEqual(hypervolume2D(pts));
     }));
   });
