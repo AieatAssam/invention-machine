@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { unzipSync, strFromU8 } from 'fflate';
 import { genomeToSolids, genomeToStl, genomeToStlZip, meshesToStl, safeFileName } from './stl';
 import { manifoldReport, meshVolume, partOutline, signedArea } from './geometry';
@@ -116,8 +116,8 @@ describe('STL export', () => {
     expect(safeFileName('a/b\\c:d')).toBe('a_b_c_d');
   });
 
-  it('property: random genomes → every part solid is manifold with volume = area × depth', () => {
-    fc.assert(fc.property(genomeArb, fc.double({ min: 0.5, max: 20, noNaN: true }), fc.boolean(), (g: Genome, t, holes) => {
+  it('property: random genomes → every part solid is manifold with volume = area × depth', async () => {
+    await fc.assert(fc.property(genomeArb, fc.double({ min: 0.5, max: 20, noNaN: true }), fc.boolean(), (g: Genome, t, holes) => {
       const solids = genomeToSolids(g, { thickness: t, pinHoles: holes, segments: 24 }, 'flat');
       expect(solids).toHaveLength(g.parts.length);
       for (const s of solids) {

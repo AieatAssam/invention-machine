@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { deflateSync } from 'fflate';
 import { decodeReplay, encodeReplay, REPLAY_LIMITS } from './replay';
 import { writeContainer, inflateBounded } from './binary';
@@ -127,19 +127,19 @@ describe('replay codec', () => {
     expect(decodeReplay(writeContainer('IMRP', 1, new Uint8Array([1, 2, 3]))).ok).toBe(false);
   });
 
-  it('property: never throws on random bytes, bit flips or truncation', () => {
+  it('property: never throws on random bytes, bit flips or truncation', async () => {
     const good = encodeReplay(sampleReplay(20, 3));
-    fc.assert(fc.property(fc.uint8Array({ maxLength: 512 }), (b) => {
+    await fc.assert(fc.property(fc.uint8Array({ maxLength: 512 }), (b) => {
       expect(decodeReplay(b).ok).toBe(false);
     }), { numRuns: 300 });
-    fc.assert(fc.property(fc.nat(good.length - 1), fc.integer({ min: 1, max: 255 }), fc.nat(good.length), (pos, x, cut) => {
+    await fc.assert(fc.property(fc.nat(good.length - 1), fc.integer({ min: 1, max: 255 }), fc.nat(good.length), (pos, x, cut) => {
       const m = good.slice(); m[pos] ^= x;
       const r1 = decodeReplay(m);
       expect(typeof r1.ok).toBe('boolean');
       const r2 = decodeReplay(good.subarray(0, cut));
       expect(r2.ok).toBe(cut === good.length);
     }), { numRuns: 300 });
-    fc.assert(fc.property(fc.uint8Array({ maxLength: 2048 }), (payload) => {
+    await fc.assert(fc.property(fc.uint8Array({ maxLength: 2048 }), (payload) => {
       expect(decodeReplay(writeContainer('IMRP', 1, payload)).ok).toBe(false);
     }), { numRuns: 200 });
   });

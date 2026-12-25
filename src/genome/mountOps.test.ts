@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { CONTROLLER_KINDS, JOINT_KINDS, PART_KINDS, Rng } from '../core';
 import type { Genome, GenomeContext, JointKind, MountSpec, PartKind } from '../core';
 import { hasErrors, validate } from './validate';
@@ -48,8 +48,8 @@ function mountContext(seed: number, opts: { edge?: boolean; keepOut?: boolean } 
 const errs = (g: Genome, ctx: GenomeContext) => validate(g, ctx).filter((i) => i.severity === 'error');
 
 describe('mount-aware random generation', () => {
-  it('always produces valid genomes for random contexts with mounts (property)', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 1e6 }), fc.boolean(), (seed, edge) => {
+  it('always produces valid genomes for random contexts with mounts (property)', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 1e6 }), fc.boolean(), (seed, edge) => {
       const ctx = mountContext(seed, { edge, keepOut: seed % 3 === 0 });
       const g = randomGenome(ctx, new Rng(seed));
       expect(errs(g, ctx)).toEqual([]);
@@ -140,8 +140,8 @@ describe('mount operators', () => {
     for (const k of Object.keys(MOUNT_OPERATORS)) expect(mutationOperators()).toContain(k);
   });
 
-  it('never mutate inputs, return valid genomes or null, and are deterministic (property)', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 1e6 }), fc.constantFrom(...Object.keys(MOUNT_OPERATORS)), (seed, op) => {
+  it('never mutate inputs, return valid genomes or null, and are deterministic (property)', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 1e6 }), fc.constantFrom(...Object.keys(MOUNT_OPERATORS)), (seed, op) => {
       const ctx = mountContext(seed);
       const g = randomGenome(ctx, new Rng(seed));
       const before = JSON.stringify(g);

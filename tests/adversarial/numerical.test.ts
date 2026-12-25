@@ -3,7 +3,7 @@
  * resource leaks of the evaluation pipeline (evaluateGenome + real deps).
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { Rng, type ChallengeSpec, type Genome } from '../../src/core';
 import { createSimulation } from '../../src/physics';
 import { genomeOps } from '../../src/genome';
@@ -36,8 +36,8 @@ function evolvedGenome(spec: ChallengeSpec, seed: number, mutations: number): Ge
 }
 
 describe('fuzz: validator-valid genomes × seed challenges', () => {
-  it('evaluateGenome never throws and always returns finite, well-formed results', () => {
-    fc.assert(fc.property(
+  it('evaluateGenome never throws and always returns finite, well-formed results', async () => {
+    await fc.assert(fc.property(
       fc.integer({ min: 0, max: SHORT.length - 1 }), fc.integer({ min: 1, max: 2 ** 31 - 1 }), fc.integer({ min: 0, max: 6 }),
       fc.constantFrom<0 | 1 | 2 | 'all'>(0, 1, 2, 'all'), fc.option(fc.constantFrom('muddy', 'lightweight', 'weak-motors', 'high-gravity', 'lean', 'no-welds', 'does-not-exist')),
       (ci, seed, muts, variation, difficulty) => {
@@ -50,9 +50,9 @@ describe('fuzz: validator-valid genomes × seed challenges', () => {
     ), { numRuns: 60, seed: 4242 });
   });
 
-  it('hostile-but-typed genomes (NaN, ±Infinity, −0, 1e308, negative sizes) are rejected, never scored or thrown', () => {
+  it('hostile-but-typed genomes (NaN, ±Infinity, −0, 1e308, negative sizes) are rejected, never scored or thrown', async () => {
     const nasty = fc.constantFrom(NaN, Infinity, -Infinity, -0, 1e308, -1e308, 5e-324, -1, 0, 1e9);
-    fc.assert(fc.property(fc.integer({ min: 0, max: SHORT.length - 1 }), fc.array(nasty, { minLength: 12, maxLength: 12 }), (ci, v) => {
+    await fc.assert(fc.property(fc.integer({ min: 0, max: SHORT.length - 1 }), fc.array(nasty, { minLength: 12, maxLength: 12 }), (ci, v) => {
       const spec = SHORT[ci];
       const g = genome([
         plate('a', v[0], v[1], v[2], v[3], { angle: v[4], density: v[5] }),
@@ -64,8 +64,8 @@ describe('fuzz: validator-valid genomes × seed challenges', () => {
     }), { numRuns: 80, seed: 99 });
   });
 
-  it('structurally malformed objects passed as genomes never throw', () => {
-    fc.assert(fc.property(fc.anything({ maxDepth: 3 }), (junk) => {
+  it('structurally malformed objects passed as genomes never throw', async () => {
+    await fc.assert(fc.property(fc.anything({ maxDepth: 3 }), (junk) => {
       for (const g of [junk, { ...(typeof junk === 'object' && junk ? junk : {}), parts: [], joints: [] }, { parts: [junk], joints: [junk] }]) {
         const r = evalG(SHORT[0], g as Genome);
         expect(r.valid).toBe(false);

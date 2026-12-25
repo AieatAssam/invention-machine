@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import {
   circlePoints, circleUnionArea, convexHull, extrudeShaded, extrudeWatertight, manifoldReport, meshVolume, partArea, partOutline,
   profileArea, signedArea, triangulate,
@@ -53,8 +53,8 @@ describe('geometry', () => {
     expect(meshVolume(m)).toBeCloseTo(profileArea(outer, holes), 9);
   });
 
-  it('property: convex outline with random disjoint holes triangulates exactly and extrudes watertight', () => {
-    fc.assert(fc.property(
+  it('property: convex outline with random disjoint holes triangulates exactly and extrudes watertight', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.record({ x: fc.double({ min: -1, max: 1, noNaN: true }), y: fc.double({ min: -1, max: 1, noNaN: true }) }), { minLength: 3, maxLength: 20 }),
       fc.array(fc.record({ u: fc.double({ min: -1, max: 1, noNaN: true }), v: fc.double({ min: -1, max: 1, noNaN: true }), r: fc.double({ min: 0.01, max: 0.3, noNaN: true }) }), { maxLength: 5 }),
       fc.integer({ min: 6, max: 24 }),

@@ -1,5 +1,5 @@
 /** Test-only fixtures and fast-check arbitraries for the export module. */
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import type {
   ControllerGene, EvalResult, GenerationStats, Genome, JointGene, PartGene, Replay, SceneDescription, SensorGene,
 } from '../core';

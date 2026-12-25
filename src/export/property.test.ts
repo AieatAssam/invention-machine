@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { unzipSync } from 'fflate';
 import {
   decodeReplay, decodeSnapshot, exportGenomeJson, genomeToGlb, genomeToStl, genomeToStlZip, genomeToSvg, importGenomeJson,
@@ -8,8 +8,8 @@ import {
 import { genomeArb, sampleResult } from './testFixtures';
 
 describe('all exporters on random genomes', () => {
-  it('JSON → import → SVG / GLB / STL / zip / CSV all succeed with structurally valid output', () => {
-    fc.assert(fc.property(genomeArb, (g) => {
+  it('JSON → import → SVG / GLB / STL / zip / CSV all succeed with structurally valid output', async () => {
+    await fc.assert(fc.property(genomeArb, (g) => {
       const imported = importGenomeJson(exportGenomeJson(g));
       expect(imported.ok).toBe(true);
       const genome = imported.genome!;
@@ -30,8 +30,8 @@ describe('all exporters on random genomes', () => {
     }), { numRuns: 30 });
   });
 
-  it('decoders never throw on random input', () => {
-    fc.assert(fc.property(fc.uint8Array({ maxLength: 256 }), fc.string({ maxLength: 256 }), (b, s) => {
+  it('decoders never throw on random input', async () => {
+    await fc.assert(fc.property(fc.uint8Array({ maxLength: 256 }), fc.string({ maxLength: 256 }), (b, s) => {
       expect(() => decodeReplay(b)).not.toThrow();
       expect(() => decodeSnapshot(b)).not.toThrow();
       expect(() => importGenomeJson(s)).not.toThrow();

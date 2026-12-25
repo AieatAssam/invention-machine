@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { genomeToSvg } from './svg';
 import { genomeArb, sampleGenome } from './testFixtures';
 import { escapeXml } from './util';
@@ -82,8 +82,8 @@ describe('SVG diagram', () => {
     parse(genomeToSvg(g));
   });
 
-  it('property: random genomes give well-formed SVG', () => {
-    fc.assert(fc.property(genomeArb, fc.boolean(), (g, dark) => {
+  it('property: random genomes give well-formed SVG', async () => {
+    await fc.assert(fc.property(genomeArb, fc.boolean(), (g, dark) => {
       const svg = genomeToSvg(g, { theme: dark ? 'dark' : 'light', date: '2026-01-01' });
       const doc = parse(svg);
       expect(doc.getElementsByTagName('script').length).toBe(0);

@@ -4,7 +4,7 @@
  * hubs) are valid and repair must not weld them together.
  */
 import { describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { Rng } from '../core';
 import type { Genome, GenomeContext, JointGene, MountSpec, PartGene } from '../core';
 import { validate } from './validate';
@@ -90,10 +90,10 @@ describe('connectivity through mounts', () => {
     expect(partComponents(g, new Map())).toHaveLength(2);
   });
 
-  it('mutation keeps separately mounted wheels un-jointed unless an operator adds that joint on purpose (property)', () => {
+  it('mutation keeps separately mounted wheels un-jointed unless an operator adds that joint on purpose (property)', async () => {
     const ctx = shaftContext();
     const ops = mutationOperators().filter((o) => o !== 'addJoint' && o !== 'rewireJoint' && o !== 'addModule');
-    fc.assert(fc.property(fc.integer({ min: 1, max: 1e6 }), fc.constantFrom(...ops), (seed, op) => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 1e6 }), fc.constantFrom(...ops), (seed, op) => {
       const out = applyOperator(op, frictionPair(), ctx, new Rng(seed), 0.3);
       if (!out) return; // operator not applicable
       expect(errs(out, ctx)).toEqual([]);

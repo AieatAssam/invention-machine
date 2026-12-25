@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../core';
 import type { Genome, GenomeContext } from '../core';
@@ -39,8 +39,8 @@ function corrupt(g: Genome, rng: Rng): Genome {
 }
 
 describe('random', () => {
-  it('produces valid genomes for random contexts', () => {
-    fc.assert(fc.property(seedArb, seedArb, (cs, gs) => {
+  it('produces valid genomes for random contexts', async () => {
+    await fc.assert(fc.property(seedArb, seedArb, (cs, gs) => {
       const ctx = randomContext(cs);
       const g = genomeOps.random(ctx, new Rng(gs));
       expectValid(g, ctx);
@@ -78,8 +78,8 @@ describe('random', () => {
 });
 
 describe('repair', () => {
-  it('turns corrupted (structurally typed) genomes into valid ones or null', () => {
-    fc.assert(fc.property(seedArb, seedArb, (cs, gs) => {
+  it('turns corrupted (structurally typed) genomes into valid ones or null', async () => {
+    await fc.assert(fc.property(seedArb, seedArb, (cs, gs) => {
       const ctx = randomContext(cs);
       const rng = new Rng(gs);
       const src = genomeOps.random(openContext(), rng);
@@ -91,8 +91,8 @@ describe('repair', () => {
     }), { numRuns: 300 });
   });
 
-  it('never throws on arbitrary values', () => {
-    fc.assert(fc.property(fc.anything(), seedArb, (x, s) => {
+  it('never throws on arbitrary values', async () => {
+    await fc.assert(fc.property(fc.anything(), seedArb, (x, s) => {
       const ctx = randomContext(s);
       const r = genomeOps.repair(x as Genome, ctx, new Rng(s));
       if (r) expectValid(r, ctx);
@@ -129,8 +129,8 @@ describe('repair', () => {
 });
 
 describe('mutation', () => {
-  it('mutate^n stays valid with correct lineage', () => {
-    fc.assert(fc.property(seedArb, seedArb, (cs, gs) => {
+  it('mutate^n stays valid with correct lineage', async () => {
+    await fc.assert(fc.property(seedArb, seedArb, (cs, gs) => {
       const ctx = cs % 3 === 0 ? openContext() : randomContext(cs);
       const rng = new Rng(gs);
       let g = genomeOps.random(ctx, rng);
@@ -148,10 +148,10 @@ describe('mutation', () => {
     }), { numRuns: 120 });
   });
 
-  it('every named operator returns null or a valid new genome and never mutates its input', () => {
+  it('every named operator returns null or a valid new genome and never mutates its input', async () => {
     const names = genomeOps.mutationOperators();
     expect(names.length).toBeGreaterThanOrEqual(23);
-    fc.assert(fc.property(seedArb, seedArb, (cs, gs) => {
+    await fc.assert(fc.property(seedArb, seedArb, (cs, gs) => {
       const ctx = cs % 2 ? openContext() : randomContext(cs);
       const rng = new Rng(gs);
       const g = genomeOps.random(ctx, rng);
@@ -217,8 +217,8 @@ describe('mutation', () => {
 });
 
 describe('crossover', () => {
-  it('produces valid children of both parents without touching them', () => {
-    fc.assert(fc.property(seedArb, seedArb, (cs, gs) => {
+  it('produces valid children of both parents without touching them', async () => {
+    await fc.assert(fc.property(seedArb, seedArb, (cs, gs) => {
       const ctx = cs % 2 ? openContext() : randomContext(cs);
       const rng = new Rng(gs);
       const a = genomeOps.random(ctx, rng);
@@ -255,8 +255,8 @@ describe('crossover', () => {
 });
 
 describe('distance', () => {
-  it('satisfies identity, symmetry and non-negativity, and stays within ~[0, 2]', () => {
-    fc.assert(fc.property(seedArb, seedArb, (s1, s2) => {
+  it('satisfies identity, symmetry and non-negativity, and stays within ~[0, 2]', async () => {
+    await fc.assert(fc.property(seedArb, seedArb, (s1, s2) => {
       const ctx = openContext();
       const a = genomeOps.random(ctx, new Rng(s1));
       const b = genomeOps.random(ctx, new Rng(s2));

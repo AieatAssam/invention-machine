@@ -3,7 +3,7 @@
  * against hostile input and very long operator chains.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { GENOME_LIMITS, Rng, type Genome } from '../../src/core';
 import { genomeOps, parseGenome, validate, repair, hasErrors } from '../../src/genome';
 import { SEED_CHALLENGES } from '../../src/challenges/seed';
@@ -100,16 +100,16 @@ describe('parseGenome against hostile JSON', () => {
 });
 
 describe('repair / random / mutate / crossover invariants', () => {
-  it('repair(anything) returns null or a genome with zero validation errors', () => {
-    fc.assert(fc.property(fc.anything({ maxDepth: 4, withNullPrototype: true, withBigInt: true, withTypedArray: true }), fc.integer(), (junk, s) => {
+  it('repair(anything) returns null or a genome with zero validation errors', async () => {
+    await fc.assert(fc.property(fc.anything({ maxDepth: 4, withNullPrototype: true, withBigInt: true, withTypedArray: true }), fc.integer(), (junk, s) => {
       const out = repair(junk as Genome, ctx, new Rng(s));
       if (out) expect(validate(out, ctx).filter((i) => i.severity === 'error')).toEqual([]);
     }), { numRuns: 300, seed: 1 });
   });
 
-  it('repair of a valid genome with corrupted numbers yields a valid genome', () => {
+  it('repair of a valid genome with corrupted numbers yields a valid genome', async () => {
     const nasty = fc.constantFrom(NaN, Infinity, -Infinity, -0, 1e308, -1e308, 5e-324, -1e9, 0);
-    fc.assert(fc.property(fc.integer({ min: 0, max: 1e6 }), fc.array(fc.tuple(fc.nat(50), nasty), { maxLength: 8 }), (s, edits) => {
+    await fc.assert(fc.property(fc.integer({ min: 0, max: 1e6 }), fc.array(fc.tuple(fc.nat(50), nasty), { maxLength: 8 }), (s, edits) => {
       const rng = new Rng(s);
       const g = genomeOps.random(ctx, rng) as unknown as Record<string, unknown>;
       // walk numeric leaves and corrupt some of them

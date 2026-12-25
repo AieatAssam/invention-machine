@@ -5,7 +5,7 @@
  * valid challenges, and "anything the validator accepts is safe to simulate".
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { deflateRawSync } from 'node:zlib';
 import { Rng, type ChallengeSpec } from '../../src/core';
 import {
@@ -128,9 +128,9 @@ describe('hostile challenge text / packs / share links', () => {
 
 describe('anything accepted by validateChallenge is safe to simulate', () => {
   /** Random numeric-leaf corruption of a seed challenge, then: validate → (if ok) resolve → evaluate. */
-  it('fuzzed seed challenges either fail validation or evaluate to finite, well-formed results', () => {
+  it('fuzzed seed challenges either fail validation or evaluate to finite, well-formed results', async () => {
     const extreme = fc.oneof(fc.constantFrom(0, -0, 1e-9, -1e-9, 1e9, -1e9, 1e4, -1e4, 0.5, 400, 1 / 240, 60), fc.double({ min: -1e4, max: 1e4, noNaN: true }));
-    fc.assert(fc.property(fc.integer({ min: 0, max: 2 }), fc.array(fc.tuple(fc.nat(10000), extreme), { minLength: 1, maxLength: 6 }), fc.integer({ min: 0, max: 1e6 }), (ci, edits, seed) => {
+    await fc.assert(fc.property(fc.integer({ min: 0, max: 2 }), fc.array(fc.tuple(fc.nat(10000), extreme), { minLength: 1, maxLength: 6 }), fc.integer({ min: 0, max: 1e6 }), (ci, edits, seed) => {
       const s = clone(SEED_CHALLENGES[ci]) as unknown as Record<string, unknown>;
       const leaves: [Record<string, unknown>, string][] = [];
       const walk = (o: unknown) => { if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (typeof v === 'number') leaves.push([o as Record<string, unknown>, k]); else walk(v); } };
